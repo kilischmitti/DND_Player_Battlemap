@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Kriegsrat</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#171d2c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kriegsrat">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app" class="mode-build">
+  <header id="top"></header>
+  <div id="stage">
+    <canvas id="cv" aria-label="Spielkarte"></canvas>
+    <div id="toolbar" role="toolbar" aria-label="Werkzeuge"></div>
+    <div id="viewbtns" aria-label="Ansicht"></div>
+    <div id="palette"></div>
+    <div id="hud" class="off"></div>
+    <aside id="panel" aria-label="Initiative"></aside>
+    <div id="menu" role="menu"></div>
+    <button id="presExit" class="btn" type="button">Menüs einblenden</button>
+    <div id="toast" role="status" aria-live="polite"></div>
+  </div>
+  <div id="modal"></div>
+</div>
+<noscript><p style="padding:20px">Diese App braucht JavaScript.</p></noscript>
+<script src="js/dice.js"></script>
+<script src="js/model.js"></script>
+<script src="js/store.js"></script>
+<script src="js/render.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

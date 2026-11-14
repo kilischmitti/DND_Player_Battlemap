@@ -1,1 +1,24 @@
-# DND_Player_Battlemap
+# Kriegsrat
+
+Kampfkarte für den Spielleiter einer D&D-Runde (5e). Karte malen, Figuren setzen, Bewegung, Angriffe, Initiative und Zustände mit Fingern, Apple Pencil oder Maus bedienen. Gedacht für das iPad, läuft aber in jedem aktuellen Browser. Reines HTML/CSS/JS ohne Abhängigkeiten, offlinefähig, Daten bleiben lokal im Gerät.
+
+## Einrichtung (einmalig)
+
+1. Im GitHub-Repository: **Settings → Pages → Branch `main`, Ordner `/ (root)`** speichern. Nach etwa einer Minute steht die Adresse oben auf der Seite (`https://kilischmitti.github.io/DND_Player_Battlemap/`).
+2. Adresse in **Safari** auf dem iPad öffnen, **Teilen → Zum Home-Bildschirm**. Danach läuft Kriegsrat wie eine App und auch ohne Netz.
+3. Bei einer neuen Version: In `sw.js` die Nummer bei `CACHE` erhöhen, dann lädt das iPad beim nächsten Start mit Netz die neuen Dateien.
+
+## Bedienung in Kürze
+
+- **Bauen:** Pinsel, Füllen, Radierer, Rechteck, Objekte, Figuren, Hand. Zwei Finger verschieben und zoomen die Karte. Hat der Pencil einmal gemalt, verschiebt ein einzelner Finger die Karte, damit die Handfläche nichts verschmiert. Maus: Rad zoomt, rechte oder mittlere Taste oder Leertaste plus Ziehen verschiebt. Tastenkürzel: B F E R O T H, Strg+Z, Strg+Y.
+- **Kampf:** Figur antippen, dann Bewegen, Angriff, Zustände, Tot oder Bearbeiten. Beim Bewegen Zielfeld antippen und bestätigen. Beim Angriff Ziel antippen und angeben, ob der Wurf geschafft wurde.
+- **Reihenfolge:** Initiative würfeln oder eintragen, Kampf starten, Zugmarke weiterschalten.
+- **Präsentation:** Symbol oben rechts blendet alle Menüs aus, zum Spiegeln des Bildschirms.
+
+## Daten
+
+Karten und Figuren liegen in IndexedDB des Browsers. Über **Karte-Name → Karten** lassen sich Karten als JSON-Datei sichern, importieren und duplizieren. Vorbereitete Abenteuer-Karten können so als Dateien auf das iPad geladen werden.
+
+## Dateien
+
+`index.html`, `style.css`, `manifest.json`, `sw.js`, `icons/`, `js/dice.js` (Würfel, aus Wizbolt), `js/model.js` (Regeln und Daten), `js/store.js` (Speicher), `js/render.js` (Zeichnen), `js/ui.js` (Bedienung).

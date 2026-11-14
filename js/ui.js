@@ -1,0 +1,842 @@
+/* Kriegsrat: Oberfläche, Eingabe (Finger, Pencil, Maus), Kampfablauf und Animationen. */
+(function () {
+  'use strict';
+  var M = window.RFModel, R = window.RFRender, Store = window.RFStore, C = M.CELL;
+
+  var S = {
+    scene: null, mode: 'build', tool: 'brush', terrain: 1, brush: 1, objType: 'tuer', objRot: 0, tokKind: 'player', tokColor: null,
+    rectBorder: false, sel: null, action: null, reach: null, path: null, pathLabel: '', view: { x: 0, y: 0, z: 1 }, pres: false, panel: false,
+    penSeen: false, undo: [], redo: [], fx: {}, effects: [], anims: [], hover: null, rectPrev: null, atkStyle: 'melee', busy: false, menuTok: null
+  };
+  var W = 800, H = 600, DPR = 1, raf = 0, saveTimer = 0, spaceDown = false;
+  var $ = function (id) { return document.getElementById(id); };
+  var cv, g, stage;
+
+  /* ---------- kleine Helfer ---------- */
+  function h(tag, attrs) {
+    var e = document.createElement(tag), kids = Array.prototype.slice.call(arguments, 2);
+    for (var k in (attrs || {})) {
+      var v = attrs[k];
+      if (v === false || v === null || v === undefined) continue;
+      if (k === 'class') e.className = v; else if (k === 'html') e.innerHTML = v; else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v === true ? '' : v);
+    }
+    (function add(list) { list.forEach(function (c) { if (Array.isArray(c)) add(c); else if (c !== null && c !== undefined && c !== false) e.appendChild(typeof c === 'string' || typeof c === 'number' ? document.createTextNode(c) : c); }); })(kids);
+    return e;
+  }
+  var ICONS = {
+    brush: 'M4 20l1-4L16.5 4.5a2.1 2.1 0 013 3L8 19z M14.5 6.5l3 3', fill: 'M6 10l6-6 7 7-6 6a2 2 0 01-2.8 0L6 12.8a2 2 0 010-2.8z M5 20h5 M19 14c1 1.4 1.6 2.4 1.6 3.4a1.6 1.6 0 01-3.2 0c0-1 .6-2 1.6-3.4z',
+    eraser: 'M5 16l8-9 6 6-6 7H8z M6 20h14 M9 11l6 6', rect: 'M4 6h16v12H4z M4 6l3 3 M20 6l-3 3', object: 'M12 3l8 4.5v9L12 21l-8-4.5v-9z M12 12l8-4.5 M12 12v9 M12 12L4 7.5',
+    token: 'M12 3.5a3.2 3.2 0 100 6.4 3.2 3.2 0 000-6.4z M5.5 20.5c0-4.2 2.7-6.6 6.5-6.6s6.5 2.4 6.5 6.6z',
+    hand: 'M8 13V6.5a1.5 1.5 0 013 0V12 M11 11.5V4.5a1.5 1.5 0 013 0V12 M14 12V6a1.5 1.5 0 013 0v7.5c0 4-2.2 7-6.2 7-3 0-4.4-1.6-6-4.4l-1.8-3.2a1.5 1.5 0 012.6-1.5L8 14',
+    undo: 'M9 14L4 9l5-5 M4 9h10.5a5.5 5.5 0 010 11H9', redo: 'M15 14l5-5-5-5 M20 9H9.5a5.5 5.5 0 000 11H15',
+    gear: 'M12 15a3 3 0 100-6 3 3 0 000 6z M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z',
+    fit: 'M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5', pres: 'M3 5h18v11H3z M8 20h8 M12 16v4', plus: 'M12 5v14 M5 12h14', minus: 'M5 12h14',
+    grid: 'M4 4h16v16H4z M4 9.3h16 M4 14.7h16 M9.3 4v16 M14.7 4v16', map: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z M9 4v14 M15 6v14',
+    move: 'M12 3v18 M3 12h18 M12 3l-3 3 M12 3l3 3 M12 21l-3-3 M12 21l3-3 M3 12l3-3 M3 12l3 3 M21 12l-3-3 M21 12l-3 3',
+    sword: 'M14.5 4.5L20 4l-.5 5.5L9 20l-5-5z M6.5 17.5L4 20 M12 8l4 4', cond: 'M12 3l2.5 5.5 6 .8-4.4 4.2 1.1 6-5.2-2.9-5.2 2.9 1.1-6L3.5 9.3l6-.8z',
+    skull: 'M12 3a8 8 0 00-5 14.2V20h10v-2.8A8 8 0 0012 3z M9.5 12.5h.01 M14.5 12.5h.01 M10 20v-2 M14 20v-2', edit: 'M4 20l1-4L16.5 4.5a2.1 2.1 0 013 3L8 19z',
+    heart: 'M12 21s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 11c0 5.6-7 10-7 10z', dice: 'M5 4h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1z M8.5 8.5h.01 M15.5 8.5h.01 M12 12h.01 M8.5 15.5h.01 M15.5 15.5h.01',
+    next: 'M5 4l10 8-10 8z M19 4v16', list: 'M8 6h13 M8 12h13 M8 18h13 M3.5 6h.01 M3.5 12h.01 M3.5 18h.01', rotate: 'M20 11a8 8 0 10-2.3 6 M20 4v7h-7',
+    trash: 'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13', copy: 'M8 8h11v12H8z M5 16V4h11', download: 'M12 4v11 M7 11l5 5 5-5 M4 20h16', upload: 'M12 16V5 M7 9l5-5 5 5 M4 20h16',
+    close: 'M6 6l12 12 M18 6L6 18', check: 'M5 12l5 5 9-10', swords: 'M5 4l9 9 M19 4l-9 9 M4 18l3 3 M20 18l-3 3 M8 14l-4 4 M16 14l4 4'
+  };
+  function icon(name, size) {
+    var s = size || 24, e = document.createElement('span'); e.className = 'ic';
+    e.innerHTML = '<svg viewBox="0 0 24 24" width="' + s + '" height="' + s + '" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (ICONS[name] || '') + '"/></svg>';
+    return e;
+  }
+  function ease(t) { return t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
+  function toast(msg) {
+    var t = $('toast'); t.textContent = msg; t.classList.add('on');
+    clearTimeout(toast.t); toast.t = setTimeout(function () { t.classList.remove('on'); }, 2300);
+  }
+  function feet(cells) { return cells * S.scene.ft; }
+  function fmtDist(c) { return c + (c === 1 ? ' Feld' : ' Felder') + ' · ' + feet(c) + ' ft'; }
+
+  /* ---------- Speichern ---------- */
+  function touch() {
+    S.scene.updated = Date.now();
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveNow, 450);
+  }
+  function saveNow() {
+    clearTimeout(saveTimer); saveTimer = 0;
+    if (!S.scene) return Promise.resolve();
+    return Store.putScene(M.serialize(S.scene)).then(function () { return Store.setMeta('current', S.scene.id); }).catch(function () { toast('Speichern fehlgeschlagen'); });
+  }
+
+  /* ---------- Ansicht ---------- */
+  function resize() {
+    var r = stage.getBoundingClientRect(); W = Math.max(100, r.width); H = Math.max(100, r.height);
+    DPR = Math.min(window.devicePixelRatio || 1, 2.5);
+    cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    invalidate();
+  }
+  function fit() {
+    var s = S.scene, padL = S.pres ? 30 : 100, padT = 30, padB = S.pres ? 80 : 130;
+    var z = Math.min((W - padL - 30) / (s.cols * C), (H - padT - padB) / (s.rows * C));
+    S.view.z = M.clamp(z, .12, 1.6);
+    S.view.x = s.cols * C / 2 - (W + padL - 30) / 2 / S.view.z; S.view.y = s.rows * C / 2 - (H + padT - padB) / 2 / S.view.z;
+    invalidate();
+  }
+  function zoomAt(sx, sy, f) {
+    var v = S.view, nz = M.clamp(v.z * f, .12, 4);
+    v.x += sx / v.z - sx / nz; v.y += sy / v.z - sy / nz; v.z = nz; closeMenu(); invalidate();
+  }
+  function cellAt(sx, sy) { return { x: Math.floor((sx / S.view.z + S.view.x) / C), y: Math.floor((sy / S.view.z + S.view.y) / C) }; }
+  function toScreen(wx, wy) { return { x: (wx - S.view.x) * S.view.z, y: (wy - S.view.y) * S.view.z }; }
+  function focusToken(t) {
+    var p = toScreen((t.x + t.size / 2) * C, (t.y + t.size / 2) * C);
+    if (p.x > 60 && p.x < W - 60 && p.y > 80 && p.y < H - 140) return;
+    var sx = S.view.x, sy = S.view.y, tx = (t.x + t.size / 2) * C - W / 2 / S.view.z, ty = (t.y + t.size / 2) * C - H / 2 / S.view.z;
+    anim(380, function (p2) { var e = ease(p2); S.view.x = sx + (tx - sx) * e; S.view.y = sy + (ty - sy) * e; });
+  }
+
+  /* ---------- Zeichenschleife und Animationen ---------- */
+  function invalidate() { if (!raf) raf = requestAnimationFrame(frame); }
+  function anim(dur, fn) {
+    return new Promise(function (resolve) { S.anims.push({ t0: performance.now(), dur: Math.max(1, dur), fn: fn, resolve: resolve }); invalidate(); });
+  }
+  function effect(dur, drawFn) {
+    var e = { p: 0, draw: function (gx) { drawFn(gx, e.p); } };
+    S.effects.push(e);
+    return anim(dur, function (p) { e.p = p; }).then(function () { var i = S.effects.indexOf(e); if (i >= 0) S.effects.splice(i, 1); });
+  }
+  function frame() {
+    raf = 0;
+    var now = performance.now(), keep = [], cur = S.anims;
+    S.anims = []; /* Animationen, die während des Durchlaufs neu starten, landen in der neuen Liste */
+    cur.forEach(function (a) {
+      var p = Math.min(1, (now - a.t0) / a.dur); a.fn(p);
+      if (p >= 1) a.resolve(); else keep.push(a);
+    });
+    S.anims = keep.concat(S.anims);
+    var sc = S.scene; if (!sc) return;
+    var targets = null;
+    if (S.action && S.action.type === 'attack') { targets = new Set(); sc.tokens.forEach(function (t) { if (!t.dead && t.id !== S.action.tokId) targets.add(t.id); }); }
+    var hc = null;
+    if (S.hover && S.mode === 'build') {
+      if (S.tool === 'brush' || S.tool === 'erase') { var n = S.brush, o = Math.floor((n - 1) / 2); hc = { x: S.hover.x - o, y: S.hover.y - o, s: n }; }
+      else if (S.tool === 'object' || S.tool === 'fill' || S.tool === 'token') hc = { x: S.hover.x, y: S.hover.y, s: 1 };
+    }
+    R.render(g, {
+      scene: sc, view: S.view, W: W, H: H, dpr: DPR, fx: S.fx, reach: S.reach, path: S.path, pathLabel: S.pathLabel, targets: targets,
+      selId: S.sel, turnId: sc.combat.active ? sc.combat.turnId : null, effects: S.effects, rectPrev: S.rectPrev, hoverCell: hc, showHover: !!S.hover, time: now
+    });
+    if (S.anims.length || S.reach || targets || sc.combat.active || S.rectPrev) invalidate();
+  }
+
+  /* ---------- Rückgängig ---------- */
+  function snapshot() { return { terrain: new Uint8Array(S.scene.terrain), objects: S.scene.objects.map(function (o) { return { x: o.x, y: o.y, t: o.t, r: o.r }; }), cols: S.scene.cols, rows: S.scene.rows }; }
+  function restore(snap) { S.scene.terrain = new Uint8Array(snap.terrain); S.scene.objects = snap.objects.map(function (o) { return { x: o.x, y: o.y, t: o.t, r: o.r }; }); }
+  function pushUndo(snap) { S.undo.push(snap); if (S.undo.length > 60) S.undo.shift(); S.redo = []; renderHeader(); }
+  function undo() {
+    var sn = S.undo.pop(); if (!sn || sn.cols !== S.scene.cols || sn.rows !== S.scene.rows) { renderHeader(); return; }
+    S.redo.push(snapshot()); restore(sn); touch(); renderHeader(); invalidate();
+  }
+  function redo() {
+    var sn = S.redo.pop(); if (!sn || sn.cols !== S.scene.cols || sn.rows !== S.scene.rows) { renderHeader(); return; }
+    S.undo.push(snapshot()); restore(sn); touch(); renderHeader(); invalidate();
+  }
+
+  /* ---------- Modale Fenster ---------- */
+  var modalStack = [];
+  function modal(title, body, buttons, opts) {
+    opts = opts || {};
+    var back = h('div', { class: 'backdrop' }), card = h('div', { class: 'card' + (opts.wide ? ' wide' : ''), role: 'dialog', 'aria-label': title });
+    var api = { close: function () { if (back.parentNode) back.parentNode.removeChild(back); modalStack = modalStack.filter(function (m) { return m !== api; }); if (opts.onClose) opts.onClose(); } };
+    var head = h('div', { class: 'card-head' }, h('h2', null, title), h('button', { class: 'btn ghost icon-only', 'aria-label': 'Schließen', onclick: api.close }, icon('close', 20)));
+    var foot = (buttons && buttons.length) ? h('div', { class: 'card-foot' }, buttons.map(function (b) {
+      return h('button', { class: 'btn ' + (b.kind || ''), onclick: function () { if (b.onclick && b.onclick(api) === false) return; if (b.close !== false) api.close(); } }, b.icon ? icon(b.icon, 20) : null, b.label);
+    })) : null;
+    card.appendChild(head); card.appendChild(h('div', { class: 'card-body' }, body)); if (foot) card.appendChild(foot);
+    back.appendChild(card);
+    back.addEventListener('pointerdown', function (e) { if (e.target === back && !opts.sticky) api.close(); });
+    $('modal').appendChild(back); api.el = card; modalStack.push(api);
+    var first = card.querySelector('input[type=text],input[type=number],select'); if (first && opts.focus !== false && !('ontouchstart' in window)) first.focus();
+    return api;
+  }
+  function confirmBox(title, text, okLabel, danger) {
+    return new Promise(function (resolve) {
+      var done = false;
+      modal(title, h('p', null, text), [{ label: 'Abbrechen', onclick: function () { done = true; resolve(false); } }, { label: okLabel || 'OK', kind: danger ? 'danger' : 'primary', onclick: function () { done = true; resolve(true); } }], { onClose: function () { if (!done) resolve(false); } });
+    });
+  }
+  function field(label, input, hint) { return h('label', { class: 'field' }, h('span', { class: 'lbl' }, label), input, hint ? h('span', { class: 'hint' }, hint) : null); }
+  function seg(options, value, onpick) {
+    var wrap = h('div', { class: 'seg' });
+    options.forEach(function (o) {
+      var b = h('button', { type: 'button', 'aria-pressed': String(o.v === value), onclick: function () { Array.prototype.forEach.call(wrap.children, function (c) { c.setAttribute('aria-pressed', 'false'); }); b.setAttribute('aria-pressed', 'true'); onpick(o.v); } }, o.l);
+      wrap.appendChild(b);
+    });
+    return wrap;
+  }
+
+  /* ---------- Kopfzeile, Werkzeuge, Palette ---------- */
+  function renderHeader() {
+    var top = $('top'); top.innerHTML = '';
+    var logo = h('span', { class: 'logo', html: '<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path d="M16 2l11 6.2v15.6L16 30 5 23.8V8.2z" fill="#212940" stroke="#d2a95f" stroke-width="1.8" stroke-linejoin="round"/><path d="M16 8l6 3.4v7L16 22l-6-3.6v-7z" fill="none" stroke="#8fd8f2" stroke-width="1.6" stroke-linejoin="round"/><path d="M16 8v14M10 11.4l12 7M22 11.4l-12 7" stroke="#d2a95f" stroke-width="1" opacity=".8"/></svg>' });
+    top.appendChild(h('div', { class: 'brand' }, logo, h('span', { class: 'title' }, 'Kriegsrat')));
+    top.appendChild(h('button', { class: 'btn scenebtn', id: 'sceneBtn', onclick: openLibrary, title: 'Karten verwalten' }, icon('map', 20), h('span', { class: 'nm' }, S.scene ? S.scene.name : '')));
+    top.appendChild(h('div', { class: 'seg mode', role: 'group', 'aria-label': 'Modus' },
+      h('button', { 'aria-pressed': String(S.mode === 'build'), onclick: function () { setMode('build'); } }, icon('brush', 18), 'Bauen'),
+      h('button', { 'aria-pressed': String(S.mode === 'combat'), onclick: function () { setMode('combat'); } }, icon('swords', 18), 'Kampf')));
+    top.appendChild(h('div', { class: 'spacer' }));
+    if (S.mode === 'build') {
+      top.appendChild(h('button', { class: 'btn icon-only', id: 'undoBtn', 'aria-label': 'Rückgängig', disabled: !S.undo.length, onclick: undo }, icon('undo')));
+      top.appendChild(h('button', { class: 'btn icon-only', id: 'redoBtn', 'aria-label': 'Wiederholen', disabled: !S.redo.length, onclick: redo }, icon('redo')));
+    }
+    top.appendChild(h('button', { class: 'btn icon-only', 'aria-label': 'Einstellungen der Karte', onclick: openSettings }, icon('gear')));
+    top.appendChild(h('button', { class: 'btn icon-only', id: 'presBtn', 'aria-label': 'Präsentation (Menüs ausblenden)', onclick: function () { setPres(true); } }, icon('pres')));
+  }
+
+  var TOOLS = [['brush', 'Pinsel'], ['fill', 'Füllen'], ['erase', 'Radierer'], ['rect', 'Rechteck'], ['object', 'Objekte'], ['token', 'Figuren'], ['hand', 'Hand']];
+  function renderToolbar() {
+    var tb = $('toolbar'); tb.innerHTML = '';
+    TOOLS.forEach(function (t) {
+      tb.appendChild(h('button', { class: 'tool', 'data-tool': t[0], 'aria-pressed': String(S.tool === t[0]), onclick: function () { setTool(t[0]); } }, icon(t[0] === 'erase' ? 'eraser' : t[0], 26), h('span', null, t[1])));
+    });
+  }
+  function chipCanvas(drawFn) { var c = document.createElement('canvas'); c.width = c.height = 96; c.className = 'chipcv'; drawFn(c.getContext('2d'), 96); return c; }
+  function renderPalette() {
+    var p = $('palette'); p.innerHTML = '';
+    var t = S.tool;
+    function terrainChips() {
+      var box = h('div', { class: 'chips' });
+      M.TERRAIN.filter(function (x) { return x.id > 0; }).forEach(function (x) {
+        var cv2 = chipCanvas(function (gx, n) { gx.drawImage(R.previewSprite(x.id), 0, 0, n, n); });
+        box.appendChild(h('button', { class: 'chip', 'data-terrain': x.id, 'aria-pressed': String(S.terrain === x.id), onclick: function () { S.terrain = x.id; renderPalette(); } }, cv2, h('span', null, x.name)));
+      });
+      return box;
+    }
+    function sizeSeg() { return h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Pinselgröße'), seg([{ v: 1, l: '1' }, { v: 2, l: '2' }, { v: 3, l: '3' }, { v: 5, l: '5' }], S.brush, function (v) { S.brush = v; })); }
+    if (t === 'brush') p.appendChild(h('div', { class: 'row' }, terrainChips(), sizeSeg()));
+    else if (t === 'fill') p.appendChild(h('div', { class: 'row' }, terrainChips(), h('span', { class: 'hintline' }, 'Fläche antippen')));
+    else if (t === 'erase') p.appendChild(h('div', { class: 'row' }, sizeSeg(), h('span', { class: 'hintline' }, 'Entfernt Gelände und Objekte')));
+    else if (t === 'rect') p.appendChild(h('div', { class: 'row' }, terrainChips(), h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: S.rectBorder, onchange: function (e) { S.rectBorder = e.target.checked; } }), 'Mit Wandrand'), h('span', { class: 'hintline' }, 'Ziehen')));
+    else if (t === 'object') {
+      var box = h('div', { class: 'chips' });
+      M.OBJECTS.forEach(function (o) {
+        var c2 = chipCanvas(function (gx, n) { gx.save(); gx.translate(n / 2, n / 2); gx.scale(n * .86, n * .86); R.drawObject(gx, o.key, 0); gx.restore(); });
+        box.appendChild(h('button', { class: 'chip', 'data-obj': o.key, 'aria-pressed': String(S.objType === o.key), onclick: function () { S.objType = o.key; renderPalette(); } }, c2, h('span', null, o.name)));
+      });
+      p.appendChild(h('div', { class: 'row' }, h('button', { class: 'btn', id: 'rotBtn', onclick: function () { S.objRot = (S.objRot + 1) & 3; renderPalette(); } }, icon('rotate', 20), 'Drehen ' + (S.objRot * 90) + '°'), box));
+    } else if (t === 'token') {
+      var cols = M.TOKEN_COLORS[S.tokKind], sw = h('div', { class: 'swatches' });
+      var cur = S.tokColor && cols.indexOf(S.tokColor) >= 0 ? S.tokColor : null;
+      sw.appendChild(h('button', { class: 'sw auto', 'aria-pressed': String(!cur), title: 'Automatisch', onclick: function () { S.tokColor = null; renderPalette(); } }, 'A'));
+      cols.forEach(function (c) { sw.appendChild(h('button', { class: 'sw', style: 'background:' + c, 'aria-pressed': String(cur === c), 'aria-label': 'Farbe ' + c, onclick: function () { S.tokColor = c; renderPalette(); } })); });
+      p.appendChild(h('div', { class: 'row' }, h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Figur'), seg([{ v: 'player', l: 'Spieler' }, { v: 'enemy', l: 'Gegner' }], S.tokKind, function (v) { S.tokKind = v; S.tokColor = null; renderPalette(); })), sw, h('span', { class: 'hintline' }, 'Feld antippen setzt eine Figur, Figur antippen bearbeitet sie')));
+    } else p.appendChild(h('div', { class: 'row' }, h('span', { class: 'hintline' }, 'Karte verschieben und zoomen. Figur antippen bearbeitet sie.')));
+  }
+  function renderViewBtns() {
+    var v = $('viewbtns'); v.innerHTML = '';
+    v.appendChild(h('button', { class: 'btn icon-only', 'aria-label': 'Vergrößern', onclick: function () { zoomAt(W / 2, H / 2, 1.3); } }, icon('plus')));
+    v.appendChild(h('button', { class: 'btn icon-only', 'aria-label': 'Verkleinern', onclick: function () { zoomAt(W / 2, H / 2, 1 / 1.3); } }, icon('minus')));
+    v.appendChild(h('button', { class: 'btn icon-only', id: 'fitBtn', 'aria-label': 'Karte einpassen', onclick: fit }, icon('fit')));
+    v.appendChild(h('button', { class: 'btn icon-only', 'aria-label': 'Raster ein/aus', 'aria-pressed': String(S.scene.grid), onclick: function () { S.scene.grid = !S.scene.grid; touch(); renderViewBtns(); invalidate(); } }, icon('grid')));
+  }
+  function applyChrome() {
+    var app = $('app');
+    app.className = 'mode-' + S.mode + (S.pres ? ' pres' : '') + (S.panel && S.mode === 'combat' ? ' panel-open' : '');
+    renderHeader(); renderToolbar(); renderPalette(); renderViewBtns(); renderHud(); renderPanel();
+    resize();
+  }
+  function setMode(m) {
+    if (S.mode === m) return;
+    cancelAction(); closeMenu(); S.mode = m; S.sel = null; S.rectPrev = null; applyChrome(); invalidate();
+  }
+  function setTool(t) { S.tool = t; S.rectPrev = null; renderToolbar(); renderPalette(); }
+  function setPres(on) { S.pres = on; closeMenu(); applyChrome(); fit(); }
+
+  /* ---------- Karten: Malen ---------- */
+  function paintCell(cx, cy) {
+    var s = S.scene, ch = false, n, o, x, y;
+    if (S.tool === 'brush' || S.tool === 'erase') {
+      n = S.brush; o = Math.floor((n - 1) / 2);
+      for (y = cy - o; y < cy - o + n; y++) for (x = cx - o; x < cx - o + n; x++) {
+        if (S.tool === 'brush') { if (M.setTerrain(s, x, y, S.terrain)) ch = true; }
+        else { if (M.setTerrain(s, x, y, 0)) ch = true; if (M.removeObject(s, x, y)) ch = true; }
+      }
+    } else if (S.tool === 'object') { if (M.setObject(s, cx, cy, S.objType, S.objRot)) ch = true; }
+    return ch;
+  }
+  function line(a, b, fn) {
+    var x0 = a.x, y0 = a.y, x1 = b.x, y1 = b.y, dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, err = dx + dy, guard = 0;
+    for (;;) { fn(x0, y0); if ((x0 === x1 && y0 === y1) || guard++ > 4000) break; var e2 = 2 * err; if (e2 >= dy) { err += dy; x0 += sx; } if (e2 <= dx) { err += dx; y0 += sy; } }
+  }
+
+  /* ---------- Figuren ---------- */
+  function placeToken(cell) {
+    var s = S.scene;
+    if (!M.inBounds(s, cell.x, cell.y)) return;
+    if (M.isWall(s, cell.x, cell.y)) { toast('Auf einer Wand ist kein Platz'); return; }
+    if (M.livingOverlap(s, cell.x, cell.y, 1, null)) { toast('Das Feld ist besetzt'); return; }
+    var t = M.newToken(s, S.tokKind, cell.x, cell.y, S.tokColor);
+    s.tokens.push(t); S.sel = t.id; touch(); renderPanel(); invalidate();
+  }
+  function tokenEdit(t) {
+    var s = S.scene, kind = t.kind, color = t.color;
+    var name = h('input', { type: 'text', value: t.name, maxlength: 30, id: 'f-name' });
+    var abbr = h('input', { type: 'text', value: t.abbr, maxlength: 3, placeholder: M.tokenLabel(Object.assign({}, t, { abbr: '' })), id: 'f-abbr' });
+    var speed = h('input', { type: 'number', value: t.speed, min: 0, max: 60, id: 'f-speed' });
+    var imod = h('input', { type: 'number', value: t.initMod, min: -10, max: 20, id: 'f-imod' });
+    var init = h('input', { type: 'number', value: t.init === null ? '' : t.init, min: -10, max: 60, id: 'f-init', placeholder: 'leer' });
+    var sizeVal = t.size, swWrap = h('div', { class: 'swatches' });
+    function drawSw() {
+      swWrap.innerHTML = '';
+      M.TOKEN_COLORS[kind].concat(M.TOKEN_COLORS[kind].indexOf(color) < 0 ? [color] : []).forEach(function (c) { swWrap.appendChild(h('button', { type: 'button', class: 'sw', style: 'background:' + c, 'aria-pressed': String(c === color), onclick: function () { color = c; drawSw(); } })); });
+      swWrap.appendChild(h('input', { type: 'color', value: color, class: 'colorpick', 'aria-label': 'Eigene Farbe', onchange: function (e) { color = e.target.value; drawSw(); } }));
+    }
+    drawSw();
+    var body = h('div', { class: 'form' },
+      h('div', { class: 'grid2' }, field('Name', name), field('Kürzel (max. 3)', abbr)),
+      field('Art', seg([{ v: 'player', l: 'Spieler' }, { v: 'enemy', l: 'Gegner' }], kind, function (v) { kind = v; if (M.TOKEN_COLORS.player.concat(M.TOKEN_COLORS.enemy).indexOf(color) >= 0 && M.TOKEN_COLORS[v].indexOf(color) < 0) color = M.TOKEN_COLORS[v][0]; drawSw(); })),
+      field('Farbe', swWrap),
+      field('Größe in Feldern', seg([{ v: 1, l: '1' }, { v: 2, l: '2 (groß)' }, { v: 3, l: '3 (riesig)' }, { v: 4, l: '4' }], sizeVal, function (v) { sizeVal = v; })),
+      h('div', { class: 'grid3' }, field('Bewegung (Felder)', speed, '6 Felder = 30 ft'), field('Initiative-Modifikator', imod), field('Initiative-Wert', init, 'leer = noch nicht gewürfelt')));
+    modal('Figur bearbeiten', body, [
+      { label: 'Duplizieren', icon: 'copy', onclick: function () { duplicateToken(t); } },
+      { label: 'Entfernen', icon: 'trash', kind: 'danger', onclick: function () { removeToken(t); } },
+      { label: 'Fertig', kind: 'primary', icon: 'check', onclick: function () {
+        t.name = name.value.trim() || t.name; t.abbr = abbr.value.trim().slice(0, 3); t.kind = kind; t.color = color;
+        var oldSize = t.size; t.size = sizeVal;
+        if (!M.canStandStatic(s, t.x, t.y, t.size)) { t.x = M.clamp(t.x, 0, s.cols - t.size); t.y = M.clamp(t.y, 0, s.rows - t.size); }
+        if (oldSize !== t.size && M.livingOverlap(s, t.x, t.y, t.size, t.id)) toast('Achtung: Figuren überlappen sich');
+        t.speed = Math.max(0, +speed.value || 0); t.initMod = +imod.value || 0; t.init = init.value === '' ? null : +init.value;
+        if (s.combat.active && t.init !== null && !t.dead && t.moveLeft === null) t.moveLeft = t.speed;
+        touch(); renderPanel(); renderHud(); invalidate();
+      } }], { wide: true });
+  }
+  function duplicateToken(t) {
+    var s = S.scene, c = JSON.parse(JSON.stringify(t)), spot = null;
+    for (var r = 1; r < 6 && !spot; r++) for (var dy = -r; dy <= r && !spot; dy++) for (var dx = -r; dx <= r && !spot; dx++) {
+      var x = t.x + dx, y = t.y + dy;
+      if (M.canStandStatic(s, x, y, t.size) && !M.livingOverlap(s, x, y, t.size, null)) spot = { x: x, y: y };
+    }
+    if (!spot) { toast('Kein freies Feld in der Nähe'); return; }
+    s.counters[t.kind]++;
+    c.id = M.uid(); c.x = spot.x; c.y = spot.y; c.init = null; c.dead = false; c.conds = []; c.moveLeft = null;
+    c.name = /\d+$/.test(t.name) ? t.name.replace(/\d+$/, String(s.counters[t.kind])) : t.name + ' ' + s.counters[t.kind];
+    if (t.abbr) c.abbr = '';
+    s.tokens.push(c); S.sel = c.id; touch(); renderPanel(); invalidate(); toast('Dupliziert: ' + c.name);
+  }
+  function removeToken(t) {
+    var s = S.scene;
+    s.tokens = s.tokens.filter(function (k) { return k.id !== t.id; });
+    if (s.combat.turnId === t.id) { var n = M.initOrder(s); s.combat.turnId = n.length ? n[0].id : null; if (!n.length) M.endCombat(s); }
+    if (S.sel === t.id) S.sel = null;
+    cancelAction(); closeMenu(); touch(); renderPanel(); renderHud(); invalidate();
+  }
+
+  /* Zustände */
+  function conditionsDialog(t) {
+    var body = h('div', { class: 'form' }), chips = h('div', { class: 'condchips' }), list = h('div', { class: 'condlist' });
+    var custom = h('input', { type: 'text', maxlength: 24, placeholder: 'Eigener Zustand', id: 'f-cond' });
+    function has(k) { return t.conds.some(function (c) { return c.k === k; }); }
+    function draw() {
+      chips.innerHTML = ''; list.innerHTML = '';
+      M.CONDITIONS.forEach(function (k) { chips.appendChild(h('button', { type: 'button', class: 'cchip', 'aria-pressed': String(has(k)), onclick: function () { toggle(k); } }, k)); });
+      t.conds.forEach(function (c, i) {
+        list.appendChild(h('div', { class: 'condrow' }, h('b', null, c.k),
+          h('label', { class: 'inl' }, 'Runden ', h('input', { type: 'number', min: 0, max: 99, value: c.r === null ? '' : c.r, placeholder: '∞', 'aria-label': 'Dauer in Runden', onchange: function (e) { c.r = e.target.value === '' ? null : Math.max(0, +e.target.value | 0); touch(); renderPanel(); invalidate(); } })),
+          h('button', { type: 'button', class: 'btn ghost icon-only', 'aria-label': c.k + ' entfernen', onclick: function () { t.conds.splice(i, 1); changed(); } }, icon('close', 18))));
+      });
+      if (!t.conds.length) list.appendChild(h('p', { class: 'muted' }, 'Keine Zustände aktiv.'));
+    }
+    function changed() { touch(); draw(); renderPanel(); invalidate(); }
+    function toggle(k) { var i = t.conds.findIndex(function (c) { return c.k === k; }); if (i >= 0) t.conds.splice(i, 1); else t.conds.push({ k: k, r: null }); changed(); }
+    body.appendChild(chips);
+    body.appendChild(h('div', { class: 'addrow' }, custom, h('button', { type: 'button', class: 'btn', onclick: function () { var k = custom.value.trim(); if (k && !has(k)) { t.conds.push({ k: k, r: null }); custom.value = ''; changed(); } } }, icon('plus', 18), 'Hinzufügen')));
+    body.appendChild(list); draw();
+    modal('Zustände: ' + t.name, body, [{ label: 'Fertig', kind: 'primary', icon: 'check' }], { wide: true });
+  }
+
+  function setDead(t, dead) {
+    if (t.dead === dead) return Promise.resolve();
+    t.dead = dead; closeMenu(); touch(); renderPanel(); renderHud();
+    var f = S.fx[t.id] = { lay: dead ? 0 : 1, scale: 1 };
+    var shake = anim(dead ? 520 : 400, function (p) {
+      f.lay = dead ? ease(p) : 1 - ease(p); f.ox = dead ? Math.sin(p * 34) * 5 * (1 - p) : 0; f.scale = dead ? 1 + Math.sin(p * Math.PI) * .12 : 1 + Math.sin(p * Math.PI) * .18;
+    });
+    return shake.then(function () { delete S.fx[t.id]; invalidate(); });
+  }
+
+  /* ---------- Menü an der Figur ---------- */
+  function closeMenu() { var m = $('menu'); m.innerHTML = ''; m.className = ''; S.menuTok = null; }
+  function openMenu(t) {
+    closeMenu(); S.menuTok = t.id; S.sel = t.id;
+    var m = $('menu'), items = [];
+    if (!t.dead) {
+      items.push(['move', 'Bewegen', function () { startMove(t); }]);
+      items.push(['sword', 'Angriff', function () { startAttack(t); }]);
+      items.push(['cond', 'Zustände' + (t.conds.length ? ' (' + t.conds.length + ')' : ''), function () { closeMenu(); conditionsDialog(t); }]);
+      items.push(['skull', 'Tot', function () { setDead(t, true); }]);
+    } else items.push(['heart', 'Wiederbeleben', function () { setDead(t, false); }]);
+    items.push(['edit', 'Bearbeiten', function () { closeMenu(); tokenEdit(t); }]);
+    m.className = 'on';
+    m.appendChild(h('div', { class: 'menu-title' }, t.name));
+    items.forEach(function (it) { m.appendChild(h('button', { class: 'mi', 'data-act': it[0], onclick: function (e) { e.stopPropagation(); it[2](); } }, icon(it[0], 22), it[1])); });
+    var p = toScreen((t.x + t.size) * C, (t.y + t.size / 2) * C), r = m.getBoundingClientRect(), sr = stage.getBoundingClientRect();
+    var left = p.x + 14, top = p.y - r.height / 2;
+    if (left + r.width > sr.width - 8) left = toScreen(t.x * C, 0).x - r.width - 14;
+    m.style.left = M.clamp(left, 8, sr.width - r.width - 8) + 'px'; m.style.top = M.clamp(top, 8, sr.height - r.height - 8) + 'px';
+    invalidate();
+  }
+
+  /* ---------- Aktionen: Bewegen und Angriff ---------- */
+  function cancelAction() { S.action = null; S.reach = null; S.path = null; S.pathLabel = ''; renderHud(); invalidate(); }
+  function startMove(t) {
+    closeMenu(); var s = S.scene;
+    var range = s.combat.active && t.moveLeft !== null ? t.moveLeft : t.speed;
+    S.action = { type: 'move', tokId: t.id, range: range, target: null }; S.sel = t.id;
+    recomputeReach(); renderHud();
+  }
+  function recomputeReach() {
+    var a = S.action, t = M.tokenById(S.scene, a.tokId);
+    S.reach = { res: M.reachable(S.scene, t, a.range), tok: t }; S.path = null; S.pathLabel = ''; a.target = null; invalidate();
+  }
+  function moveTarget(cell) { var t = S.reach.tok, o = Math.floor((t.size - 1) / 2); return { x: cell.x - o, y: cell.y - o }; }
+  function previewPath(cell, setTarget) {
+    if (!S.action || S.action.type !== 'move' || S.busy) return;
+    var t = S.reach.tok, tg = moveTarget(cell), res = S.reach.res;
+    if (!M.canStopAt(S.scene, t, res, tg.x, tg.y)) { if (setTarget) toast(M.inBounds(S.scene, tg.x, tg.y) && res.cost[M.idx(S.scene, tg.x, tg.y)] > 0 ? 'Das Feld ist besetzt' : 'Außerhalb der Reichweite'); return; }
+    S.path = M.pathTo(res, tg.x, tg.y); S.pathLabel = fmtDist(res.cost[M.idx(S.scene, tg.x, tg.y)]);
+    if (setTarget) { S.action.target = tg; renderHud(); } invalidate();
+  }
+  function onMoveTap(cell) {
+    var a = S.action, t = S.reach.tok, tg = moveTarget(cell);
+    if (a.target && a.target.x === tg.x && a.target.y === tg.y) { confirmMove(); return; }
+    previewPath(cell, true);
+  }
+  async function confirmMove() {
+    var a = S.action; if (!a || !a.target || S.busy) return;
+    var s = S.scene, t = S.reach.tok, tg = a.target, cost = S.reach.res.cost[M.idx(s, tg.x, tg.y)], path = M.pathTo(S.reach.res, tg.x, tg.y);
+    S.busy = true; S.reach = null; S.path = null; S.pathLabel = ''; S.action = null; renderHud();
+    var pts = [[t.x, t.y]].concat(path), total = pts.length - 1, f = S.fx[t.id] = { px: t.x, py: t.y, hop: 0 };
+    await anim(Math.max(260, total * 150), function (p) {
+      var q = ease(p) * total, i = Math.min(total - 1, Math.floor(q)), u = q - i;
+      f.px = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * u; f.py = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u; f.hop = Math.abs(Math.sin(q * Math.PI)) * 7;
+    });
+    t.x = tg.x; t.y = tg.y; delete S.fx[t.id];
+    if (s.combat.active) t.moveLeft = Math.max(0, (t.moveLeft !== null ? t.moveLeft : t.speed) - cost);
+    S.busy = false; touch(); renderPanel(); renderHud(); invalidate();
+    if (S.mode === 'combat') openMenu(t);
+  }
+  function startAttack(t) {
+    closeMenu(); S.action = { type: 'attack', tokId: t.id }; S.sel = t.id; renderHud(); invalidate();
+  }
+  function onAttackTap(cell) {
+    var s = S.scene, att = M.tokenById(s, S.action.tokId), tgt = M.tokenAt(s, cell.x, cell.y);
+    if (!tgt || tgt.dead || tgt.id === att.id) { toast('Ziel antippen: eine andere, lebende Figur'); return; }
+    var d = M.distance(s, att, tgt), style = S.atkStyle;
+    S.busy = true;
+    var body = h('div', { class: 'ask' }, h('p', { class: 'big' }, 'Wurf geschafft?'), h('p', { class: 'muted' }, 'Entfernung: ' + fmtDist(d)));
+    var chosen = false;
+    function go(result) {
+      chosen = true; S.action = null; renderHud();
+      playAttack(att, tgt, style, result !== 'miss').then(function () {
+        var kill = result === 'kill';
+        return (kill ? setDead(tgt, true) : Promise.resolve());
+      }).then(function () { S.busy = false; S.sel = att.id; invalidate(); if (S.mode === 'combat') openMenu(att); });
+    }
+    modal(att.name + ' greift ' + tgt.name + ' an', body, [
+      { label: 'Verfehlt', icon: 'close', onclick: function () { go('miss'); } },
+      { label: 'Treffer', icon: 'check', kind: 'primary', onclick: function () { go('hit'); } },
+      { label: 'Treffer, besiegt', icon: 'skull', kind: 'danger', onclick: function () { go('kill'); } }
+    ], { sticky: true, onClose: function () { if (!chosen) { S.busy = false; invalidate(); } } });
+  }
+
+  function floatText(x, y, text, color) {
+    return effect(900, function (gx, p) {
+      gx.save(); gx.globalAlpha = p < .15 ? p / .15 : 1 - Math.max(0, (p - .6) / .4);
+      gx.font = '800 34px "Iowan Old Style",Georgia,serif'; gx.textAlign = 'center'; gx.lineWidth = 7; gx.strokeStyle = 'rgba(25,16,6,.85)'; gx.lineJoin = 'round';
+      var yy = y - 20 - p * 46; gx.strokeText(text, x, yy); gx.fillStyle = color; gx.fillText(text, x, yy); gx.restore();
+    });
+  }
+  function shake(t, dur, amp) { var f = S.fx[t.id] = S.fx[t.id] || {}; return anim(dur, function (p) { f.ox = Math.sin(p * 38) * amp * (1 - p); f.oy = Math.cos(p * 31) * amp * .4 * (1 - p); if (p >= 1) { f.ox = f.oy = 0; if (!Object.keys(f).some(function (k) { return k !== 'ox' && k !== 'oy'; })) delete S.fx[t.id]; } }); }
+  function dodge(t, px, py) { var f = S.fx[t.id] = S.fx[t.id] || {}; return anim(420, function (p) { var k = Math.sin(p * Math.PI) * C * .34; f.ox = px * k; f.oy = py * k; if (p >= 1) { f.ox = f.oy = 0; if (!Object.keys(f).some(function (k2) { return k2 !== 'ox' && k2 !== 'oy'; })) delete S.fx[t.id]; } }); }
+  function burst(x, y, col, big) {
+    return effect(460, function (gx, p) {
+      var r = C * (.15 + p * (big ? .8 : .6));
+      gx.save(); gx.globalAlpha = 1 - p; gx.strokeStyle = col; gx.lineWidth = 7 * (1 - p) + 1; gx.beginPath(); gx.arc(x, y, r, 0, 7); gx.stroke();
+      gx.lineWidth = 4 * (1 - p) + 1; gx.lineCap = 'round';
+      for (var i = 0; i < 9; i++) { var a = i / 9 * 6.283 + .3, r1 = r * .6, r2 = r * 1.25 + C * .1; gx.beginPath(); gx.moveTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); gx.lineTo(x + Math.cos(a) * r2, y + Math.sin(a) * r2); gx.stroke(); }
+      gx.fillStyle = col; gx.globalAlpha = (1 - p) * .35; gx.beginPath(); gx.arc(x, y, r * .8, 0, 7); gx.fill(); gx.restore();
+    });
+  }
+  /* Angriffsanimation. style: melee | ranged | spell. hit: true = Treffer, false = geht vorbei. */
+  async function playAttack(att, tgt, style, hit) {
+    var ax = (att.x + att.size / 2) * C, ay = (att.y + att.size / 2) * C, tx = (tgt.x + tgt.size / 2) * C, ty = (tgt.y + tgt.size / 2) * C;
+    var dx = tx - ax, dy = ty - ay, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
+    var col = style === 'spell' ? '#8fd8f2' : (style === 'ranged' ? '#f2d49a' : '#ffe9a8');
+    if (style === 'melee') {
+      var fa = S.fx[att.id] = S.fx[att.id] || {}, amt = Math.max(0, Math.min(len - C * (att.size + tgt.size) * .5 - 6, C * .75)), spawned = false, jobs = [];
+      await anim(380, function (p) {
+        var k = Math.sin(Math.min(1, p) * Math.PI); fa.ox = ux * amt * k; fa.oy = uy * amt * k; fa.scale = 1 + k * .1;
+        if (!spawned && p > .42) {
+          spawned = true;
+          var side = hit ? 0 : 1, cx = tx + nx * side * C * .55, cy = ty + ny * side * C * .55, a0 = Math.atan2(-uy, -ux);
+          jobs.push(effect(300, function (gx, q) {
+            var head = a0 - 1.1 + 2.2 * q, tail = Math.max(a0 - 1.1, head - 1.3);
+            gx.save(); gx.lineCap = 'round'; gx.globalAlpha = (hit ? 1 : .7) * (1 - q * .4);
+            gx.strokeStyle = 'rgba(255,240,190,.45)'; gx.lineWidth = 20; gx.beginPath(); gx.arc(cx, cy, C * .55, tail, head); gx.stroke();
+            gx.strokeStyle = '#fffaf0'; gx.lineWidth = 7; gx.beginPath(); gx.arc(cx, cy, C * .55, tail, head); gx.stroke(); gx.restore();
+          }));
+          if (hit) { jobs.push(burst(tx, ty, col, false)); jobs.push(shake(tgt, 360, 7)); jobs.push(floatText(tx, ty - C * .4, 'Treffer', '#ffd98a')); }
+          else { jobs.push(dodge(tgt, nx, ny)); jobs.push(floatText(tx, ty - C * .4, 'Verfehlt', '#d9d3bf')); }
+        }
+      });
+      fa.ox = fa.oy = 0; fa.scale = 1; if (!Object.keys(fa).some(function (k) { return k !== 'ox' && k !== 'oy' && k !== 'scale'; })) delete S.fx[att.id];
+      await Promise.all(jobs); return;
+    }
+    /* Geschoss */
+    var sx = ax + ux * C * .35, sy = ay + uy * C * .35, ex, ey;
+    if (hit) { ex = tx - ux * C * .2; ey = ty - uy * C * .2; } else { ex = tx + nx * C * .62 + ux * C * 2.4; ey = ty + ny * C * .62 + uy * C * 2.4; }
+    var dist = Math.hypot(ex - sx, ey - sy), dur = Math.max(380, dist / (C * 15) * 1000), trail = [], jobs2 = [], impact = false;
+    var fa2 = S.fx[att.id] = S.fx[att.id] || {};
+    anim(260, function (p) { var k = Math.sin(p * Math.PI) * C * .12; fa2.ox = -ux * k; fa2.oy = -uy * k; if (p >= 1) { fa2.ox = fa2.oy = 0; if (!Object.keys(fa2).some(function (k2) { return k2 !== 'ox' && k2 !== 'oy'; })) delete S.fx[att.id]; } });
+    if (!hit) { jobs2.push(anim(dur * .35, function (p) { if (p > .5 && !impact) { impact = true; dodge(tgt, nx, ny); } })); }
+    await effect(dur, function (gx, p) {
+      var q = p, x = sx + (ex - sx) * q, y = sy + (ey - sy) * q, a = Math.atan2(uy, ux);
+      if (!hit) { /* leicht gebogene Bahn am Ziel vorbei */ x += nx * Math.sin(q * Math.PI) * C * .15; y += ny * Math.sin(q * Math.PI) * C * .15; }
+      trail.push([x, y]); if (trail.length > 14) trail.shift();
+      gx.save(); gx.globalAlpha = (hit || p < .75) ? 1 : (1 - (p - .75) / .25);
+      if (style === 'ranged') {
+        gx.strokeStyle = 'rgba(255,255,255,.35)'; gx.lineWidth = 3; gx.beginPath(); trail.forEach(function (pt, i) { if (i) gx.lineTo(pt[0], pt[1]); else gx.moveTo(pt[0], pt[1]); }); gx.stroke();
+        gx.translate(x, y); gx.rotate(a); gx.strokeStyle = '#2c2319'; gx.lineWidth = 4.5; gx.lineCap = 'round'; gx.beginPath(); gx.moveTo(-C * .32, 0); gx.lineTo(C * .22, 0); gx.stroke();
+        gx.fillStyle = '#2c2319'; gx.beginPath(); gx.moveTo(C * .3, 0); gx.lineTo(C * .16, -C * .08); gx.lineTo(C * .16, C * .08); gx.closePath(); gx.fill();
+        gx.strokeStyle = '#efe7d0'; gx.lineWidth = 2.5; gx.beginPath(); gx.moveTo(-C * .32, 0); gx.lineTo(-C * .22, -C * .07); gx.moveTo(-C * .32, 0); gx.lineTo(-C * .22, C * .07); gx.stroke();
+      } else {
+        trail.forEach(function (pt, i) { var f = i / trail.length; gx.fillStyle = 'rgba(143,216,242,' + (f * .5).toFixed(2) + ')'; gx.beginPath(); gx.arc(pt[0], pt[1], C * .2 * f, 0, 7); gx.fill(); });
+        var gr = gx.createRadialGradient(x, y, 0, x, y, C * .42); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.35, 'rgba(143,216,242,.95)'); gr.addColorStop(1, 'rgba(143,216,242,0)');
+        gx.fillStyle = gr; gx.beginPath(); gx.arc(x, y, C * .42, 0, 7); gx.fill();
+      }
+      gx.restore();
+    });
+    if (hit) { jobs2.push(burst(tx, ty, col, style === 'spell')); jobs2.push(shake(tgt, 380, 7)); jobs2.push(floatText(tx, ty - C * .4, 'Treffer', '#ffd98a')); }
+    else jobs2.push(floatText(tx, ty - C * .4, 'Verfehlt', '#d9d3bf'));
+    await Promise.all(jobs2);
+  }
+
+  /* ---------- Kampf: Initiative und Zugfolge ---------- */
+  function rollAll() {
+    S.scene.tokens.forEach(function (t) { if (!t.dead) M.rollInit(t); });
+    touch(); renderPanel(); renderHud();
+  }
+  function startCombat() {
+    if (!S.scene.tokens.some(function (t) { return !t.dead; })) { toast('Noch keine Figuren auf der Karte'); return; }
+    M.startCombat(S.scene); touch(); renderPanel(); renderHud(); invalidate();
+    var cur = M.tokenById(S.scene, S.scene.combat.turnId); if (cur) focusToken(cur); toast('Kampf beginnt: Runde 1');
+  }
+  async function endCombat() {
+    if (!(await confirmBox('Kampf beenden?', 'Runde und Zugmarke werden zurückgesetzt. Initiativewerte bleiben erhalten.', 'Kampf beenden', true))) return;
+    M.endCombat(S.scene); cancelAction(); touch(); renderPanel(); renderHud(); invalidate();
+  }
+  function nextTurn() {
+    if (S.busy) return;
+    cancelAction(); closeMenu();
+    var r = M.nextTurn(S.scene); if (!r) return;
+    S.sel = r.token.id; touch(); renderPanel(); renderHud(); focusToken(r.token); invalidate();
+    if (r.newRound) toast('Runde ' + S.scene.combat.round);
+  }
+  function renderHud() {
+    var hud = $('hud'); hud.innerHTML = ''; var s = S.scene; if (!s) return;
+    if (S.mode !== 'combat') { hud.className = 'off'; return; }
+    hud.className = '';
+    var a = S.action;
+    if (a) {
+      var t = M.tokenById(s, a.tokId);
+      if (a.type === 'move') {
+        hud.appendChild(h('div', { class: 'hud-card' },
+          h('div', { class: 'hud-t' }, icon('move', 22), h('b', null, t.name), ' bewegt sich'),
+          h('div', { class: 'stepper' }, h('span', { class: 'lbl' }, 'Reichweite'),
+            h('button', { class: 'btn icon-only', 'aria-label': 'Reichweite verringern', onclick: function () { a.range = Math.max(1, a.range - 1); recomputeReach(); renderHud(); } }, icon('minus', 20)),
+            h('span', { class: 'val', id: 'rangeVal' }, a.range + ' Felder (' + feet(a.range) + ' ft)'),
+            h('button', { class: 'btn icon-only', 'aria-label': 'Reichweite erhöhen', onclick: function () { a.range = Math.min(60, a.range + 1); recomputeReach(); renderHud(); } }, icon('plus', 20))),
+          h('div', { class: 'hud-sub' }, a.target ? 'Ziel gewählt. Nochmal antippen oder bestätigen.' : 'Ein blaues Feld antippen.'),
+          h('div', { class: 'hud-btns' }, h('button', { class: 'btn primary', id: 'moveOk', disabled: !a.target, onclick: confirmMove }, icon('check', 20), 'Bewegen'), h('button', { class: 'btn', id: 'actCancel', onclick: cancelAction }, 'Abbrechen'))));
+      } else {
+        hud.appendChild(h('div', { class: 'hud-card' },
+          h('div', { class: 'hud-t' }, icon('sword', 22), h('b', null, t.name), ' greift an: Ziel antippen'),
+          seg([{ v: 'melee', l: 'Nahkampf' }, { v: 'ranged', l: 'Fernkampf' }, { v: 'spell', l: 'Zauber' }], S.atkStyle, function (v) { S.atkStyle = v; }),
+          h('div', { class: 'hud-btns' }, h('button', { class: 'btn', id: 'actCancel', onclick: cancelAction }, 'Abbrechen'))));
+      }
+      return;
+    }
+    var row = h('div', { class: 'hud-card row' });
+    if (s.combat.active) {
+      var cur = M.tokenById(s, s.combat.turnId);
+      row.appendChild(h('div', { class: 'round' }, h('span', { class: 'lbl' }, 'Runde'), h('b', { id: 'roundNo' }, s.combat.round)));
+      row.appendChild(h('div', { class: 'turn' }, h('span', { class: 'lbl' }, 'Am Zug'), h('b', { id: 'turnName' }, cur ? cur.name : '–')));
+      row.appendChild(h('button', { class: 'btn primary big', id: 'nextBtn', onclick: nextTurn }, icon('next', 22), 'Nächster Zug'));
+    } else row.appendChild(h('button', { class: 'btn primary big', id: 'startBtn', onclick: startCombat }, icon('swords', 22), 'Kampf starten'));
+    row.appendChild(h('button', { class: 'btn', id: 'panelBtn', 'aria-pressed': String(S.panel), onclick: function () { S.panel = !S.panel; applyChrome(); } }, icon('list', 20), 'Reihenfolge'));
+    hud.appendChild(row);
+  }
+
+  function renderPanel() {
+    var p = $('panel'); p.innerHTML = ''; var s = S.scene; if (!s) return;
+    var order = M.initOrder(s), noInit = s.tokens.filter(function (t) { return !t.dead && t.init === null; }), dead = s.tokens.filter(function (t) { return t.dead; });
+    p.appendChild(h('div', { class: 'panel-head' }, h('h2', null, 'Reihenfolge'), h('button', { class: 'btn ghost icon-only', 'aria-label': 'Schließen', onclick: function () { S.panel = false; applyChrome(); } }, icon('close', 20))));
+    p.appendChild(h('div', { class: 'panel-btns' },
+      h('button', { class: 'btn', id: 'rollAll', onclick: rollAll }, icon('dice', 20), 'Alle würfeln'),
+      s.combat.active ? h('button', { class: 'btn danger', id: 'endBtn', onclick: endCombat }, 'Kampf beenden') : h('button', { class: 'btn primary', onclick: startCombat }, icon('swords', 20), 'Kampf starten')));
+    function row(t) {
+      var current = s.combat.active && s.combat.turnId === t.id;
+      var init = h('input', { type: 'number', class: 'num', value: t.init === null ? '' : t.init, placeholder: '–', 'aria-label': 'Initiative ' + t.name, 'data-init': t.id, onchange: function (e) { t.init = e.target.value === '' ? null : +e.target.value; if (s.combat.active && t.init !== null && t.moveLeft === null) t.moveLeft = t.speed; touch(); renderPanel(); renderHud(); } });
+      var mod = h('input', { type: 'number', class: 'num sm', value: t.initMod, 'aria-label': 'Modifikator ' + t.name, onchange: function (e) { t.initMod = +e.target.value || 0; touch(); } });
+      var sw = h('span', { class: 'mini' + (t.kind === 'enemy' ? ' sq' : ''), style: 'background:' + t.color }, M.tokenLabel(t));
+      return h('div', { class: 'prow' + (current ? ' cur' : '') + (t.dead ? ' dead' : ''), 'data-id': t.id },
+        h('span', { class: 'mark' }, current ? '▶' : ''), sw,
+        h('button', { class: 'pname', onclick: function () { S.sel = t.id; focusToken(t); invalidate(); } }, h('span', null, t.name), t.conds.length ? h('span', { class: 'pconds' }, t.conds.map(function (c) { return c.k + (c.r !== null ? ' ' + c.r : ''); }).join(', ')) : null),
+        t.dead ? h('span', { class: 'muted' }, 'tot') : [h('label', { class: 'inl' }, h('span', { class: 'lbl' }, 'Mod'), mod), init, h('button', { class: 'btn icon-only', 'aria-label': 'Initiative würfeln', onclick: function () { M.rollInit(t); touch(); renderPanel(); } }, icon('dice', 20))]);
+    }
+    var list = h('div', { class: 'plist' });
+    order.forEach(function (t) { list.appendChild(row(t)); });
+    noInit.forEach(function (t) { list.appendChild(row(t)); });
+    if (dead.length) { list.appendChild(h('div', { class: 'psep' }, 'Gefallen')); dead.forEach(function (t) { list.appendChild(row(t)); }); }
+    if (!s.tokens.length) list.appendChild(h('p', { class: 'muted pad' }, 'Noch keine Figuren. Im Modus Bauen mit dem Werkzeug Figuren setzen.'));
+    p.appendChild(list);
+  }
+
+  /* ---------- Dialoge: Karten, Einstellungen ---------- */
+  function slug(n) { return String(n).toLowerCase().replace(/[^a-z0-9äöüß]+/g, '-').replace(/^-|-$/g, '') || 'karte'; }
+  function download(name, obj) {
+    var blob = new Blob([JSON.stringify(obj)], { type: 'application/json' }), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
+  function exportScenes(list, name) { download(name, { app: 'kriegsrat', v: 1, scenes: list.map(function (s) { return s.terrain instanceof Uint8Array ? M.serialize(s) : s; }) }); }
+  async function importFiles(files) {
+    var n = 0;
+    for (var i = 0; i < files.length; i++) {
+      try {
+        var d = JSON.parse(await files[i].text()), arr = d && d.scenes ? d.scenes : (d && d.terrain ? [d] : null);
+        if (!arr) throw new Error('format');
+        for (var k = 0; k < arr.length; k++) { var sc = M.deserialize(arr[k]); sc.id = M.uid(); sc.updated = Date.now(); await Store.putScene(M.serialize(sc)); n++; }
+      } catch (e) { toast('Datei nicht lesbar: ' + files[i].name); }
+    }
+    if (n) toast(n + (n === 1 ? ' Karte importiert' : ' Karten importiert'));
+  }
+  async function loadScene(id) {
+    await saveNow();
+    var d = await Store.getScene(id); if (!d) return;
+    S.scene = M.deserialize(d); sceneChanged(); await Store.setMeta('current', id);
+  }
+  function sceneChanged() {
+    S.undo = []; S.redo = []; S.sel = null; S.fx = {}; S.effects = []; S.anims = []; S.busy = false; cancelAction(); closeMenu();
+    applyChrome(); fit(); invalidate();
+  }
+  async function openLibrary() {
+    await saveNow();
+    var all = (await Store.allScenes()).sort(function (a, b) { return (b.updated || 0) - (a.updated || 0); });
+    var body = h('div', { class: 'lib' }), list = h('div', { class: 'liblist' }), api;
+    all.forEach(function (d) {
+      var cur = d.id === S.scene.id;
+      list.appendChild(h('div', { class: 'librow' + (cur ? ' cur' : ''), 'data-id': d.id },
+        h('button', { class: 'libopen', onclick: function () { api.close(); if (!cur) loadScene(d.id); } }, h('b', null, d.name), h('span', { class: 'muted' }, d.cols + ' × ' + d.rows + ' Felder · ' + (d.tokens || []).length + ' Figuren' + (cur ? ' · geöffnet' : ''))),
+        h('button', { class: 'btn icon-only', 'aria-label': 'Exportieren', title: 'Als Datei sichern', onclick: function () { exportScenes([d], 'kriegsrat-' + slug(d.name) + '.json'); } }, icon('download', 20)),
+        h('button', { class: 'btn icon-only', 'aria-label': 'Duplizieren', title: 'Duplizieren', onclick: async function () { var c = M.deserialize(d); c.id = M.uid(); c.name = d.name + ' (Kopie)'; c.updated = Date.now(); await Store.putScene(M.serialize(c)); api.close(); openLibrary(); } }, icon('copy', 20)),
+        h('button', { class: 'btn icon-only danger', 'aria-label': 'Löschen', title: 'Löschen', disabled: all.length < 2, onclick: async function () {
+          if (!(await confirmBox('Karte löschen?', '„' + d.name + '“ wird endgültig gelöscht.', 'Löschen', true))) return;
+          await Store.deleteScene(d.id); api.close();
+          if (cur) { var rest = all.filter(function (x) { return x.id !== d.id; }); await loadScene(rest[0].id); }
+          openLibrary();
+        } }, icon('trash', 20))));
+    });
+    var file = h('input', { type: 'file', accept: '.json,application/json', multiple: true, class: 'sr', id: 'importFile', onchange: async function (e) { await importFiles(e.target.files); api.close(); openLibrary(); } });
+    body.appendChild(list);
+    body.appendChild(h('div', { class: 'libbtns' },
+      h('button', { class: 'btn primary', id: 'newScene', onclick: function () { api.close(); newSceneDialog(); } }, icon('plus', 20), 'Neue Karte'),
+      h('button', { class: 'btn', id: 'sampleBtn', onclick: async function () { api.close(); await saveNow(); S.scene = buildSample(); await saveNow(); sceneChanged(); } }, icon('map', 20), 'Beispielkarte'),
+      h('button', { class: 'btn', onclick: function () { file.click(); } }, icon('upload', 20), 'Importieren'),
+      h('button', { class: 'btn', onclick: function () { exportScenes(all, 'kriegsrat-sicherung.json'); } }, icon('download', 20), 'Alle sichern'), file));
+    api = modal('Karten', body, [{ label: 'Schließen' }], { wide: true });
+  }
+  function newSceneDialog() {
+    var name = h('input', { type: 'text', value: 'Neue Karte', id: 'ns-name', maxlength: 40 }), cols = h('input', { type: 'number', value: 30, min: 5, max: 120, id: 'ns-cols' }), rows = h('input', { type: 'number', value: 30, min: 5, max: 120, id: 'ns-rows' });
+    modal('Neue Karte', h('div', { class: 'form' }, field('Name', name), h('div', { class: 'grid2' }, field('Spalten', cols), field('Zeilen', rows))), [
+      { label: 'Abbrechen' }, { label: 'Anlegen', kind: 'primary', icon: 'check', onclick: async function () {
+        await saveNow(); S.scene = M.newScene(name.value.trim() || 'Neue Karte', +cols.value, +rows.value); await saveNow(); sceneChanged();
+      } }]);
+  }
+  function openSettings() {
+    var s = S.scene, name = h('input', { type: 'text', value: s.name, maxlength: 40, id: 's-name' }), cols = h('input', { type: 'number', value: s.cols, min: 5, max: 120, id: 's-cols' }), rows = h('input', { type: 'number', value: s.rows, min: 5, max: 120, id: 's-rows' });
+    var ft = h('input', { type: 'number', value: s.ft, min: 1, max: 100, id: 's-ft' }), diag = s.diag, grid = h('input', { type: 'checkbox', checked: s.grid, id: 's-grid' });
+    modal('Einstellungen der Karte', h('div', { class: 'form' }, field('Name', name),
+      h('div', { class: 'grid2' }, field('Spalten', cols, 'Neue Felder links/oben bleiben leer'), field('Zeilen', rows)),
+      h('div', { class: 'grid2' }, field('Feldgröße in ft', ft, '5 ft = 1,5 m'), field('Diagonale Schritte', seg([{ v: 2, l: 'zählen 2 Felder' }, { v: 1, l: 'zählen 1 Feld' }], diag, function (v) { diag = v; }), 'gilt für Reichweite und Entfernung')),
+      h('label', { class: 'check' }, grid, 'Raster anzeigen')), [
+      { label: 'Abbrechen' }, { label: 'Speichern', kind: 'primary', icon: 'check', onclick: async function () {
+        var nc = M.clamp(+cols.value || s.cols, 5, 120), nr = M.clamp(+rows.value || s.rows, 5, 120);
+        if ((nc < s.cols || nr < s.rows) && !(await confirmBox('Karte verkleinern?', 'Gelände und Objekte außerhalb der neuen Größe gehen verloren.', 'Verkleinern', true))) return false;
+        s.name = name.value.trim() || s.name; s.ft = Math.max(1, +ft.value || 5); s.diag = diag; s.grid = grid.checked;
+        if (nc !== s.cols || nr !== s.rows) { M.resize(s, nc, nr); S.undo = []; S.redo = []; fit(); }
+        touch(); applyChrome(); invalidate();
+      } }]);
+  }
+
+  /* Beispielkarte: kleine Schenke mit Gang und Wiese */
+  function buildSample() {
+    var s = M.newScene('Beispiel: Schenke und Wiese', 30, 30), T = M.TERRAIN, W_ = M.WALL;
+    M.fillRect(s, 3, 3, 16, 13, 2, true);                       /* Schenke (Holz) */
+    M.fillRect(s, 4, 4, 8, 8, 1, false);                         /* Steinecke */
+    for (var y = 14; y <= 19; y++) { M.setTerrain(s, 9, y, W_); M.setTerrain(s, 11, y, W_); M.setTerrain(s, 10, y, 1); }
+    M.setTerrain(s, 10, 13, 1); M.setObject(s, 10, 13, 'tuer', 0);
+    M.fillRect(s, 2, 20, 27, 28, 3, false);                      /* Wiese */
+    M.fillRect(s, 18, 20, 20, 28, 4, false);                     /* Bach */
+    M.fillRect(s, 22, 4, 27, 10, 1, true); M.setTerrain(s, 22, 7, 1); M.setObject(s, 22, 7, 'tuer', 1);
+    [['tisch', 12, 5], ['tisch', 14, 8], ['tisch', 12, 10], ['fass', 5, 11], ['fass', 6, 11], ['truhe', 15, 4], ['feuer', 6, 5], ['bett', 15, 11], ['saeule', 4, 12], ['saeule', 15, 12],
+      ['baum', 4, 22], ['baum', 7, 26], ['baum', 14, 21], ['baum', 24, 25], ['fels', 12, 24], ['fels', 22, 22], ['treppe', 25, 8], ['tisch', 24, 6]].forEach(function (o) { M.setObject(s, o[1], o[2], o[0], 0); });
+    [['player', 5, 9], ['player', 7, 9], ['player', 6, 7], ['player', 8, 10], ['enemy', 13, 6], ['enemy', 14, 7], ['enemy', 11, 9], ['enemy', 13, 11]].forEach(function (p, i) {
+      var t = M.newToken(s, p[0], p[1], p[2]); s.tokens.push(t);
+    });
+    s.counters.player = 4; s.counters.enemy = 4;
+    return s;
+  }
+
+  /* ---------- Eingabe ---------- */
+  var ptrs = new Map(), gest = null, drag = null;
+  function pos(e) { var r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+  function cancelStroke() { if (drag && drag.snap) { restore(drag.snap); invalidate(); } drag = null; S.rectPrev = null; }
+
+  function onDown(e) {
+    e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (x) { /* ok */ }
+    if (e.pointerType === 'pen') S.penSeen = true;
+    var p = pos(e); ptrs.set(e.pointerId, { x: p.x, y: p.y, type: e.pointerType });
+    closeMenu();
+    if (ptrs.size === 2) { cancelStroke(); var a = Array.from(ptrs.values()); gest = { d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1, cx: (a[0].x + a[1].x) / 2, cy: (a[0].y + a[1].y) / 2 }; return; }
+    if (ptrs.size > 2) return;
+    var cell = cellAt(p.x, p.y), btn = e.button;
+    drag = { sx: p.x, sy: p.y, lx: p.x, ly: p.y, type: e.pointerType, kind: 'pan', cell: cell, moved: false };
+    if (S.busy || btn === 1 || btn === 2 || spaceDown) return;
+    var fingerPan = e.pointerType === 'touch' && S.penSeen;
+    if (S.mode === 'combat' || S.tool === 'hand' || S.tool === 'fill') { drag.kind = 'tap'; return; }
+    if (S.tool === 'brush' || S.tool === 'erase' || S.tool === 'object') {
+      if (fingerPan) return;
+      drag.kind = 'paint'; drag.snap = snapshot(); drag.last = cell; drag.changed = paintCell(cell.x, cell.y); invalidate(); return;
+    }
+    if (S.tool === 'rect') { if (fingerPan) return; drag.kind = 'rect'; drag.snap = snapshot(); S.rectPrev = { x1: cell.x, y1: cell.y, x2: cell.x, y2: cell.y }; invalidate(); return; }
+    if (S.tool === 'token') {
+      var tk = M.tokenAt(S.scene, cell.x, cell.y);
+      if (tk) { drag.kind = 'tokdrag'; drag.tok = tk; drag.dragging = false; } else drag.kind = 'tap';
+    }
+  }
+  function onMove(e) {
+    var p = pos(e), o = ptrs.get(e.pointerId);
+    if (e.pointerType === 'mouse' && !ptrs.size) { /* Schweben */
+      var c = cellAt(p.x, p.y); if (!S.hover || S.hover.x !== c.x || S.hover.y !== c.y) {
+        S.hover = c; if (S.action && S.action.type === 'move' && !S.action.target) previewPath(c, false); invalidate();
+      }
+      return;
+    }
+    if (!o) return;
+    o.x = p.x; o.y = p.y;
+    if (gest && ptrs.size >= 2) {
+      var a = Array.from(ptrs.values()), d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1, cx = (a[0].x + a[1].x) / 2, cy = (a[0].y + a[1].y) / 2;
+      S.view.x -= (cx - gest.cx) / S.view.z; S.view.y -= (cy - gest.cy) / S.view.z;
+      var f = d / gest.d; zoomAt(cx, cy, f); gest.d = d; gest.cx = cx; gest.cy = cy; invalidate(); return;
+    }
+    if (!drag) return;
+    var dist = Math.hypot(p.x - drag.sx, p.y - drag.sy), cell = cellAt(p.x, p.y);
+    if (e.pointerType === 'mouse') S.hover = cell;
+    if (drag.kind === 'tap' && dist > (drag.type === 'mouse' ? 6 : 10)) { drag.kind = 'pan'; }
+    if (drag.kind === 'pan') {
+      if (dist > 3) drag.moved = true;
+      S.view.x -= (p.x - drag.lx) / S.view.z; S.view.y -= (p.y - drag.ly) / S.view.z; invalidate();
+    } else if (drag.kind === 'paint') {
+      if (cell.x !== drag.last.x || cell.y !== drag.last.y) { line(drag.last, cell, function (x, y) { if (paintCell(x, y)) drag.changed = true; }); drag.last = cell; }
+      invalidate();
+    } else if (drag.kind === 'rect') { S.rectPrev.x2 = M.clamp(cell.x, 0, S.scene.cols - 1); S.rectPrev.y2 = M.clamp(cell.y, 0, S.scene.rows - 1); invalidate(); }
+    else if (drag.kind === 'tokdrag') {
+      if (!drag.dragging && dist > 8) { drag.dragging = true; S.sel = drag.tok.id; }
+      if (drag.dragging) { var oo = Math.floor((drag.tok.size - 1) / 2); S.fx[drag.tok.id] = { px: cell.x - oo, py: cell.y - oo }; drag.drop = { x: cell.x - oo, y: cell.y - oo }; invalidate(); }
+    }
+    drag.lx = p.x; drag.ly = p.y;
+  }
+  function onUp(e) {
+    var p = pos(e), had = ptrs.delete(e.pointerId);
+    if (ptrs.size < 2) gest = null;
+    if (!had) return;
+    if (!drag) return;
+    var d = drag; drag = null;
+    if (d.kind === 'paint') { if (d.changed) { pushUndo(d.snap); touch(); } }
+    else if (d.kind === 'rect') {
+      var r = S.rectPrev; S.rectPrev = null;
+      if (r) { var ch = M.fillRect(S.scene, r.x1, r.y1, r.x2, r.y2, S.terrain, S.rectBorder); if (ch) { pushUndo(d.snap); touch(); } }
+      invalidate();
+    } else if (d.kind === 'tokdrag') {
+      if (!d.dragging) { tokenEdit(d.tok); return; }
+      var t = d.tok, tg = d.drop; delete S.fx[t.id];
+      if (tg && M.canStandStatic(S.scene, tg.x, tg.y, t.size) && !M.livingOverlap(S.scene, tg.x, tg.y, t.size, t.id)) { t.x = tg.x; t.y = tg.y; touch(); }
+      else toast('Dort ist kein Platz');
+      invalidate();
+    } else if (d.kind === 'tap') handleTap(cellAt(p.x, p.y));
+    else if (d.kind === 'pan' && !d.moved && S.mode === 'combat' && d.type === 'mouse') { /* Maus-Pan ohne Bewegung ignorieren */ }
+  }
+  function onCancel(e) { ptrs.delete(e.pointerId); if (ptrs.size < 2) gest = null; if (drag && drag.kind !== 'pan') cancelStroke(); }
+
+  function handleTap(cell) {
+    var s = S.scene; if (!M.inBounds(s, cell.x, cell.y)) { if (S.mode === 'combat' && !S.action) { S.sel = null; invalidate(); } return; }
+    if (S.mode === 'combat') {
+      if (S.action && S.action.type === 'move') { onMoveTap(cell); return; }
+      if (S.action && S.action.type === 'attack') { onAttackTap(cell); return; }
+      var t = M.tokenAt(s, cell.x, cell.y);
+      if (t) { openMenu(t); } else { S.sel = null; }
+      invalidate(); return;
+    }
+    if (S.tool === 'fill') {
+      var snap = snapshot(); if (M.floodFill(s, cell.x, cell.y, S.terrain)) { pushUndo(snap); touch(); invalidate(); }
+    } else if (S.tool === 'token') {
+      var tk = M.tokenAt(s, cell.x, cell.y); if (tk) tokenEdit(tk); else placeToken(cell);
+    } else if (S.tool === 'hand') { var t2 = M.tokenAt(s, cell.x, cell.y); if (t2) tokenEdit(t2); }
+  }
+
+  function onKey(e) {
+    var tag = (e.target.tagName || '').toLowerCase();
+    if (e.key === 'Escape' && (tag === 'input' || tag === 'textarea' || tag === 'select')) e.target.blur();
+    else if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    if (e.key === ' ') { spaceDown = true; e.preventDefault(); return; }
+    if (e.key === 'Escape') { if (modalStack.length) modalStack[modalStack.length - 1].close(); else if (S.action) cancelAction(); else if (S.pres) setPres(false); else closeMenu(); return; }
+    if (modalStack.length) return;
+    var k = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+    if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (k === 'enter' && S.action && S.action.type === 'move') confirmMove();
+    else if (k === '+' || k === '=') zoomAt(W / 2, H / 2, 1.2); else if (k === '-') zoomAt(W / 2, H / 2, 1 / 1.2); else if (k === '0') fit();
+    else if (S.mode === 'build') { var m = { b: 'brush', f: 'fill', e: 'erase', r: 'rect', o: 'object', t: 'token', h: 'hand' }[k]; if (m) setTool(m); }
+  }
+
+  /* ---------- Start ---------- */
+  async function boot() {
+    cv = $('cv'); stage = $('stage'); g = cv.getContext('2d');
+    cv.addEventListener('pointerdown', onDown); cv.addEventListener('pointermove', onMove); cv.addEventListener('pointerup', onUp); cv.addEventListener('pointercancel', onCancel);
+    cv.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse' && !ptrs.size) { S.hover = null; invalidate(); } });
+    cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    cv.addEventListener('wheel', function (e) { e.preventDefault(); var p = pos(e); zoomAt(p.x, p.y, Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0016))); }, { passive: false });
+    document.addEventListener('keydown', onKey); document.addEventListener('keyup', function (e) { if (e.key === ' ') spaceDown = false; });
+    document.addEventListener('pointerdown', function (e) { if (S.menuTok && !e.target.closest('#menu') && e.target.id !== 'cv') closeMenu(); });
+    $('presExit').addEventListener('click', function () { setPres(false); });
+    window.addEventListener('resize', function () { resize(); });
+    window.addEventListener('pagehide', saveNow);
+    document.addEventListener('visibilitychange', function () { if (document.hidden) saveNow(); });
+    if (window.ResizeObserver) new ResizeObserver(function () { resize(); }).observe(stage);
+    resize();
+    var id = await Store.getMeta('current'), d = id ? await Store.getScene(id) : null;
+    if (!d) { var all = (await Store.allScenes()).sort(function (a, b) { return (b.updated || 0) - (a.updated || 0); }); d = all[0] || null; }
+    var fresh = !d;
+    S.scene = d ? M.deserialize(d) : M.newScene('Neue Karte', 30, 30);
+    if (S.scene.combat.active) S.mode = 'combat';
+    applyChrome(); fit(); invalidate();
+    if (fresh) { await saveNow(); toast('Willkommen bei Kriegsrat: Pinsel wählen und loslegen'); }
+    if (await Store.isMemoryOnly()) toast('Speicher nicht verfügbar: Änderungen gehen beim Schließen verloren');
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(function () { /* offline-Cache optional */ });
+  }
+
+  window.RF = { S: S, M: M, boot: boot, fit: fit, saveNow: saveNow, loadSample: function () { S.scene = buildSample(); sceneChanged(); touch(); },
+    startMove: startMove, startAttack: startAttack, confirmMove: confirmMove, playAttack: playAttack, setDead: setDead, startCombat: startCombat, nextTurn: nextTurn, setMode: setMode, setTool: setTool, cellAt: cellAt, toScreen: toScreen, openLibrary: openLibrary, openSettings: openSettings, tokenEdit: tokenEdit, conditionsDialog: conditionsDialog, anim: anim };
+  document.addEventListener('DOMContentLoaded', boot);
+})();
