@@ -534,6 +534,22 @@
     if (!(await confirmBox('Kampf beenden?', 'Runde und Zugmarke werden zurückgesetzt. Initiativewerte bleiben erhalten.', 'Kampf beenden', true))) return;
     M.endCombat(S.scene); cancelAction(); touch(); renderPanel(); renderHud(); invalidate();
   }
+  function resetCombat() {
+    var s = S.scene, has = !!s.combat.start, dead = s.tokens.filter(function (t) { return t.dead; }).length, conds = s.tokens.reduce(function (n, t) { return n + t.conds.length; }, 0);
+    var moved = has ? s.tokens.filter(function (t) { var st = s.combat.start[t.id]; return st && (st[0] !== t.x || st[1] !== t.y); }).length : 0;
+    var chk = h('input', { type: 'checkbox', checked: has, disabled: !has, id: 'r-pos' });
+    var body = h('div', { class: 'form' },
+      h('p', null, 'Der Kampf wird auf den Stand vor Kampfbeginn zurückgesetzt:'),
+      h('ul', { class: 'rlist' },
+        h('li', null, dead + (dead === 1 ? ' gefallene Figur steht' : ' gefallene Figuren stehen') + ' wieder auf'),
+        h('li', null, conds + (conds === 1 ? ' Zustand wird' : ' Zustände werden') + ' entfernt'),
+        h('li', null, 'Initiative, Runde und Zugmarke werden gelöscht')),
+      h('label', { class: 'check' }, chk, 'Figuren zurück auf die Startfelder' + (has ? ' (' + moved + ' verschoben)' : '')),
+      has ? null : h('p', { class: 'muted' }, 'Es sind keine Startfelder gespeichert, weil der Kampf noch nicht gestartet wurde.'));
+    modal('Kampf zurücksetzen?', body, [{ label: 'Abbrechen' }, { label: 'Zurücksetzen', kind: 'danger', icon: 'rotate', onclick: function () {
+      M.resetCombat(s, chk.checked); cancelAction(); closeMenu(); S.sel = null; S.fx = {}; touch(); renderPanel(); renderHud(); invalidate(); toast('Kampf zurückgesetzt');
+    } }]);
+  }
   function nextTurn() {
     if (S.busy) return;
     cancelAction(); closeMenu();
@@ -572,6 +588,7 @@
       row.appendChild(h('div', { class: 'turn' }, h('span', { class: 'lbl' }, 'Am Zug'), h('b', { id: 'turnName' }, cur ? cur.name : '–')));
       row.appendChild(h('button', { class: 'btn primary big', id: 'nextBtn', onclick: nextTurn }, icon('next', 22), 'Nächster Zug'));
     } else row.appendChild(h('button', { class: 'btn primary big', id: 'startBtn', onclick: startCombat }, icon('swords', 22), 'Kampf starten'));
+    row.appendChild(h('button', { class: 'btn', id: 'resetBtn', onclick: resetCombat }, icon('rotate', 20), 'Zurücksetzen'));
     row.appendChild(h('button', { class: 'btn', id: 'panelBtn', 'aria-pressed': String(S.panel), onclick: function () { S.panel = !S.panel; applyChrome(); } }, icon('list', 20), 'Reihenfolge'));
     hud.appendChild(row);
   }
@@ -582,7 +599,8 @@
     p.appendChild(h('div', { class: 'panel-head' }, h('h2', null, 'Reihenfolge'), h('button', { class: 'btn ghost icon-only', 'aria-label': 'Schließen', onclick: function () { S.panel = false; applyChrome(); } }, icon('close', 20))));
     p.appendChild(h('div', { class: 'panel-btns' },
       h('button', { class: 'btn', id: 'rollAll', onclick: rollAll }, icon('dice', 20), 'Alle würfeln'),
-      s.combat.active ? h('button', { class: 'btn danger', id: 'endBtn', onclick: endCombat }, 'Kampf beenden') : h('button', { class: 'btn primary', onclick: startCombat }, icon('swords', 20), 'Kampf starten')));
+      s.combat.active ? h('button', { class: 'btn danger', id: 'endBtn', onclick: endCombat }, 'Kampf beenden') : h('button', { class: 'btn primary', onclick: startCombat }, icon('swords', 20), 'Kampf starten'),
+      h('button', { class: 'btn', id: 'resetBtn2', onclick: resetCombat }, icon('rotate', 20), 'Zurücksetzen')));
     function row(t) {
       var current = s.combat.active && s.combat.turnId === t.id;
       var init = h('input', { type: 'number', class: 'num', value: t.init === null ? '' : t.init, placeholder: '–', 'aria-label': 'Initiative ' + t.name, 'data-init': t.id, onchange: function (e) { t.init = e.target.value === '' ? null : +e.target.value; if (s.combat.active && t.init !== null && t.moveLeft === null) t.moveLeft = t.speed; touch(); renderPanel(); renderHud(); } });
@@ -770,7 +788,7 @@
     } else if (d.kind === 'tokdrag') {
       if (!d.dragging) { tokenEdit(d.tok); return; }
       var t = d.tok, tg = d.drop; delete S.fx[t.id];
-      if (tg && M.canStandStatic(S.scene, tg.x, tg.y, t.size) && !M.livingOverlap(S.scene, tg.x, tg.y, t.size, t.id)) { t.x = tg.x; t.y = tg.y; touch(); }
+      if (tg && M.canStandStatic(S.scene, tg.x, tg.y, t.size) && !M.livingOverlap(S.scene, tg.x, tg.y, t.size, t.id)) { t.x = tg.x; t.y = tg.y; S.scene.combat.start = null; touch(); }
       else toast('Dort ist kein Platz');
       invalidate();
     } else if (d.kind === 'tap') handleTap(cellAt(p.x, p.y));

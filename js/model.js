@@ -46,7 +46,7 @@
       id: uid(), name: name || 'Neue Karte', cols: cols, rows: rows,
       ft: 5, diag: 2, grid: true,
       terrain: new Uint8Array(cols * rows), objects: [], tokens: [],
-      combat: { active: false, round: 1, turnId: null },
+      combat: { active: false, round: 1, turnId: null, start: null },
       counters: { player: 0, enemy: 0 }, updated: Date.now()
     };
   }
@@ -58,7 +58,7 @@
       terrain: Array.prototype.join.call(s.terrain, ''),
       objects: s.objects.map(function (o) { return { x: o.x, y: o.y, t: o.t, r: o.r || 0 }; }),
       tokens: s.tokens.map(function (t) { return JSON.parse(JSON.stringify(t)); }),
-      combat: { active: !!s.combat.active, round: s.combat.round, turnId: s.combat.turnId },
+      combat: { active: !!s.combat.active, round: s.combat.round, turnId: s.combat.turnId, start: s.combat.start },
       counters: { player: s.counters.player, enemy: s.counters.enemy }, updated: s.updated
     };
   }
@@ -89,7 +89,7 @@
       };
     });
     var c = d.combat || {};
-    s.combat = { active: !!c.active, round: c.round | 0 || 1, turnId: c.turnId || null };
+    s.combat = { active: !!c.active, round: c.round | 0 || 1, turnId: c.turnId || null, start: c.start && typeof c.start === 'object' ? c.start : null };
     s.counters = { player: (d.counters && d.counters.player) | 0, enemy: (d.counters && d.counters.enemy) | 0 };
     s.updated = d.updated || Date.now();
     return s;
@@ -269,13 +269,29 @@
     var order = initOrder(s);
     if (!order.length) return false;
     s.combat.active = true; s.combat.round = 1; s.combat.turnId = order[0].id;
-    s.tokens.forEach(function (t) { t.moveLeft = t.speed; });
+    s.combat.start = {}; /* Stand bei Kampfbeginn, damit "Zurücksetzen" die Positionen wiederherstellen kann */
+    s.tokens.forEach(function (t) { t.moveLeft = t.speed; s.combat.start[t.id] = [t.x, t.y]; });
     return true;
   }
 
   function endCombat(s) {
     s.combat.active = false; s.combat.turnId = null; s.combat.round = 1;
     s.tokens.forEach(function (t) { t.moveLeft = null; });
+  }
+
+  /* Zurücksetzen: Gefallene stehen auf, Zustände und Initiative werden gelöscht, der Kampf endet.
+     Mit positions=true kehren Figuren auf ihre Startfelder zurück (sofern dort noch Platz ist). */
+  function resetCombat(s, positions) {
+    var res = { revived: 0, conds: 0, moved: 0 };
+    s.tokens.forEach(function (t) {
+      if (t.dead) res.revived++;
+      res.conds += t.conds.length;
+      t.dead = false; t.conds = []; t.init = null; t.moveLeft = null;
+      var st = positions && s.combat.start && s.combat.start[t.id];
+      if (st && (st[0] !== t.x || st[1] !== t.y) && canStandStatic(s, st[0], st[1], t.size)) { t.x = st[0]; t.y = st[1]; res.moved++; }
+    });
+    s.combat.active = false; s.combat.round = 1; s.combat.turnId = null; s.combat.start = null;
+    return res;
   }
 
   /* Nächster Zug; bei Rundenwechsel zählen Zustandsdauern herunter (Zustand bleibt sichtbar bei 0). */
@@ -302,7 +318,7 @@
     floodFill: floodFill, fillRect: fillRect, resize: resize,
     newToken: newToken, tokenLabel: tokenLabel, tokenAt: tokenAt, tokenById: tokenById, covers: covers,
     livingOverlap: livingOverlap, canStandStatic: canStandStatic, reachable: reachable, canStopAt: canStopAt, pathTo: pathTo,
-    distance: distance, rollInit: rollInit, initOrder: initOrder, startCombat: startCombat, endCombat: endCombat, nextTurn: nextTurn
+    distance: distance, rollInit: rollInit, initOrder: initOrder, startCombat: startCombat, endCombat: endCombat, resetCombat: resetCombat, nextTurn: nextTurn
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.RFModel = api;
 })(typeof window !== 'undefined' ? window : globalThis);
