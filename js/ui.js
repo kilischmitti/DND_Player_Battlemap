@@ -204,8 +204,8 @@
   }
 
   var TOOLS = [['brush', 'Pinsel'], ['fill', 'Füllen'], ['erase', 'Radierer'], ['rect', 'Rechteck'], ['object', 'Objekte'], ['token', 'Figuren'], ['start', 'Start'], ['bg', 'Bild'], ['hand', 'Hand']];
-  var FOG_TOOLS = [['reveal', 'Aufdecken'], ['dim', 'Schemenhaft'], ['cover', 'Verdecken'], ['rectfog', 'Rechteck'], ['foe', 'Gegner'], ['hand', 'Hand']];
-  var TOOL_ICON = { erase: 'eraser', bg: 'image', reveal: 'eye', dim: 'eye', cover: 'eyeoff', rectfog: 'rect', foe: 'skull', start: 'flag' };
+  var FOG_TOOLS = [['reveal', 'Aufdecken'], ['dim', 'Schemenhaft'], ['known', 'Bekannt'], ['cover', 'Verdecken'], ['rectfog', 'Rechteck'], ['foe', 'Gegner'], ['hand', 'Hand']];
+  var TOOL_ICON = { erase: 'eraser', bg: 'image', reveal: 'eye', dim: 'eye', known: 'map', cover: 'eyeoff', rectfog: 'rect', foe: 'skull', start: 'flag' };
   function renderToolbar() {
     var tb = $('toolbar'); tb.innerHTML = '';
     (S.mode === 'explore' ? FOG_TOOLS : TOOLS).forEach(function (t) {
@@ -249,7 +249,7 @@
     else if (S.mode === 'explore') p.appendChild(fogRow(isFogBrush() ? sizeSeg : null));
     else p.appendChild(h('div', { class: 'row' }, h('span', { class: 'hintline' }, 'Karte verschieben und zoomen. Figur antippen bearbeitet sie.')));
   }
-  function isFogBrush() { return S.tool === 'reveal' || S.tool === 'cover' || S.tool === 'dim'; }
+  function isFogBrush() { return S.tool === 'reveal' || S.tool === 'cover' || S.tool === 'dim' || S.tool === 'known'; }
   /* Spieleransicht: kleine, blasse Bedienleiste unten links (Kampf, Entdecken, Karten, Nebelwerkzeuge). */
   function renderFogFab() {
     var old = $('pvTools'); if (old) old.remove();
@@ -262,7 +262,7 @@
     if (ex) {
       bar.appendChild(h('i', { class: 'pvsep' }));
       if (!s.fog.on) bar.appendChild(btn('pvFogOn', 'eyeoff', 'Nebel aktivieren', false, function () { s.fog.on = true; s.fog.v++; touch(); renderFogFab(); invalidate(); }));
-      [['reveal', 'eye', 'Aufdecken', 1], ['dim', 'grid', 'Schemenhaft', 1], ['cover', 'eyeoff', 'Verdecken', 1], ['rectfog', 'rect', 'Rechteck aufdecken', 1], ['foe', 'skull', 'Gegner aufdecken oder verstecken', 0]].forEach(function (t) {
+      [['reveal', 'eye', 'Aufdecken', 1], ['dim', 'grid', 'Schemenhaft', 1], ['known', 'map', 'Bekannt (Kartenwissen)', 1], ['cover', 'eyeoff', 'Verdecken', 1], ['rectfog', 'rect', 'Rechteck aufdecken', 1], ['foe', 'skull', 'Gegner aufdecken oder verstecken', 0]].forEach(function (t) {
         if (t[3] && !s.fog.on) return;
         bar.appendChild(btn('pvt-' + t[0], t[1], t[2], S.tool === t[0], function () { S.tool = S.pvTool = t[0]; renderFogFab(); invalidate(); }));
       });
@@ -310,7 +310,7 @@
     row.appendChild(h('button', { class: 'btn', id: 'fogAllOn', onclick: all(1) }, icon('eye', 20), 'Alles aufdecken'));
     row.appendChild(h('button', { class: 'btn', id: 'fogAllOff', onclick: all(0) }, icon('eyeoff', 20), 'Alles verdecken'));
     row.appendChild(h('button', { class: 'btn', id: 'fogOff', onclick: function () { s.fog.on = false; touch(); renderPalette(); invalidate(); } }, 'Nebel ausschalten'));
-    row.appendChild(h('span', { class: 'hintline' }, S.tool === 'rectfog' ? 'Rechteck aufziehen deckt auf' : S.tool === 'cover' ? 'Malen verdeckt wieder' : S.tool === 'dim' ? 'Malen macht schemenhaft: Gelände sichtbar, Gegner verborgen' : S.tool === 'reveal' ? 'Malen deckt auf' : 'Karte verschieben und zoomen'));
+    row.appendChild(h('span', { class: 'hintline' }, S.tool === 'rectfog' ? 'Rechteck aufziehen deckt auf' : S.tool === 'cover' ? 'Malen verdeckt wieder' : S.tool === 'dim' ? 'Malen macht schemenhaft: Gelände sichtbar, Gegner verborgen' : S.tool === 'known' ? 'Malen zeigt die Karte nur als graue Skizze (Kartenwissen aus Erzählungen)' : S.tool === 'reveal' ? 'Malen deckt auf' : 'Karte verschieben und zoomen'));
     return row;
   }
   function bgRow() {
@@ -371,7 +371,7 @@
       }
     } else if (isFogBrush()) {
       n = S.brush; o = Math.floor((n - 1) / 2);
-      for (y = cy - o; y < cy - o + n; y++) for (x = cx - o; x < cx - o + n; x++) if (M.fogSet(s, x, y, S.tool === 'reveal' ? 1 : S.tool === 'dim' ? 2 : 0)) ch = true;
+      for (y = cy - o; y < cy - o + n; y++) for (x = cx - o; x < cx - o + n; x++) if (M.fogSet(s, x, y, S.tool === 'reveal' ? 1 : S.tool === 'dim' ? 2 : S.tool === 'known' ? 3 : 0)) ch = true;
     } else if (S.tool === 'object') { if (M.setObject(s, cx, cy, S.objType, S.objRot)) ch = true; }
     return ch;
   }

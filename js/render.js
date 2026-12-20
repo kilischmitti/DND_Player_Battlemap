@@ -315,7 +315,7 @@
     var mw = cols + 2, mh = rows + 2, m = mk(mw, mh), mg = m.getContext('2d'), id = mg.createImageData(mw, mh), x, y;
     for (y = 0; y < mh; y++) for (x = 0; x < mw; x++) {
       var cx = Math.max(0, Math.min(cols - 1, x - 1)), cy = Math.max(0, Math.min(rows - 1, y - 1));
-      id.data[(y * mw + x) * 4 + 3] = (function (v) { return v === 1 ? 0 : v === 2 ? 105 : 255; })(s.fog.r[cy * cols + cx]);
+      id.data[(y * mw + x) * 4 + 3] = (function (v) { return v === 1 ? 0 : v === 2 ? 105 : 255; /* 3 (bekannt) bleibt unter dem Nebel, die Graustufenkarte liegt darüber */ })(s.fog.r[cy * cols + cx]);
     }
     mg.putImageData(id, 0, 0);
     var f = mk(mw * res, mh * res), fg = f.getContext('2d'), r = mulberry(11);
@@ -328,6 +328,43 @@
     }
     fogCache[s.id] = { v: s.fog.v, cols: cols, rows: rows, canvas: f };
     return f;
+  }
+  /* Kartenwissen: flache Graustufenkarte (nur Gelände und Mauern) für Felder der Stufe 3. */
+  var knownCache = {};
+  var KNOWN_COL = { 0: '#d6d2c6', 1: '#bdbcb7', 2: '#a9a7a1', 3: '#9a9a93', 4: '#7d8187', 5: '#cbc9c0', 6: '#2c2d31' };
+  function knownCanvas(s) {
+    var cols = s.cols, rows = s.rows, n = 0, sum = 0, i;
+    for (i = 0; i < s.fog.r.length; i++) if (s.fog.r[i] === 3) n++;
+    if (!n) return null;
+    for (i = 0; i < s.terrain.length; i++) sum = (sum * 31 + s.terrain[i] + 1) | 0;
+    var key = s.fog.v + ':' + sum, c = knownCache[s.id];
+    if (c && c.key === key && c.cols === cols && c.rows === rows) return c.canvas;
+    var res = Math.max(6, Math.min(20, Math.floor(2048 / (Math.max(cols, rows) + 2)))), x, y, r = mulberry(5);
+    var tile = mk(cols * res, rows * res), tg = tile.getContext('2d');
+    for (y = 0; y < rows; y++) for (x = 0; x < cols; x++) {
+      var t = s.terrain[y * cols + x], px = x * res, py = y * res;
+      tg.fillStyle = KNOWN_COL[t] || KNOWN_COL[0]; tg.fillRect(px, py, res + 1, res + 1);
+      if (t === 3) { tg.fillStyle = 'rgba(60,60,55,.35)'; for (i = 0; i < 4; i++) tg.fillRect(px + r() * res, py + r() * res, Math.max(1, res / 10), Math.max(1, res / 10)); }
+      else if (t === 4) { tg.strokeStyle = 'rgba(235,238,242,.55)'; tg.lineWidth = Math.max(1, res / 12); tg.beginPath(); tg.moveTo(px + res * .15, py + res * .35); tg.quadraticCurveTo(px + res * .35, py + res * .2, px + res * .5, py + res * .35); tg.quadraticCurveTo(px + res * .65, py + res * .5, px + res * .85, py + res * .35); tg.stroke(); }
+      else if (t === 6) { tg.strokeStyle = 'rgba(0,0,0,.45)'; tg.lineWidth = 1; tg.strokeRect(px + .5, py + .5, res - 1, res - 1); }
+    }
+    var mw = cols + 2, mh = rows + 2, m = mk(mw, mh), mg = m.getContext('2d'), id = mg.createImageData(mw, mh);
+    for (y = 0; y < mh; y++) for (x = 0; x < mw; x++) {
+      var cx = Math.max(0, Math.min(cols - 1, x - 1)), cy = Math.max(0, Math.min(rows - 1, y - 1));
+      id.data[(y * mw + x) * 4 + 3] = s.fog.r[cy * cols + cx] === 3 ? 255 : 0;
+    }
+    mg.putImageData(id, 0, 0);
+    var f = mk(mw * res, mh * res), fg = f.getContext('2d');
+    fg.drawImage(tile, res, res);
+    var mm = mk(f.width, f.height), mmg = mm.getContext('2d'); mmg.imageSmoothingEnabled = true; mmg.imageSmoothingQuality = 'high'; mmg.drawImage(m, 0, 0, mm.width, mm.height);
+    fg.globalCompositeOperation = 'destination-in'; fg.drawImage(mm, 0, 0);
+    knownCache[s.id] = { key: key, cols: cols, rows: rows, canvas: f };
+    return f;
+  }
+  function drawKnown(g, s, alpha) {
+    var k = knownCanvas(s); if (!k) return;
+    g.save(); g.beginPath(); g.rect(0, 0, s.cols * C, s.rows * C); g.clip(); g.globalAlpha = alpha;
+    g.drawImage(k, -C, -C, (s.cols + 2) * C, (s.rows + 2) * C); g.restore();
   }
   function drawFog(g, s, alpha) {
     g.save(); g.beginPath(); g.rect(0, 0, s.cols * C, s.rows * C); g.clip(); g.globalAlpha = alpha;
@@ -434,7 +471,7 @@
     function shown(tk) { return !(st.playerView && !M.tokenVisible(s, tk)); }
     var toks = s.tokens.slice().sort(function (a, b) { return (b.dead ? 1 : 0) - (a.dead ? 1 : 0) || (tokenPos(a, st.fx).y - tokenPos(b, st.fx).y); });
     toks.filter(function (tk) { return tk.kind === 'enemy' && shown(tk); }).forEach(function (tk) { drawToken(g, tk, st); });
-    if (fogOn) drawFog(g, s, st.fogAlpha);
+    if (fogOn) { drawFog(g, s, st.fogAlpha); drawKnown(g, s, st.fogAlpha); }
     toks.filter(function (tk) { return tk.kind !== 'enemy' && shown(tk); }).forEach(function (tk) { drawToken(g, tk, st); });
     toks.forEach(function (tk) { /* Hinweis für den Spielleiter: versteckte Figuren */
       if (!tk.hidden || st.playerView) return;
