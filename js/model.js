@@ -71,11 +71,11 @@
     if (s.levels) {
       out.lv = s.lv;
       out.levels = s.levels.map(function (l, i) {
-        if (i === s.lv) return { name: l.name, data: null };
+        if (i === s.lv) return { name: l.name, over: !!l.over, data: null };
         var tmp = {}; Object.keys(s).forEach(function (k) { tmp[k] = s[k]; });
         LV_KEYS.forEach(function (k) { tmp[k] = l.data[k]; }); tmp.levels = null; tmp.tokens = [];
         var o = serializeOne(tmp), data = {}; LV_KEYS.forEach(function (k) { data[k] = o[k]; });
-        return { name: l.name, data: data };
+        return { name: l.name, over: !!l.over, data: data };
       });
     }
     return out;
@@ -137,7 +137,7 @@
           var ts = deserialize({ name: nm, cols: cols, rows: rows, m: s.m, terrain: l.data.terrain, objects: l.data.objects, fog: l.data.fog, starts: l.data.starts, bg: l.data.bg });
           data = {}; LV_KEYS.forEach(function (k) { data[k] = ts[k]; });
         }
-        return { name: nm, data: data };
+        return { name: nm, over: !!(l && l.over), data: data };
       });
       s.lv = clamp(d.lv | 0, 0, s.levels.length - 1);
       s.levels[s.lv].data = null;
@@ -514,11 +514,23 @@
     s.levels[i].data = null; s.lv = i; s.fog.v++; s.dv = (s.dv | 0) + 1;
     return true;
   }
-  function addLevel(s, name) {
+  /* copy: Gelände (Wände, Böden) und Treppen der aktuellen Ebene übernehmen; Gegenstände, Figuren, Nebel nicht.
+     Die Treppen der neuen Ebene führen zurück; Treppen ohne Ziel auf der Quellebene verweisen auf die neue. */
+  function addLevel(s, name, copy) {
     if (!s.levels) { s.levels = [{ name: 'Ebene 1', data: null }]; s.lv = 0; }
     if (s.levels.length >= 8) return -1;
-    s.levels.push({ name: name || 'Ebene ' + (s.levels.length + 1), data: blankData(s) });
-    return s.levels.length - 1;
+    var data = blankData(s), ni = s.levels.length;
+    if (copy) {
+      data.terrain = new Uint8Array(s.terrain);
+      s.objects.forEach(function (o) {
+        if (o.t !== 'treppe') return;
+        data.objects.push({ x: o.x, y: o.y, t: 'treppe', r: o.r, z: o.z || 1, w: o.w || 1, to: s.lv, closed: false });
+        if (o.to === null || o.to === undefined) o.to = ni;
+      });
+    }
+    s.levels.push({ name: name || 'Ebene ' + (ni + 1), over: false, data: data });
+    s.dv = (s.dv | 0) + 1;
+    return ni;
   }
   function removeLevel(s, i) {
     if (!s.levels || s.levels.length < 2 || i < 0 || i >= s.levels.length) return false;

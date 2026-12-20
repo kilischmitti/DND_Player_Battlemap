@@ -220,3 +220,5 @@ input.num { width: 56px; text-align: center; padding: 0 4px; min-height: 40px; f
 .lvchip[aria-pressed="true"] { background: var(--brass, #d9b25f); color: #1c1409; font-weight: 700; border-color: var(--brass, #d9b25f); }
 .lvchip.add { padding: 6px 10px; }
 .lvlist .addrow { margin-bottom: 8px; }
+.ovrow { display: flex; align-items: center; gap: 8px; margin: -2px 0 12px 2px; cursor: pointer; }
+.ovrow input { width: 20px; height: 20px; }

@@ -610,10 +610,19 @@
       bar.appendChild(h('button', { class: 'lvchip', 'data-lv': i, 'aria-pressed': String(i === s.lv), onclick: function () { gotoLevel(i); } }, l.name));
     });
     if (S.mode === 'build') {
-      bar.appendChild(h('button', { class: 'lvchip add', id: 'lvAdd', title: 'Ebene hinzufügen', onclick: function () { var i = M.addLevel(s); if (i < 0) { toast('Mehr als 8 Ebenen sind nicht vorgesehen'); return; } renderLvbar(); gotoLevel(i); } }, icon('plus', 18), s.levels ? '' : 'Ebene'));
+      bar.appendChild(h('button', { class: 'lvchip add', id: 'lvAdd', title: 'Ebene hinzufügen', onclick: addLevelDialog }, icon('plus', 18), s.levels ? '' : 'Ebene'));
       if (s.levels) bar.appendChild(h('button', { class: 'lvchip add', id: 'lvEdit', title: 'Ebenen bearbeiten', onclick: levelsDialog }, icon('edit', 18)));
     }
     stage.appendChild(bar);
+  }
+  function addLevelDialog() {
+    var s = S.scene;
+    if (s.levels && s.levels.length >= 8) { toast('Mehr als 8 Ebenen sind nicht vorgesehen'); return; }
+    var mk = function (copy) { return function () { var i = M.addLevel(s, null, copy); renderLvbar(); gotoLevel(i); }; };
+    modal('Neue Ebene', h('p', null, 'Soll die neue Ebene das Gelände der aktuellen Ebene übernehmen (Wände, Böden, Treppen)? Gegenstände, Figuren und Nebel bleiben leer.'), [
+      { label: 'Leer', id: 'lvEmpty', onclick: mk(false) },
+      { label: 'Gelände übernehmen', kind: 'primary', id: 'lvCopy', onclick: mk(true) }
+    ]);
   }
   function levelsDialog() {
     var s = S.scene, body = h('div', { class: 'lvlist' });
@@ -622,10 +631,14 @@
       s.levels.forEach(function (l, i) {
         var inp = h('input', { type: 'text', value: l.name, maxlength: 24, 'aria-label': 'Name Ebene ' + (i + 1) });
         inp.addEventListener('change', function () { l.name = inp.value.trim().slice(0, 24) || ('Ebene ' + (i + 1)); touch(); renderLvbar(); invalidate(); });
+        var ov = h('input', { type: 'checkbox' }); ov.checked = !!l.over;
+        ov.addEventListener('change', function () { l.over = ov.checked; touch(); invalidate(); });
         body.appendChild(h('div', { class: 'addrow' }, inp, h('button', { class: 'btn danger', disabled: s.levels.length < 2, 'aria-label': 'Ebene löschen', onclick: async function () {
           if (!(await confirmBox('Ebene „' + l.name + '“ löschen?', 'Gelände, Objekte und Figuren dieser Ebene gehen verloren.', 'Löschen', true))) return;
           M.removeLevel(s, i); afterLevelSwitch(); if (s.levels) build(); else { var m = $('modal'); m.innerHTML = ''; }
         } }, icon('trash', 18))));
+        body.appendChild(h('label', { class: 'hintline ovrow' }, ov, ' Liegt über den anderen (z. B. Felsvorsprung): abgedunkelt sichtbar, bis man sie betritt'));
+
       });
     }
     build();

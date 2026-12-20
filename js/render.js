@@ -510,11 +510,23 @@
     var x0 = Math.max(0, Math.floor(v.x / C)), y0 = Math.max(0, Math.floor(v.y / C));
     var x1 = Math.min(s.cols - 1, Math.floor((v.x + st.W / z) / C)), y1 = Math.min(s.rows - 1, Math.floor((v.y + st.H / z) / C));
     var x, y, t, T = s.terrain, cols = s.cols;
-    /* Gelände */
+    /* Gelände. Andere Ebenen erscheinen abgedunkelt: unter leeren Feldern der aktiven Ebene, „liegt über“-Ebenen (Felsvorsprung) darüber. */
+    var ghosts = [], gi;
+    if (s.levels) s.levels.forEach(function (l, li) {
+      if (li === s.lv || !l.data) return;
+      ghosts.push({ over: !!l.over, T: l.data.terrain, fr: l.data.fog.on ? l.data.fog.r : null, f: { cols: s.cols, rows: s.rows, terrain: l.data.terrain, levels: null, lv: 0, objects: [] } });
+    });
+    function ghostDraw(gh, x, y, ii) {
+      var gt = gh.T[ii]; if (!gt || (gh.fr && gh.fr[ii] === 0)) return;
+      g.drawImage(spriteFor(gt, x, y, M.isDiag(gt) ? M.diagFloor(gh.f, x, y) : gt === 15 ? M.windowDir(gh.f, x, y) : 0), x * C - .25, y * C - .25, C + .5, C + .5);
+      g.fillStyle = 'rgba(10,8,22,.58)'; g.fillRect(x * C - .25, y * C - .25, C + .5, C + .5);
+    }
     for (y = y0; y <= y1; y++) for (x = x0; x <= x1; x++) {
-      t = T[y * cols + x]; if (!t) continue;
+      t = T[y * cols + x];
+      if (!t) { for (gi = 0; gi < ghosts.length; gi++) if (!ghosts[gi].over) ghostDraw(ghosts[gi], x, y, y * cols + x); continue; }
       g.drawImage(spriteFor(t, x, y, M.isDiag(t) ? M.diagFloor(s, x, y) : t === 15 ? M.windowDir(s, x, y) : 0), x * C - .25, y * C - .25, C + .5, C + .5);
     }
+    for (gi = 0; gi < ghosts.length; gi++) if (ghosts[gi].over) for (y = y0; y <= y1; y++) for (x = x0; x <= x1; x++) ghostDraw(ghosts[gi], x, y, y * cols + x);
     /* Schatten an Wänden (Tiefe) und Tintenränder */
     var dirs = [[0, -1, 0], [1, 0, 1], [0, 1, 2], [-1, 0, 3]];
     for (y = y0; y <= y1; y++) for (x = x0; x <= x1; x++) {
