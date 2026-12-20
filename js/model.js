@@ -394,6 +394,16 @@
     return r;
   }
 
+  /* Figuren ohne Initiative hinten an die Reihenfolge hängen: jede bekommt einen Wert unter dem bisher niedrigsten. */
+  function appendInit(s, toks) {
+    var n = 0;
+    toks.forEach(function (t) {
+      if (t.dead || t.init !== null) return;
+      var low = null; s.tokens.forEach(function (k) { if (!k.dead && k.init !== null && (low === null || k.init < low)) low = k.init; });
+      t.init = low === null ? 10 : low - 1; n++;
+    });
+    return n;
+  }
   function initOrder(s) {
     return s.tokens.filter(function (t) { return !t.dead && t.init !== null; }).sort(function (a, b) {
       return (b.init - a.init) || ((b.initMod || 0) - (a.initMod || 0)) || a.name.localeCompare(b.name, 'de', { numeric: true });
@@ -569,6 +579,7 @@
     CELL: CELL, TERRAIN: TERRAIN, WALL: WALL, CLIFF: CLIFF, OBJECTS: OBJECTS, CONDITIONS: CONDITIONS, TOKEN_COLORS: TOKEN_COLORS,
     uid: uid, clamp: clamp, newScene: newScene, serialize: serialize, deserialize: deserialize,
     switchLevel: switchLevel, addLevel: addLevel, removeLevel: removeLevel, stairsUnder: stairsUnder, takeStairs: takeStairs,
+    appendInit: appendInit,
     idx: idx, inBounds: inBounds, terrainAt: terrainAt, isWall: isWall, doorAt: doorAt, diagFloor: diagFloor, isDiag: isDiag, wallT: wallT, fp: fp, windowDir: windowDir, toggleDoor: toggleDoor, DIAG0: DIAG0,
     setObject: setObject, removeObject: removeObject, objectIndexAt: objectIndexAt, setTerrain: setTerrain,
     floodFill: floodFill, fillRect: fillRect, resize: resize,

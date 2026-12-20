@@ -444,7 +444,7 @@
     var closed = M.toggleDoor(s, d); touch(); toast(closed ? 'Tür geschlossen' : 'Tür geöffnet'); return true;
   }
   function startSpawn() {
-    cancelAction(); closeMenu(); S.action = { type: 'spawn', kind: 'enemy', hidden: false, init: null }; S.sel = null; renderHud(); invalidate();
+    cancelAction(); closeMenu(); S.action = { type: 'spawn', kind: 'enemy', hidden: false, init: null, auto: true }; S.sel = null; renderHud(); invalidate();
   }
   function spawnAt(cell) {
     var s = S.scene, a = S.action;
@@ -452,10 +452,10 @@
     if (M.isWall(s, cell.x, cell.y)) { toast('Auf einer Wand ist kein Platz'); return; }
     if (M.livingOverlap(s, cell.x, cell.y, 1, null)) { toast('Das Feld ist besetzt'); return; }
     var t = M.newToken(s, a.kind, cell.x, cell.y, null);
-    t.hidden = !!a.hidden; if (a.init !== null) t.init = a.init;
+    t.hidden = !!a.hidden; if (a.auto) M.appendInit(s, [t]); else if (a.init !== null) t.init = a.init;
     if (s.combat.active) { t.moveLeft = t.speed; if (s.combat.start) s.combat.start[t.id] = [t.x, t.y]; }
     s.tokens.push(t); touch(); renderPanel(); invalidate();
-    toast(t.name + ' hinzugefügt' + (t.init === null ? ' (ohne Initiative)' : ''));
+    toast(t.name + ' hinzugefügt' + (t.init === null ? ' (ohne Initiative)' : a.auto ? ' (Initiative ' + t.init + ', hinten angehängt)' : ''));
   }
   function snapshotStarts() { return S.scene.starts.slice(); }
   function toggleHidden(t) { t.hidden = !t.hidden; touch(); renderPanel(); invalidate(); toast(dnameRaw(t) + (t.hidden ? ' ist versteckt' : ' ist aufgedeckt')); }
@@ -747,6 +747,11 @@
     S.scene.tokens.forEach(function (t) { if (!t.dead && t.kind !== 'npc' && M.tokenVisible(S.scene, t)) M.rollInit(t); });
     touch(); renderPanel(); renderHud();
   }
+  function appendAll() {
+    var s = S.scene, toks = s.tokens.filter(function (t) { return !t.dead && t.init === null && (!S.pres || M.tokenVisible(s, t)); });
+    var n = M.appendInit(s, toks); touch(); renderPanel(); renderHud(); invalidate();
+    toast(n ? n + (n === 1 ? ' Figur' : ' Figuren') + ' hinten angehängt' : 'Alle Figuren haben schon einen Wert');
+  }
   function startCombat() {
     if (!S.scene.tokens.some(function (t) { return !t.dead; })) { toast('Noch keine Figuren auf der Karte'); return; }
     if (!M.startCombat(S.scene)) { toast('Keine Initiative: Werte eintragen oder würfeln'); renderPanel(); return; }
@@ -896,11 +901,12 @@
     if (a) {
       var t = M.tokenById(s, a.tokId);
       if (a.type === 'spawn') {
-        var ini = h('input', { type: 'number', min: -10, max: 60, placeholder: 'leer', id: 'spawnInit', value: a.init === null ? '' : a.init, onchange: function (e) { a.init = e.target.value === '' ? null : +e.target.value; } });
+        var ini = h('input', { type: 'number', min: -10, max: 60, placeholder: a.auto ? 'auto' : 'leer', id: 'spawnInit', disabled: !!a.auto, value: a.init === null ? '' : a.init, onchange: function (e) { a.init = e.target.value === '' ? null : +e.target.value; } });
         hud.appendChild(h('div', { class: 'hud-card' },
           h('div', { class: 'hud-t' }, icon('plus', 22), h('b', null, 'Figur hinzufügen'), ': Feld antippen'),
           seg([{ v: 'enemy', l: 'Gegner' }, { v: 'npc', l: 'NPC' }], a.kind, function (v) { a.kind = v; renderHud(); }),
           h('div', { class: 'hud-row' }, h('span', { class: 'lbl' }, 'Initiative'), ini, h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: a.hidden, id: 'spawnHidden', onchange: function (e) { a.hidden = e.target.checked; } }), 'Versteckt')),
+          h('div', { class: 'hud-row' }, h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!a.auto, id: 'spawnAuto', onchange: function (e) { a.auto = e.target.checked; renderHud(); } }), 'Automatisch hinten anhängen')),
           h('div', { class: 'hud-sub' }, 'Setzt beliebig viele Figuren hintereinander. Antippen einer Figur öffnet später Name und Werte.'),
           h('div', { class: 'hud-btns' }, h('button', { class: 'btn primary', id: 'actCancel', onclick: cancelAction }, icon('check', 20), 'Fertig'))));
         return;
@@ -954,6 +960,7 @@
     p.appendChild(h('div', { class: 'panel-head' }, h('h2', null, 'Reihenfolge'), h('button', { class: 'btn ghost icon-only', 'aria-label': 'Schließen', onclick: function () { S.panel = false; applyChrome(); } }, icon('close', 20))));
     p.appendChild(h('div', { class: 'panel-btns' },
       h('button', { class: 'btn', id: 'rollAll', onclick: rollAll }, icon('dice', 20), 'Alle würfeln'),
+      h('button', { class: 'btn', id: 'appendAll', onclick: appendAll, title: 'Figuren ohne Wert bekommen automatisch die nächsten Plätze' }, icon('list', 20), 'Rest hinten anhängen'),
       s.combat.active ? h('button', { class: 'btn danger', id: 'endBtn', onclick: endCombat }, 'Kampf beenden') : h('button', { class: 'btn primary', onclick: startCombat }, icon('swords', 20), 'Kampf starten'),
       h('button', { class: 'btn', id: 'spawnBtn2', onclick: function () { S.panel = false; applyChrome(); startSpawn(); } }, icon('plus', 20), 'Figur hinzufügen'),
       h('button', { class: 'btn', id: 'resetBtn2', onclick: resetCombat }, icon('rotate', 20), 'Zurücksetzen')));

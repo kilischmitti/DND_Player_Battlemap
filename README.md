@@ -63,3 +63,7 @@ Karten und Figuren liegen in IndexedDB des Browsers. Über **Karte-Name → Kart
 
 ## Große Beispielkarte
 In der Kartenbibliothek: **Große Beispielkarte** (64 × 32). Sie zeigt alle Kacheln (auch Schrägwände, Fenster, Höhle), alle Objekte, Bäume und Felsen in Größe 1 bis 4, Treppen in mehreren Größen, offene und geschlossene Türen, Startfelder, Spieler, Gegner, einen versteckten Gegner und einen NPC sowie drei Ebenen (Erdgeschoss, Obergeschoss, Felsvorsprung mit Außentreppe). Der Raum oben rechts hat vier Nebelstufen vorbereitet: Nebel in Entdecken einschalten, um sie zu sehen.
+
+## Initiative automatisch hinten anhängen
+- Beim Hinzufügen von Figuren im Kampf ist „Automatisch hinten anhängen“ standardmäßig an: Jede neue Figur bekommt einen Wert unter dem bisher niedrigsten und steht damit am Ende der Reihenfolge. Abschalten, um selbst einen Wert einzugeben.
+- In der Reihenfolge-Ansicht hängt **Rest hinten an** alle Figuren ohne Wert (auch NPCs) der Reihe nach hinten an.
