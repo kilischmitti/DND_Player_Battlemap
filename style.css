@@ -23,7 +23,7 @@ input, select { -webkit-user-select: text; user-select: text; }
 /* ---------- Kopfzeile ---------- */
 #top {
   display: flex; align-items: center; gap: 10px; z-index: 30; flex: none;
-  padding: calc(var(--st) + 8px) max(14px, var(--sr)) 8px max(14px, var(--sl));
+  padding: calc(var(--st) + 24px) max(14px, var(--sr)) 8px max(14px, var(--sl));
   background: linear-gradient(#1d2540, #171d2c); border-bottom: 1px solid var(--brass-dim); box-shadow: 0 4px 18px rgba(0, 0, 0, .4);
 }
 .brand { display: flex; align-items: center; gap: 10px; margin-right: 4px; }
@@ -168,7 +168,7 @@ input.num { width: 56px; text-align: center; padding: 0 4px; min-height: 40px; f
   #top { gap: 6px; flex-wrap: wrap; }
 }
 @media (max-height: 520px) {
-  #top { padding-top: calc(var(--st) + 4px); padding-bottom: 4px; } .hud-card.row { gap: 8px; padding: 8px 12px; } .round b, .turn b { font-size: 20px; } .btn.big { min-height: 44px; font-size: 17px; } .hud-card { min-width: 0; }
+  #top { padding-top: calc(var(--st) + 14px); padding-bottom: 4px; } .hud-card.row { gap: 8px; padding: 8px 12px; } .round b, .turn b { font-size: 20px; } .btn.big { min-height: 44px; font-size: 17px; } .hud-card { min-width: 0; }
 }
 @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
 
@@ -210,3 +210,6 @@ input.num { width: 56px; text-align: center; padding: 0 4px; min-height: 40px; f
 .tb-pend { font-size: 13px; color: var(--muted, #aab); padding-left: 4px; white-space: nowrap; }
 .mini.dia { border-radius: 0; border: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
 .pres #turnbar { top: 10px; }
+/* Statusleiste (Liquid Glass) darf Leisten nicht verwischen: mehr Abstand nach oben */
+.pres #stage { margin-top: calc(var(--st) + 22px); }
+.pres #presExit { top: calc(var(--st) + 26px); }
