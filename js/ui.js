@@ -4,7 +4,7 @@
   var M = window.RFModel, R = window.RFRender, Store = window.RFStore, C = M.CELL;
 
   var S = {
-    scene: null, mode: 'build', tool: 'brush', terrain: 1, brush: 1, objType: 'tuer', objRot: 0, tokKind: 'player', tokColor: null,
+    scene: null, mode: 'build', tool: 'brush', terrain: 1, brush: 1, objType: 'tuer', objRot: 0, objSize: 1, tokKind: 'player', tokColor: null,
     rectBorder: false, sel: null, action: null, reach: null, path: null, pathLabel: '', view: { x: 0, y: 0, z: 1 }, pres: false, panel: false,
     penSeen: false, undo: [], redo: [], fx: {}, effects: [], anims: [], hover: null, rectPrev: null, atkStyle: 'melee', busy: false, menuTok: null,
     buildTool: 'brush', prevMode: 'build', pvTool: 'reveal', spell: { shape: 'single', sizes: { sphere: 6, cone: 4.5, line: 9, cube: 4.5 }, width: 1.5, fx: 'fire' },
@@ -127,6 +127,7 @@
     var hc = null;
     if (S.hover && (S.mode === 'build' || S.mode === 'explore')) {
       if (S.tool === 'brush' || S.tool === 'erase' || isFogBrush()) { var n = S.brush, o = Math.floor((n - 1) / 2); hc = { x: S.hover.x - o, y: S.hover.y - o, s: n }; }
+      else if (S.tool === 'object' && (S.objType === 'baum' || S.objType === 'fels')) { var oz = S.objSize || 1; hc = { x: Math.min(S.hover.x, S.scene.cols - oz), y: Math.min(S.hover.y, S.scene.rows - oz), s: oz }; }
       else if (S.tool === 'object' || S.tool === 'fill' || S.tool === 'token') hc = { x: S.hover.x, y: S.hover.y, s: 1 };
     }
     R.render(g, {
@@ -139,8 +140,8 @@
   }
 
   /* ---------- Rückgängig ---------- */
-  function snapshot() { return { terrain: new Uint8Array(S.scene.terrain), objects: S.scene.objects.map(function (o) { return { x: o.x, y: o.y, t: o.t, r: o.r }; }), fog: new Uint8Array(S.scene.fog.r), cols: S.scene.cols, rows: S.scene.rows }; }
-  function restore(snap) { if (snap.fog) { S.scene.fog.r = new Uint8Array(snap.fog); S.scene.fog.v++; } S.scene.terrain = new Uint8Array(snap.terrain); S.scene.objects = snap.objects.map(function (o) { return { x: o.x, y: o.y, t: o.t, r: o.r }; }); }
+  function snapshot() { return { terrain: new Uint8Array(S.scene.terrain), objects: S.scene.objects.map(function (o) { return { x: o.x, y: o.y, t: o.t, r: o.r, z: o.z || 1 }; }), fog: new Uint8Array(S.scene.fog.r), cols: S.scene.cols, rows: S.scene.rows }; }
+  function restore(snap) { if (snap.fog) { S.scene.fog.r = new Uint8Array(snap.fog); S.scene.fog.v++; } S.scene.terrain = new Uint8Array(snap.terrain); S.scene.objects = snap.objects.map(function (o) { return { x: o.x, y: o.y, t: o.t, r: o.r, z: o.z || 1 }; }); }
   function pushUndo(snap) { S.undo.push(snap); if (S.undo.length > 60) S.undo.shift(); S.redo = []; renderHeader(); }
   function undo() {
     var sn = S.undo.pop(); if (!sn || sn.cols !== S.scene.cols || sn.rows !== S.scene.rows) { renderHeader(); return; }
@@ -235,7 +236,8 @@
         var c2 = chipCanvas(function (gx, n) { gx.save(); gx.translate(n / 2, n / 2); gx.scale(n * .86, n * .86); R.drawObject(gx, o.key, 0); gx.restore(); });
         box.appendChild(h('button', { class: 'chip', 'data-obj': o.key, 'aria-pressed': String(S.objType === o.key), onclick: function () { S.objType = o.key; renderPalette(); } }, c2, h('span', null, o.name)));
       });
-      p.appendChild(h('div', { class: 'row' }, h('button', { class: 'btn', id: 'rotBtn', onclick: function () { S.objRot = (S.objRot + 1) & 3; renderPalette(); } }, icon('rotate', 20), 'Drehen ' + (S.objRot * 90) + '°'), box));
+      p.appendChild(h('div', { class: 'row' }, h('button', { class: 'btn', id: 'rotBtn', onclick: function () { S.objRot = (S.objRot + 1) & 3; renderPalette(); } }, icon('rotate', 20), 'Drehen ' + (S.objRot * 90) + '°'),
+        (S.objType === 'baum' || S.objType === 'fels') ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Größe in Feldern'), seg([{ v: 1, l: '1' }, { v: 2, l: '2' }, { v: 3, l: '3' }, { v: 4, l: '4' }], S.objSize, function (v) { S.objSize = v; renderPalette(); })) : null, box));
     } else if (t === 'token') {
       var cols = M.TOKEN_COLORS[S.tokKind], sw = h('div', { class: 'swatches' });
       var cur = S.tokColor && cols.indexOf(S.tokColor) >= 0 ? S.tokColor : null;
@@ -372,7 +374,7 @@
     } else if (isFogBrush()) {
       n = S.brush; o = Math.floor((n - 1) / 2);
       for (y = cy - o; y < cy - o + n; y++) for (x = cx - o; x < cx - o + n; x++) if (M.fogSet(s, x, y, S.tool === 'reveal' ? 1 : S.tool === 'dim' ? 2 : S.tool === 'known' ? 3 : 0)) ch = true;
-    } else if (S.tool === 'object') { if (M.setObject(s, cx, cy, S.objType, S.objRot)) ch = true; }
+    } else if (S.tool === 'object') { if (M.setObject(s, cx, cy, S.objType, S.objRot, S.objSize)) ch = true; }
     return ch;
   }
   function line(a, b, fn) {
