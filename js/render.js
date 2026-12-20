@@ -184,8 +184,8 @@
   function drawToken(g, t, st) {
     var f = (st.fx && st.fx[t.id]) || {}, p = tokenPos(t, st.fx), sz = t.size * C;
     var lay = f.lay !== undefined ? f.lay : (t.dead ? 1 : 0), sc = (f.scale || 1) * (1 - lay * 0.22), alpha = f.alpha !== undefined ? f.alpha : 1;
-    var cx = (p.x + t.size / 2) * C + (f.ox || 0), cy = (p.y + t.size / 2) * C + (f.oy || 0) - (f.hop || 0), rad = sz * (t.kind === 'npc' ? 0.33 : 0.43);
-    var player = t.kind !== 'enemy', isTurn = st.turnId === t.id && !t.dead, isSel = st.selId === t.id, target = st.targets && st.targets.has(t.id);
+    var cx = (p.x + t.size / 2) * C + (f.ox || 0), cy = (p.y + t.size / 2) * C + (f.oy || 0) - (f.hop || 0), rad = sz * 0.43;
+    var npc = t.kind === 'npc', player = t.kind === 'player', isTurn = st.turnId === t.id && !t.dead, isSel = st.selId === t.id, target = st.targets && st.targets.has(t.id);
     g.save(); g.translate(cx, cy);
     g.globalAlpha = alpha * (lay > .5 ? .8 : 1) * (t.hidden && !st.playerView ? .5 : 1);
     if (isTurn) { /* Zugmarke: pulsierender Schein */
@@ -199,14 +199,15 @@
     g.rotate(lay * Math.PI / 2 * 0.9 + (f.rot || 0)); g.scale(sc, sc);
     g.fillStyle = 'rgba(30,20,8,.28)'; g.beginPath(); g.ellipse(3, rad * .22 + 4, rad * .98, rad * .86, 0, 0, 7); g.fill();
     var col = lay > .5 ? mixGray(t.color, .65) : t.color;
-    g.lineWidth = 4.5; g.strokeStyle = player ? '#efd9a0' : '#241008'; g.fillStyle = col;
-    if (player) { g.beginPath(); g.arc(0, 0, rad, 0, 7); }
+    g.lineWidth = 4.5; g.strokeStyle = player ? '#efd9a0' : npc ? '#f0e6c8' : '#241008'; g.fillStyle = col;
+    if (npc) { var dr = rad * 1.12; g.beginPath(); g.moveTo(0, -dr); g.lineTo(dr, 0); g.lineTo(0, dr); g.lineTo(-dr, 0); g.closePath(); }
+    else if (player) { g.beginPath(); g.arc(0, 0, rad, 0, 7); }
     else { var r2 = rad * .3; g.beginPath(); g.moveTo(-rad + r2, -rad); g.arcTo(rad, -rad, rad, rad, r2); g.arcTo(rad, rad, -rad, rad, r2); g.arcTo(-rad, rad, -rad, -rad, r2); g.arcTo(-rad, -rad, rad, -rad, r2); g.closePath(); }
     g.fill(); g.stroke();
     g.lineWidth = 2; g.strokeStyle = 'rgba(0,0,0,.35)'; g.beginPath();
-    if (player) g.arc(0, 0, rad * .8, 0, 7); else g.rect(-rad * .78, -rad * .78, rad * 1.56, rad * 1.56); g.stroke();
+    if (npc) { var d2 = rad * .85; g.moveTo(0, -d2); g.lineTo(d2, 0); g.lineTo(0, d2); g.lineTo(-d2, 0); g.closePath(); } else if (player) g.arc(0, 0, rad * .8, 0, 7); else g.rect(-rad * .78, -rad * .78, rad * 1.56, rad * 1.56); g.stroke();
     var gl2 = g.createLinearGradient(0, -rad, 0, rad); gl2.addColorStop(0, 'rgba(255,255,255,.22)'); gl2.addColorStop(.5, 'rgba(255,255,255,0)');
-    g.fillStyle = gl2; g.beginPath(); if (player) g.arc(0, 0, rad, 0, 7); else g.rect(-rad, -rad, rad * 2, rad * 2); g.fill();
+    g.fillStyle = gl2; g.beginPath(); if (npc) { g.moveTo(0, -rad * 1.12); g.lineTo(rad * 1.12, 0); g.lineTo(0, rad * 1.12); g.lineTo(-rad * 1.12, 0); g.closePath(); } else if (player) g.arc(0, 0, rad, 0, 7); else g.rect(-rad, -rad, rad * 2, rad * 2); g.fill();
     if (lay < .5) {
       var lbl = M.tokenLabel(t);
       g.font = '700 ' + Math.round(rad * (lbl.length > 2 ? .62 : .8)) + 'px "Avenir Next Condensed","DIN Condensed","Arial Narrow",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';

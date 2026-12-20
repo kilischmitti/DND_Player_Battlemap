@@ -424,6 +424,20 @@
         touch(); renderPanel(); renderHud(); invalidate();
       } }], { wide: true });
   }
+  function startSpawn() {
+    cancelAction(); closeMenu(); S.action = { type: 'spawn', kind: 'enemy', hidden: false, init: null }; S.sel = null; renderHud(); invalidate();
+  }
+  function spawnAt(cell) {
+    var s = S.scene, a = S.action;
+    if (!M.inBounds(s, cell.x, cell.y)) return;
+    if (M.isWall(s, cell.x, cell.y)) { toast('Auf einer Wand ist kein Platz'); return; }
+    if (M.livingOverlap(s, cell.x, cell.y, 1, null)) { toast('Das Feld ist besetzt'); return; }
+    var t = M.newToken(s, a.kind, cell.x, cell.y, null);
+    t.hidden = !!a.hidden; if (a.init !== null) t.init = a.init;
+    if (s.combat.active) { t.moveLeft = t.speed; if (s.combat.start) s.combat.start[t.id] = [t.x, t.y]; }
+    s.tokens.push(t); touch(); renderPanel(); invalidate();
+    toast(t.name + ' hinzugefügt' + (t.init === null ? ' (ohne Initiative)' : ''));
+  }
   function snapshotStarts() { return S.scene.starts.slice(); }
   function toggleHidden(t) { t.hidden = !t.hidden; touch(); renderPanel(); invalidate(); toast(dnameRaw(t) + (t.hidden ? ' ist versteckt' : ' ist aufgedeckt')); }
   function dnameRaw(t) { return t.name; }
@@ -793,6 +807,16 @@
     var a = S.action;
     if (a) {
       var t = M.tokenById(s, a.tokId);
+      if (a.type === 'spawn') {
+        var ini = h('input', { type: 'number', min: -10, max: 60, placeholder: 'leer', id: 'spawnInit', value: a.init === null ? '' : a.init, onchange: function (e) { a.init = e.target.value === '' ? null : +e.target.value; } });
+        hud.appendChild(h('div', { class: 'hud-card' },
+          h('div', { class: 'hud-t' }, icon('plus', 22), h('b', null, 'Figur hinzufügen'), ': Feld antippen'),
+          seg([{ v: 'enemy', l: 'Gegner' }, { v: 'npc', l: 'NPC' }], a.kind, function (v) { a.kind = v; renderHud(); }),
+          h('div', { class: 'hud-row' }, h('span', { class: 'lbl' }, 'Initiative'), ini, h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: a.hidden, id: 'spawnHidden', onchange: function (e) { a.hidden = e.target.checked; } }), 'Versteckt')),
+          h('div', { class: 'hud-sub' }, 'Setzt beliebig viele Figuren hintereinander. Antippen einer Figur öffnet später Name und Werte.'),
+          h('div', { class: 'hud-btns' }, h('button', { class: 'btn primary', id: 'actCancel', onclick: cancelAction }, icon('check', 20), 'Fertig'))));
+        return;
+      }
       if (a.type === 'move') {
         hud.appendChild(h('div', { class: 'hud-card' },
           h('div', { class: 'hud-t' }, icon('move', 22), h('b', null, dname(t)), ' bewegt sich'),
@@ -829,6 +853,7 @@
       row.appendChild(h('div', { class: 'turn' }, h('span', { class: 'lbl' }, 'Am Zug'), h('b', { id: 'turnName' }, cur ? dname(cur) : '–')));
       row.appendChild(h('button', { class: 'btn primary big', id: 'nextBtn', onclick: nextTurn }, icon('next', 22), 'Nächster Zug'));
     } else row.appendChild(h('button', { class: 'btn primary big', id: 'startBtn', onclick: startCombat }, icon('swords', 22), 'Kampf starten'));
+    if (s.combat.active) row.appendChild(h('button', { class: 'btn', id: 'spawnBtn', onclick: startSpawn }, icon('plus', 20), 'Figur'));
     row.appendChild(h('button', { class: 'btn', id: 'resetBtn', onclick: resetCombat }, icon('rotate', 20), 'Zurücksetzen'));
     row.appendChild(h('button', { class: 'btn', id: 'panelBtn', 'aria-pressed': String(S.panel), onclick: function () { S.panel = !S.panel; applyChrome(); } }, icon('list', 20), 'Reihenfolge'));
     hud.appendChild(row);
@@ -842,6 +867,7 @@
     p.appendChild(h('div', { class: 'panel-btns' },
       h('button', { class: 'btn', id: 'rollAll', onclick: rollAll }, icon('dice', 20), 'Alle würfeln'),
       s.combat.active ? h('button', { class: 'btn danger', id: 'endBtn', onclick: endCombat }, 'Kampf beenden') : h('button', { class: 'btn primary', onclick: startCombat }, icon('swords', 20), 'Kampf starten'),
+      h('button', { class: 'btn', id: 'spawnBtn2', onclick: function () { S.panel = false; applyChrome(); startSpawn(); } }, icon('plus', 20), 'Figur hinzufügen'),
       h('button', { class: 'btn', id: 'resetBtn2', onclick: resetCombat }, icon('rotate', 20), 'Zurücksetzen')));
     function row(t) {
       var current = s.combat.active && s.combat.turnId === t.id;
@@ -859,6 +885,22 @@
     if (dead.length) { list.appendChild(h('div', { class: 'psep' }, 'Gefallen')); dead.forEach(function (t) { list.appendChild(row(t)); }); }
     if (!s.tokens.length) list.appendChild(h('p', { class: 'muted pad' }, 'Noch keine Figuren. Im Modus Bauen mit dem Werkzeug Figuren setzen.'));
     p.appendChild(list);
+    renderTurnbar();
+  }
+  /* Schmale Reihenfolge oben: wer ist wann dran. Antippen öffnet die Detailansicht (Würfelwerte, Figuren hinzufügen). */
+  function renderTurnbar() {
+    var old = $('turnbar'); if (old) old.remove();
+    var s = S.scene; if (!s || S.mode !== 'combat' || !s.combat.active) return;
+    var order = M.initOrder(s).filter(function (t) { return !S.pres || M.tokenVisible(s, t); });
+    var pend = s.tokens.filter(function (t) { return !t.dead && t.init === null && t.kind !== 'npc' && (!S.pres || M.tokenVisible(s, t)); }).length;
+    var bar = h('button', { id: 'turnbar', type: 'button', 'aria-label': 'Reihenfolge öffnen', onclick: function () { S.panel = !S.panel; applyChrome(); } });
+    bar.appendChild(h('span', { class: 'tb-round' }, 'R' + s.combat.round));
+    order.forEach(function (t) {
+      bar.appendChild(h('span', { class: 'tb-chip' + (s.combat.turnId === t.id ? ' cur' : '') + (t.hidden ? ' hid' : ''), 'data-id': t.id, title: t.name },
+        h('span', { class: 'mini' + (t.kind === 'enemy' ? ' sq' : t.kind === 'npc' ? ' dia' : ''), style: 'background:' + t.color }, M.tokenLabel(t)), h('i', null, String(t.init))));
+    });
+    if (pend) bar.appendChild(h('span', { class: 'tb-pend' }, '+' + pend + ' ohne Wert'));
+    $('stage').appendChild(bar);
   }
 
   /* ---------- Dialoge: Karten, Einstellungen ---------- */
@@ -1079,6 +1121,7 @@
     }
     if (S.mode === 'build' && S.tool === 'start') { var sn0 = snapshotStarts(); M.toggleStart(s, cell.x, cell.y); touch(); renderPalette(); invalidate(); return; }
     if (S.mode === 'combat') {
+      if (S.action && S.action.type === 'spawn') { spawnAt(cell); return; }
       if (S.action && S.action.type === 'move') { onMoveTap(cell); return; }
       if (S.action && S.action.type === 'attack') { onAttackTap(cell); return; }
       var t = M.tokenAt(s, cell.x, cell.y);

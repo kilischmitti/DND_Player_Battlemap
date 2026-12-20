@@ -198,3 +198,15 @@ input.num { width: 56px; text-align: center; padding: 0 4px; min-height: 40px; f
 #pvTools .btn { min-height: 40px; min-width: 40px; padding: 0 8px; }
 #pvTools .pvsep { width: 1px; height: 26px; background: var(--brass-dim, #6b5a37); margin: 0 4px; }
 .pres #panel .panel-head { padding-top: 52px; }
+
+#turnbar { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 14; display: flex; align-items: center; gap: 6px; max-width: calc(100% - 330px); overflow-x: auto; padding: 6px 10px; border-radius: 16px; background: rgba(23, 29, 44, .88); border: 1px solid var(--brass-dim, #6b5a37); color: inherit; font: inherit; }
+.tb-round { font-family: var(--num); color: var(--brass, #d2a95f); font-size: 15px; padding-right: 4px; }
+.tb-chip { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; padding: 3px 5px; border-radius: 10px; border: 2px solid transparent; flex: none; }
+.tb-chip i { font-style: normal; font-size: 12px; opacity: .75; }
+.tb-chip .mini { width: 30px; height: 30px; font-size: 12px; }
+.tb-chip.cur { border-color: var(--spark, #8fd8f2); background: rgba(143, 216, 242, .16); }
+.tb-chip.cur i { opacity: 1; }
+.tb-chip.hid { opacity: .55; }
+.tb-pend { font-size: 13px; color: var(--muted, #aab); padding-left: 4px; white-space: nowrap; }
+.mini.dia { border-radius: 0; border: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.pres #turnbar { top: 10px; }
