@@ -52,6 +52,13 @@
   var sprites = {};
   function drawSprite(id, v) {
     var c = mk(SP, SP), g = c.getContext('2d'), r = mulberry(id * 977 + v * 131 + 5), S = SP, k, h, i;
+    if (id >= M.DIAG0) { /* Schrägwand: Steinboden mit Wanddreieck in einer Ecke */
+      g.drawImage(drawSprite(1, v), 0, 0);
+      var tri = [[[0, 0], [S, 0], [0, S]], [[0, 0], [S, 0], [S, S]], [[S, 0], [S, S], [0, S]], [[0, 0], [0, S], [S, S]]][id - M.DIAG0], dg = [[S, 0, 0, S], [0, 0, S, S], [S, 0, 0, S], [0, 0, S, S]][id - M.DIAG0];
+      g.save(); g.beginPath(); tri.forEach(function (p, n) { n ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); }); g.closePath(); g.clip(); g.drawImage(drawSprite(6, v), 0, 0); g.restore();
+      g.strokeStyle = '#1c1409'; g.lineWidth = 5; g.lineCap = 'butt'; g.beginPath(); g.moveTo(dg[0], dg[1]); g.lineTo(dg[2], dg[3]); g.stroke();
+      return c;
+    }
     function dots(n, col, rmin, rmax) { for (var i = 0; i < n; i++) { g.fillStyle = col; g.beginPath(); g.arc(r() * S, r() * S, rmin + r() * (rmax - rmin), 0, 7); g.fill(); } }
     g.lineCap = 'round'; g.lineJoin = 'round';
     if (id === 1) { /* Stein */
@@ -152,12 +159,16 @@
   function previewSprite(id) { spriteFor(id, 0, 0); return sprites[id][0]; }
 
   /* ---------- Objekte (Einheitsquadrat, Mittelpunkt 0,0) ---------- */
-  function drawObject(g, t, rot) {
+  function drawObject(g, t, rot, open) {
     g.save(); g.rotate((rot || 0) * Math.PI / 2);
     g.lineWidth = 0.055; g.strokeStyle = INK; g.lineJoin = 'round'; g.lineCap = 'round';
     function rr(x, y, w, h, rad) { g.beginPath(); g.moveTo(x + rad, y); g.arcTo(x + w, y, x + w, y + h, rad); g.arcTo(x + w, y + h, x, y + h, rad); g.arcTo(x, y + h, x, y, rad); g.arcTo(x, y, x + w, y, rad); g.closePath(); }
     switch (t) {
       case 'tuer':
+        if (open) { /* offene Tür: Blatt steht im Winkel zur Wand */
+          g.fillStyle = '#9b6b3a'; rr(-.5, -.5, .14, .98, .03); g.fill(); g.stroke();
+          g.strokeStyle = 'rgba(40,24,8,.35)'; g.lineWidth = .02; g.setLineDash([.05, .05]); g.beginPath(); g.arc(-.5, .48, .98, -1.5708, 0); g.stroke(); g.setLineDash([]); break;
+        }
         g.fillStyle = '#9b6b3a'; rr(-.5, -.15, 1, .3, .03); g.fill(); g.stroke();
         g.lineWidth = .03; g.beginPath(); g.moveTo(-.25, -.15); g.lineTo(-.25, .15); g.moveTo(0, -.15); g.lineTo(0, .15); g.moveTo(.25, -.15); g.lineTo(.25, .15); g.stroke();
         g.fillStyle = BRASS; g.lineWidth = .04; g.beginPath(); g.arc(.34, 0, .045, 0, 7); g.fill(); g.stroke(); break;
@@ -383,8 +394,13 @@
     var res = Math.max(6, Math.min(20, Math.floor(2048 / (Math.max(cols, rows) + 2)))), x, y, r = mulberry(5);
     var tile = mk(cols * res, rows * res), tg = tile.getContext('2d');
     for (y = 0; y < rows; y++) for (x = 0; x < cols; x++) {
-      var t = s.terrain[y * cols + x], px = x * res, py = y * res;
+      var t = s.terrain[y * cols + x], px = x * res, py = y * res, dgn = t >= M.DIAG0 ? t - M.DIAG0 : -1;
+      if (dgn >= 0) t = 1;
       tg.fillStyle = KNOWN_COL[t] || KNOWN_COL[0]; tg.fillRect(px, py, res + 1, res + 1);
+      if (dgn >= 0) {
+        var tp = [[[0, 0], [1, 0], [0, 1]], [[0, 0], [1, 0], [1, 1]], [[1, 0], [1, 1], [0, 1]], [[0, 0], [0, 1], [1, 1]]][dgn];
+        tg.fillStyle = KNOWN_COL[6]; tg.beginPath(); tp.forEach(function (q, n) { n ? tg.lineTo(px + q[0] * res, py + q[1] * res) : tg.moveTo(px + q[0] * res, py + q[1] * res); }); tg.closePath(); tg.fill();
+      }
       if (t === 3) { tg.fillStyle = 'rgba(60,60,55,.35)'; for (i = 0; i < 4; i++) tg.fillRect(px + r() * res, py + r() * res, Math.max(1, res / 10), Math.max(1, res / 10)); }
       else if (t === 4) { tg.strokeStyle = 'rgba(235,238,242,.55)'; tg.lineWidth = Math.max(1, res / 12); tg.beginPath(); tg.moveTo(px + res * .15, py + res * .35); tg.quadraticCurveTo(px + res * .35, py + res * .2, px + res * .5, py + res * .35); tg.quadraticCurveTo(px + res * .65, py + res * .5, px + res * .85, py + res * .35); tg.stroke(); }
       else if (t === 6) { tg.strokeStyle = 'rgba(0,0,0,.45)'; tg.lineWidth = 1; tg.strokeRect(px + .5, py + .5, res - 1, res - 1); }
@@ -491,7 +507,7 @@
     /* Objekte */
     for (var i = 0; i < s.objects.length; i++) {
       var o = s.objects[i]; if (o.x < x0 || o.x > x1 || o.y < y0 || o.y > y1) continue;
-      var oz = o.z || 1; g.save(); g.translate((o.x + oz / 2) * C, (o.y + oz / 2) * C); g.scale(C * oz, C * oz); drawObject(g, o.t, o.r); g.restore();
+      var oz = o.z || 1; g.save(); g.translate((o.x + oz / 2) * C, (o.y + oz / 2) * C); g.scale(C * oz, C * oz); drawObject(g, o.t, o.r, o.t === 'tuer' && !o.closed); g.restore();
     }
     /* Bewegungsbereich */
     if (st.reach) {

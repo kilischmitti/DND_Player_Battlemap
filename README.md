@@ -40,3 +40,8 @@ Karten und Figuren liegen in IndexedDB des Browsers. Über **Karte-Name → Kart
 - **Kartenwissen (Stufe „Bekannt“):** Im Reiter Entdecken oder in der Spieleransicht einpinseln. Zeigt nur eine flache Graustufenkarte aus Gelände und Mauern (Wand, Weg, Wiese, Wasser), mit Bäumen und Felsen, sonst ohne Objekte, Gegner oder NPCs. Die Spieler sehen so, was sie aus Erzählungen kennen.
 - **Neue Kacheln:** *Wald*, *Klippe* (blockiert wie eine Wand), *Straße* (befestigt, Schotter/Pflaster) und *Pfad* (Feld- oder Waldweg). Wald, Straße und Pfad sind normal begehbar. Alte Karten bleiben kompatibel.
 - **Baum und Fels in 1 bis 4 Feldern:** Objekte → Baum oder Fels → „Größe in Feldern“. Die Bekannt-Stufe zeigt sie als graue Zeichen (Baum mit Krone), die neuen Kacheln als graue Muster.
+
+
+## Schrägwände und Türen
+- **Schrägwand** (Pinsel → Schrägwand, mit „Drehen“ in vier Ecken): Dreieck in einer Feldecke, sperrt wie eine Wand das ganze Feld.
+- **Türen** haben den Zustand auf/zu. Geschlossene Türen sperren das Feld, offene nicht. In Kampf und Entdecken (auch in der Spieleransicht) öffnet bzw. schließt ein Antippen die Tür. Neu gesetzte Türen sind zunächst geschlossen; ältere Karten behalten offene Türen.

@@ -4,7 +4,7 @@
   var M = window.RFModel, R = window.RFRender, Store = window.RFStore, C = M.CELL;
 
   var S = {
-    scene: null, mode: 'build', tool: 'brush', terrain: 1, brush: 1, objType: 'tuer', objRot: 0, objSize: 1, tokKind: 'player', tokColor: null,
+    scene: null, mode: 'build', tool: 'brush', terrain: 1, brush: 1, objType: 'tuer', objRot: 0, objSize: 1, diagRot: 0, tokKind: 'player', tokColor: null,
     rectBorder: false, sel: null, action: null, reach: null, path: null, pathLabel: '', view: { x: 0, y: 0, z: 1 }, pres: false, panel: false,
     penSeen: false, undo: [], redo: [], fx: {}, effects: [], anims: [], hover: null, rectPrev: null, atkStyle: 'melee', busy: false, menuTok: null,
     buildTool: 'brush', prevMode: 'build', pvTool: 'reveal', spell: { shape: 'single', sizes: { sphere: 6, cone: 4.5, line: 9, cube: 4.5 }, width: 1.5, fx: 'fire' },
@@ -140,8 +140,8 @@
   }
 
   /* ---------- Rückgängig ---------- */
-  function snapshot() { return { terrain: new Uint8Array(S.scene.terrain), objects: S.scene.objects.map(function (o) { return { x: o.x, y: o.y, t: o.t, r: o.r, z: o.z || 1 }; }), fog: new Uint8Array(S.scene.fog.r), cols: S.scene.cols, rows: S.scene.rows }; }
-  function restore(snap) { if (snap.fog) { S.scene.fog.r = new Uint8Array(snap.fog); S.scene.fog.v++; } S.scene.terrain = new Uint8Array(snap.terrain); S.scene.objects = snap.objects.map(function (o) { return { x: o.x, y: o.y, t: o.t, r: o.r, z: o.z || 1 }; }); }
+  function snapshot() { return { terrain: new Uint8Array(S.scene.terrain), objects: S.scene.objects.map(function (o) { return { x: o.x, y: o.y, t: o.t, r: o.r, z: o.z || 1, closed: !!o.closed }; }), fog: new Uint8Array(S.scene.fog.r), cols: S.scene.cols, rows: S.scene.rows }; }
+  function restore(snap) { if (snap.fog) { S.scene.fog.r = new Uint8Array(snap.fog); S.scene.fog.v++; } S.scene.terrain = new Uint8Array(snap.terrain); S.scene.objects = snap.objects.map(function (o) { return { x: o.x, y: o.y, t: o.t, r: o.r, z: o.z || 1, closed: !!o.closed }; }); }
   function pushUndo(snap) { S.undo.push(snap); if (S.undo.length > 60) S.undo.shift(); S.redo = []; renderHeader(); }
   function undo() {
     var sn = S.undo.pop(); if (!sn || sn.cols !== S.scene.cols || sn.rows !== S.scene.rows) { renderHeader(); return; }
@@ -219,10 +219,14 @@
     var t = S.tool;
     function terrainChips() {
       var box = h('div', { class: 'chips' });
-      M.TERRAIN.filter(function (x) { return x.id > 0; }).forEach(function (x) {
+      M.TERRAIN.filter(function (x) { return x.id > 0 && x.id < M.DIAG0; }).forEach(function (x) {
         var cv2 = chipCanvas(function (gx, n) { gx.drawImage(R.previewSprite(x.id), 0, 0, n, n); });
         box.appendChild(h('button', { class: 'chip', 'data-terrain': x.id, 'aria-pressed': String(S.terrain === x.id), onclick: function () { S.terrain = x.id; renderPalette(); } }, cv2, h('span', null, x.name)));
       });
+      var dgId = M.DIAG0 + (S.diagRot | 0), dgOn = S.terrain >= M.DIAG0;
+      box.appendChild(h('button', { class: 'chip', 'data-terrain': dgId, id: 'diagChip', 'aria-pressed': String(dgOn), onclick: function () { S.terrain = dgId; renderPalette(); } },
+        chipCanvas(function (gx, n) { gx.drawImage(R.previewSprite(dgId), 0, 0, n, n); }), h('span', null, 'Schrägwand')));
+      if (dgOn) box.appendChild(h('button', { class: 'btn', id: 'diagRot', onclick: function () { S.diagRot = ((S.diagRot | 0) + 1) & 3; S.terrain = M.DIAG0 + S.diagRot; renderPalette(); } }, icon('rotate', 20), 'Drehen'));
       return box;
     }
     function sizeSeg() { return h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Pinselgröße'), seg([{ v: 1, l: '1' }, { v: 2, l: '2' }, { v: 3, l: '3' }, { v: 5, l: '5' }], S.brush, function (v) { S.brush = v; })); }
@@ -425,6 +429,12 @@
         if (s.combat.active && t.init !== null && !t.dead && t.moveLeft === null) t.moveLeft = t.speed;
         touch(); renderPanel(); renderHud(); invalidate();
       } }], { wide: true });
+  }
+  /* Tür antippen: auf/zu. Geschlossen sperrt das Feld. */
+  function tryDoor(cell) {
+    var s = S.scene, d = M.doorAt(s, cell.x, cell.y); if (!d) return false;
+    if (!d.closed && M.livingOverlap(s, cell.x, cell.y, 1, null)) { toast('Eine Figur steht im Türrahmen'); return true; }
+    var closed = M.toggleDoor(s, d); touch(); toast(closed ? 'Tür geschlossen' : 'Tür geöffnet'); return true;
   }
   function startSpawn() {
     cancelAction(); closeMenu(); S.action = { type: 'spawn', kind: 'enemy', hidden: false, init: null }; S.sel = null; renderHud(); invalidate();
@@ -1000,10 +1010,10 @@
     M.fillRect(s, 3, 3, 16, 13, 2, true);                       /* Schenke (Holz) */
     M.fillRect(s, 4, 4, 8, 8, 1, false);                         /* Steinecke */
     for (var y = 14; y <= 19; y++) { M.setTerrain(s, 9, y, W_); M.setTerrain(s, 11, y, W_); M.setTerrain(s, 10, y, 1); }
-    M.setTerrain(s, 10, 13, 1); M.setObject(s, 10, 13, 'tuer', 0);
+    M.setTerrain(s, 10, 13, 1); M.setObject(s, 10, 13, 'tuer', 0); s.objects[s.objects.length - 1].closed = false;
     M.fillRect(s, 2, 20, 27, 28, 3, false);                      /* Wiese */
     M.fillRect(s, 18, 20, 20, 28, 4, false);                     /* Bach */
-    M.fillRect(s, 22, 4, 27, 10, 1, true); M.setTerrain(s, 22, 7, 1); M.setObject(s, 22, 7, 'tuer', 1);
+    M.fillRect(s, 22, 4, 27, 10, 1, true); M.setTerrain(s, 22, 7, 1); M.setObject(s, 22, 7, 'tuer', 1); s.objects[s.objects.length - 1].closed = false;
     [['tisch', 12, 5], ['tisch', 14, 8], ['tisch', 12, 10], ['fass', 5, 11], ['fass', 6, 11], ['truhe', 15, 4], ['feuer', 6, 5], ['bett', 15, 11], ['saeule', 4, 12], ['saeule', 15, 12],
       ['baum', 4, 22], ['baum', 7, 26], ['baum', 14, 21], ['baum', 24, 25], ['fels', 12, 24], ['fels', 22, 22], ['treppe', 25, 8], ['tisch', 24, 6]].forEach(function (o) { M.setObject(s, o[1], o[2], o[0], 0); });
     [['player', 5, 9], ['player', 7, 9], ['player', 6, 7], ['player', 8, 10], ['enemy', 13, 6], ['enemy', 14, 7], ['enemy', 11, 9], ['enemy', 13, 11]].forEach(function (p, i) {
@@ -1128,6 +1138,7 @@
       if (S.action && S.action.type === 'attack') { onAttackTap(cell); return; }
       var t = M.tokenAt(s, cell.x, cell.y);
       if (t && S.pres && !M.tokenVisible(s, t)) t = null;
+      if (!t && tryDoor(cell)) { invalidate(); return; }
       if (t) { openMenu(t); } else { S.sel = null; }
       invalidate(); return;
     }
@@ -1135,7 +1146,7 @@
       var snap = snapshot(); if (M.floodFill(s, cell.x, cell.y, S.terrain)) { pushUndo(snap); touch(); invalidate(); }
     } else if (S.tool === 'token') {
       var tk = M.tokenAt(s, cell.x, cell.y); if (tk) tokenEdit(tk); else placeToken(cell);
-    } else if (S.tool === 'hand') { var t2 = M.tokenAt(s, cell.x, cell.y); if (t2) tokenEdit(t2); }
+    } else if (S.tool === 'hand') { var t2 = M.tokenAt(s, cell.x, cell.y); if (t2) tokenEdit(t2); else tryDoor(cell); }
   }
 
   function onKey(e) {

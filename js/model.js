@@ -15,9 +15,11 @@
     { id: 7, key: 'wald', name: 'Wald' },
     { id: 8, key: 'klippe', name: 'Klippe' },
     { id: 9, key: 'strasse', name: 'Straße' },
-    { id: 10, key: 'pfad', name: 'Pfad' }
+    { id: 10, key: 'pfad', name: 'Pfad' },
+    { id: 11, key: 'schraeg_nw', name: 'Schrägwand' }, { id: 12, key: 'schraeg_no', name: 'Schrägwand' },
+    { id: 13, key: 'schraeg_so', name: 'Schrägwand' }, { id: 14, key: 'schraeg_sw', name: 'Schrägwand' }
   ];
-  var CLIFF = 8, MAXT = 10; /* Klippe blockiert wie eine Wand; Wald, Straße und Pfad sind begehbar */
+  var CLIFF = 8, MAXT = 14, DIAG0 = 11; /* 11 bis 14: Schrägwand (Dreieck in einer Ecke), blockiert das ganze Feld */ /* Klippe blockiert wie eine Wand; Wald, Straße und Pfad sind begehbar */
   var WALL = 6;
 
   var OBJECTS = [
@@ -64,7 +66,7 @@
     return {
       id: s.id, name: s.name, cols: s.cols, rows: s.rows, m: s.m, diag: s.diag, grid: s.grid,
       terrain: Array.prototype.map.call(s.terrain, function (v) { return v.toString(36); }).join(''), /* Basis 36: Ziffern und Buchstaben */
-      objects: s.objects.map(function (o) { return { x: o.x, y: o.y, t: o.t, r: o.r || 0, z: o.z || 1 }; }),
+      objects: s.objects.map(function (o) { var q = { x: o.x, y: o.y, t: o.t, r: o.r || 0, z: o.z || 1 }; if (o.closed) q.closed = true; return q; }),
       tokens: s.tokens.map(function (t) { return JSON.parse(JSON.stringify(t)); }),
       combat: { active: !!s.combat.active, round: s.combat.round, turnId: s.combat.turnId, start: s.combat.start },
       counters: { player: s.counters.player, enemy: s.counters.enemy, npc: s.counters.npc | 0 }, starts: s.starts.map(function (p) { return { x: p.x, y: p.y }; }), updated: s.updated,
@@ -87,7 +89,7 @@
     }
     s.objects = (d.objects || []).filter(function (o) {
       return o && o.x >= 0 && o.y >= 0 && o.x < cols && o.y < rows && OBJECTS.some(function (k) { return k.key === o.t; });
-    }).map(function (o) { return { x: o.x | 0, y: o.y | 0, t: o.t, r: (o.r | 0) & 3, z: (o.t === 'baum' || o.t === 'fels') ? clamp(o.z | 0 || 1, 1, 4) : 1 }; });
+    }).map(function (o) { return { x: o.x | 0, y: o.y | 0, t: o.t, r: (o.r | 0) & 3, z: (o.t === 'baum' || o.t === 'fels') ? clamp(o.z | 0 || 1, 1, 4) : 1, closed: o.t === 'tuer' && !!o.closed }; });
     s.tokens = (d.tokens || []).map(function (t) {
       return {
         id: t.id || uid(), kind: t.kind === 'enemy' ? 'enemy' : t.kind === 'npc' ? 'npc' : 'player', hidden: !!t.hidden, name: String(t.name || 'Figur'),
@@ -117,7 +119,18 @@
   function inBounds(s, x, y) { return x >= 0 && y >= 0 && x < s.cols && y < s.rows; }
   function terrainAt(s, x, y) { return inBounds(s, x, y) ? s.terrain[idx(s, x, y)] : 0; }
   /* Hindernis fürs Bewegen: Wand und Klippe */
-  function isWall(s, x, y) { var t = terrainAt(s, x, y); return t === WALL || t === CLIFF; }
+  function isWall(s, x, y) { var t = terrainAt(s, x, y); return t === WALL || t === CLIFF || t >= DIAG0 || doorClosed(s, x, y); }
+  /* Türen: Objekt 'tuer' mit closed=true sperrt das Feld; ältere Türen ohne Angabe sind offen. */
+  function doorAt(s, x, y) { for (var i = 0; i < s.objects.length; i++) { var o = s.objects[i]; if (o.t === 'tuer' && o.x === x && o.y === y) return o; } return null; }
+  function doorClosed(s, x, y) {
+    var c = s._dc;
+    if (!c || c.o !== s.objects || c.v !== s.dv || c.n !== s.objects.length || c.cols !== s.cols) {
+      c = s._dc = { o: s.objects, v: s.dv, n: s.objects.length, cols: s.cols, set: {} };
+      s.objects.forEach(function (o) { if (o.t === 'tuer' && o.closed) c.set[o.y * s.cols + o.x] = 1; });
+    }
+    return c.set[y * s.cols + x] === 1;
+  }
+  function toggleDoor(s, o) { o.closed = !o.closed; s.dv = (s.dv | 0) + 1; return !!o.closed; }
 
   function objectIndexAt(s, x, y) {
     for (var i = 0; i < s.objects.length; i++) { var o = s.objects[i], z = o.z || 1; if (x >= o.x && x < o.x + z && y >= o.y && y < o.y + z) return i; }
@@ -131,14 +144,14 @@
     if (i >= 0) {
       var o = s.objects[i];
       if (o.t === type && o.r === (rot & 3) && (o.z || 1) === z && o.x === x && o.y === y) return false;
-      o.t = type; o.r = rot & 3; o.z = z; o.x = x; o.y = y; return true;
+      o.t = type; o.r = rot & 3; o.z = z; o.x = x; o.y = y; if (type !== 'tuer') o.closed = false; s.dv = (s.dv | 0) + 1; return true;
     }
-    s.objects.push({ x: x, y: y, t: type, r: rot & 3, z: z }); return true;
+    s.objects.push({ x: x, y: y, t: type, r: rot & 3, z: z, closed: type === 'tuer' }); s.dv = (s.dv | 0) + 1; return true;
   }
   function removeObject(s, x, y) {
     var i = objectIndexAt(s, x, y);
     if (i < 0) return false;
-    s.objects.splice(i, 1); return true;
+    s.objects.splice(i, 1); s.dv = (s.dv | 0) + 1; return true;
   }
   function setTerrain(s, x, y, t) {
     if (!inBounds(s, x, y)) return false;
@@ -428,7 +441,7 @@
   var api = {
     CELL: CELL, TERRAIN: TERRAIN, WALL: WALL, CLIFF: CLIFF, OBJECTS: OBJECTS, CONDITIONS: CONDITIONS, TOKEN_COLORS: TOKEN_COLORS,
     uid: uid, clamp: clamp, newScene: newScene, serialize: serialize, deserialize: deserialize,
-    idx: idx, inBounds: inBounds, terrainAt: terrainAt, isWall: isWall,
+    idx: idx, inBounds: inBounds, terrainAt: terrainAt, isWall: isWall, doorAt: doorAt, toggleDoor: toggleDoor, DIAG0: DIAG0,
     setObject: setObject, removeObject: removeObject, objectIndexAt: objectIndexAt, setTerrain: setTerrain,
     floodFill: floodFill, fillRect: fillRect, resize: resize,
     newToken: newToken, tokenLabel: tokenLabel, tokenAt: tokenAt, tokenById: tokenById, covers: covers,
