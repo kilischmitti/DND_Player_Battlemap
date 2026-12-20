@@ -222,3 +222,6 @@ input.num { width: 56px; text-align: center; padding: 0 4px; min-height: 40px; f
 .lvlist .addrow { margin-bottom: 8px; }
 .ovrow { display: flex; align-items: center; gap: 8px; margin: -2px 0 12px 2px; cursor: pointer; }
 .ovrow input { width: 20px; height: 20px; }
+/* Meterfeld: Dezimalwerte wie 22,5 passen komplett hinein */
+.ftbox input { width: 96px; padding: 0 4px; text-align: center; -moz-appearance: textfield; }
+.ftbox input::-webkit-outer-spin-button, .ftbox input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
