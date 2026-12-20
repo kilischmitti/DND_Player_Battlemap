@@ -171,3 +171,20 @@ input.num { width: 56px; text-align: center; padding: 0 4px; min-height: 40px; f
   #top { padding-top: calc(var(--st) + 4px); padding-bottom: 4px; } .hud-card.row { gap: 8px; padding: 8px 12px; } .round b, .turn b { font-size: 20px; } .btn.big { min-height: 44px; font-size: 17px; } .hud-card { min-width: 0; }
 }
 @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
+
+/* --- Erweiterungen: Entdecken, Zauberflächen, Bild --- */
+.mode-explore #hud { display: none; }
+#presBtn .plabel { margin-left: 2px; }
+@media (max-width: 900px) { #presBtn .plabel { display: none; } }
+.hud-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.hud-row .lbl, .stepper .lbl { color: var(--muted, #aab); font-size: 13px; min-width: 56px; }
+.ftbox { display: inline-flex; align-items: baseline; gap: 4px; flex: 1; justify-content: center; font-family: var(--num); font-size: 20px; }
+.ftbox input { width: 64px; text-align: right; font: inherit; background: transparent; color: inherit; border: 0; border-bottom: 1px solid var(--brass, #d2a95f); }
+.hitlist { display: flex; flex-direction: column; gap: 8px; }
+.hitrow { display: flex; align-items: center; gap: 10px; }
+.hitrow b { flex: 1; }
+.hitrow .mini { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; color: #fff; }
+.hitrow .mini.sq { border-radius: 7px; }
+.range { display: inline-flex; align-items: center; gap: 8px; }
+.range input { width: 140px; }
+.calhint { color: var(--brass, #d2a95f); }

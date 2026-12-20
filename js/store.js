@@ -1,7 +1,7 @@
 /* Kriegsrat: lokale Speicherung in IndexedDB (Karten) mit JSON-Export/-Import als Sicherung. */
 (function (root) {
   'use strict';
-  var DB = 'kriegsrat', VER = 1, dbp = null, mem = { scenes: {}, meta: {} }, memOnly = false;
+  var DB = 'kriegsrat', VER = 2, dbp = null, mem = { scenes: {}, meta: {}, images: {} }, memOnly = false;
 
   function open() {
     if (dbp) return dbp;
@@ -13,6 +13,7 @@
         var db = req.result;
         if (!db.objectStoreNames.contains('scenes')) db.createObjectStore('scenes', { keyPath: 'id' });
         if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta');
+        if (!db.objectStoreNames.contains('images')) db.createObjectStore('images');
       };
       req.onsuccess = function () { resolve(req.result); };
       req.onerror = function () { memOnly = true; resolve(null); };
@@ -48,6 +49,25 @@
     deleteScene: function (id) {
       delete mem.scenes[id];
       return run('scenes', 'readwrite', function (st) { return st.delete(id); });
+    },
+    putImage: function (id, dataUrl) {
+      mem.images[id] = dataUrl;
+      return run('images', 'readwrite', function (st) { return st.put(dataUrl, id); });
+    },
+    getImage: function (id) {
+      return run('images', 'readonly', function (st) { return st.get(id); }).then(function (r) { return memOnly ? mem.images[id] || null : r || null; });
+    },
+    deleteImage: function (id) {
+      delete mem.images[id];
+      return run('images', 'readwrite', function (st) { return st.delete(id); });
+    },
+    pruneImages: function (used) {
+      return open().then(function () {
+        if (memOnly) { Object.keys(mem.images).forEach(function (k) { if (!used[k]) delete mem.images[k]; }); return; }
+        return run('images', 'readonly', function (st) { return st.getAllKeys(); }).then(function (keys) {
+          return Promise.all((keys || []).filter(function (k) { return !used[k]; }).map(function (k) { return api.deleteImage(k); }));
+        });
+      });
     },
     setMeta: function (k, v) {
       mem.meta[k] = v;

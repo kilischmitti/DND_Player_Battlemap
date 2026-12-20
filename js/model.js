@@ -47,7 +47,9 @@
       ft: 5, diag: 2, grid: true,
       terrain: new Uint8Array(cols * rows), objects: [], tokens: [],
       combat: { active: false, round: 1, turnId: null, start: null },
-      counters: { player: 0, enemy: 0 }, updated: Date.now()
+      counters: { player: 0, enemy: 0 }, updated: Date.now(),
+      fog: { on: false, r: new Uint8Array(cols * rows), v: 0 }, /* r: 1 = aufgedeckt, 0 = verdeckt */
+      bg: null /* Hintergrundbild: { imgId, w, h, x, y, s, op, on } */
     };
   }
 
@@ -59,7 +61,9 @@
       objects: s.objects.map(function (o) { return { x: o.x, y: o.y, t: o.t, r: o.r || 0 }; }),
       tokens: s.tokens.map(function (t) { return JSON.parse(JSON.stringify(t)); }),
       combat: { active: !!s.combat.active, round: s.combat.round, turnId: s.combat.turnId, start: s.combat.start },
-      counters: { player: s.counters.player, enemy: s.counters.enemy }, updated: s.updated
+      counters: { player: s.counters.player, enemy: s.counters.enemy }, updated: s.updated,
+      fog: { on: !!s.fog.on, r: Array.prototype.join.call(s.fog.r, '') },
+      bg: s.bg ? { imgId: s.bg.imgId, w: s.bg.w, h: s.bg.h, x: s.bg.x, y: s.bg.y, s: s.bg.s, op: s.bg.op, on: s.bg.on !== false } : null
     };
   }
 
@@ -92,6 +96,13 @@
     s.combat = { active: !!c.active, round: c.round | 0 || 1, turnId: c.turnId || null, start: c.start && typeof c.start === 'object' ? c.start : null };
     s.counters = { player: (d.counters && d.counters.player) | 0, enemy: (d.counters && d.counters.enemy) | 0 };
     s.updated = d.updated || Date.now();
+    if (d.fog) {
+      s.fog.on = !!d.fog.on;
+      var fs = String(d.fog.r || '');
+      for (i = 0; i < s.fog.r.length; i++) s.fog.r[i] = fs.charCodeAt(i) === 49 ? 1 : 0;
+    }
+    var b = d.bg;
+    if (b && typeof b.imgId === 'string' && b.w > 0 && b.h > 0 && b.s > 0) s.bg = { imgId: b.imgId, w: +b.w, h: +b.h, x: +b.x || 0, y: +b.y || 0, s: +b.s, op: clamp(+b.op >= 0 ? +b.op : 1, 0, 1), on: b.on !== false };
     return s;
   }
 
@@ -152,8 +163,11 @@
 
   function resize(s, cols, rows) {
     cols = clamp(Math.round(cols), 5, 120); rows = clamp(Math.round(rows), 5, 120);
-    var t = new Uint8Array(cols * rows);
-    for (var y = 0; y < Math.min(rows, s.rows); y++) for (var x = 0; x < Math.min(cols, s.cols); x++) t[y * cols + x] = s.terrain[y * s.cols + x];
+    var t = new Uint8Array(cols * rows), x, y;
+    for (y = 0; y < Math.min(rows, s.rows); y++) for (x = 0; x < Math.min(cols, s.cols); x++) t[y * cols + x] = s.terrain[y * s.cols + x];
+    var fr = new Uint8Array(cols * rows);
+    for (y = 0; y < Math.min(rows, s.rows); y++) for (x = 0; x < Math.min(cols, s.cols); x++) fr[y * cols + x] = s.fog.r[y * s.cols + x];
+    s.fog.r = fr; s.fog.v++;
     s.terrain = t; s.cols = cols; s.rows = rows;
     s.objects = s.objects.filter(function (o) { return o.x < cols && o.y < rows; });
     s.tokens.forEach(function (k) { k.x = clamp(k.x, 0, cols - k.size); k.y = clamp(k.y, 0, rows - k.size); });
@@ -310,6 +324,59 @@
     return { token: cur, newRound: newRound };
   }
 
+  /* ---------- Nebel des Krieges ---------- */
+  function fogSet(s, x, y, v) {
+    if (!inBounds(s, x, y)) return false;
+    var i = idx(s, x, y);
+    if (s.fog.r[i] === v) return false;
+    s.fog.r[i] = v; s.fog.v++; return true;
+  }
+  function fogRect(s, x1, y1, x2, y2, v) {
+    var n = 0;
+    for (var y = Math.max(0, Math.min(y1, y2)); y <= Math.min(s.rows - 1, Math.max(y1, y2)); y++)
+      for (var x = Math.max(0, Math.min(x1, x2)); x <= Math.min(s.cols - 1, Math.max(x1, x2)); x++) if (fogSet(s, x, y, v)) n++;
+    return n;
+  }
+  function fogAll(s, v) { s.fog.r.fill(v); s.fog.v++; }
+  function fogRevealed(s, x, y) { return inBounds(s, x, y) && s.fog.r[idx(s, x, y)] === 1; }
+  /* Gegner im Nebel sind für die Spieler unsichtbar; Spielerfiguren sieht man immer. */
+  function tokenVisible(s, t) {
+    if (!s.fog.on || t.kind === 'player') return true;
+    for (var j = 0; j < t.size; j++) for (var i = 0; i < t.size; i++) if (fogRevealed(s, t.x + i, t.y + j)) return true;
+    return false;
+  }
+
+  /* ---------- Zauberflächen (Koordinaten in Feldern, Feld (0,0) = [0,1)×[0,1)) ---------- */
+  /* shape: sphere | cone | line | cube. Kegel und Linie gehen vom Rand der Figur aus in Richtung Zielpunkt,
+     kugel und Würfel sind um den Zielpunkt zentriert (auf halbe Felder gerastet). */
+  function areaSpec(shape, caster, aim, sizeCells, widthCells, prevAng) {
+    var cx = caster.x + caster.size / 2, cy = caster.y + caster.size / 2, a = { shape: shape };
+    if (shape === 'sphere') { a.ox = Math.round(aim.x * 2) / 2; a.oy = Math.round(aim.y * 2) / 2; a.r = sizeCells; }
+    else if (shape === 'cube') { a.ox = Math.round(aim.x * 2) / 2; a.oy = Math.round(aim.y * 2) / 2; a.side = sizeCells; }
+    else {
+      var dx = aim.x - cx, dy = aim.y - cy, ang = Math.hypot(dx, dy) < 0.25 ? (prevAng || 0) : Math.atan2(dy, dx);
+      a.ang = ang; a.ox = cx + Math.cos(ang) * caster.size / 2; a.oy = cy + Math.sin(ang) * caster.size / 2;
+      a.len = sizeCells; a.w = widthCells || 1;
+    }
+    return a;
+  }
+  function pointInArea(a, px, py) {
+    var dx = px - a.ox, dy = py - a.oy;
+    if (a.shape === 'sphere') return dx * dx + dy * dy <= a.r * a.r + 1e-9;
+    if (a.shape === 'cube') return Math.abs(dx) <= a.side / 2 + 1e-9 && Math.abs(dy) <= a.side / 2 + 1e-9;
+    var ux = Math.cos(a.ang), uy = Math.sin(a.ang), along = dx * ux + dy * uy, perp = -dx * uy + dy * ux;
+    if (along < -1e-9 || along > a.len + 1e-9) return false;
+    return a.shape === 'cone' ? Math.abs(perp) <= along / 2 + 1e-9 : Math.abs(perp) <= a.w / 2 + 1e-9;
+  }
+  /* Figur ist betroffen, wenn der Mittelpunkt eines ihrer Felder in der Fläche liegt. */
+  function areaHits(s, a, excludeId) {
+    return s.tokens.filter(function (t) {
+      if (t.dead || t.id === excludeId) return false;
+      for (var j = 0; j < t.size; j++) for (var i = 0; i < t.size; i++) if (pointInArea(a, t.x + i + .5, t.y + j + .5)) return true;
+      return false;
+    });
+  }
+
   var api = {
     CELL: CELL, TERRAIN: TERRAIN, WALL: WALL, OBJECTS: OBJECTS, CONDITIONS: CONDITIONS, TOKEN_COLORS: TOKEN_COLORS,
     uid: uid, clamp: clamp, newScene: newScene, serialize: serialize, deserialize: deserialize,
@@ -318,6 +385,8 @@
     floodFill: floodFill, fillRect: fillRect, resize: resize,
     newToken: newToken, tokenLabel: tokenLabel, tokenAt: tokenAt, tokenById: tokenById, covers: covers,
     livingOverlap: livingOverlap, canStandStatic: canStandStatic, reachable: reachable, canStopAt: canStopAt, pathTo: pathTo,
+    fogSet: fogSet, fogRect: fogRect, fogAll: fogAll, fogRevealed: fogRevealed, tokenVisible: tokenVisible,
+    areaSpec: areaSpec, pointInArea: pointInArea, areaHits: areaHits,
     distance: distance, rollInit: rollInit, initOrder: initOrder, startCombat: startCombat, endCombat: endCombat, resetCombat: resetCombat, nextTurn: nextTurn
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.RFModel = api;

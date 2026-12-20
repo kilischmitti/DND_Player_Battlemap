@@ -6,7 +6,9 @@
   var S = {
     scene: null, mode: 'build', tool: 'brush', terrain: 1, brush: 1, objType: 'tuer', objRot: 0, tokKind: 'player', tokColor: null,
     rectBorder: false, sel: null, action: null, reach: null, path: null, pathLabel: '', view: { x: 0, y: 0, z: 1 }, pres: false, panel: false,
-    penSeen: false, undo: [], redo: [], fx: {}, effects: [], anims: [], hover: null, rectPrev: null, atkStyle: 'melee', busy: false, menuTok: null
+    penSeen: false, undo: [], redo: [], fx: {}, effects: [], anims: [], hover: null, rectPrev: null, atkStyle: 'melee', busy: false, menuTok: null,
+    buildTool: 'brush', prevMode: 'build', spell: { shape: 'single', sizes: { sphere: 20, cone: 15, line: 30, cube: 15 }, width: 5, fx: 'fire' },
+    aim: null, area: null, calib: null, bgImg: null, bgImgId: null
   };
   var W = 800, H = 600, DPR = 1, raf = 0, saveTimer = 0, spaceDown = false;
   var $ = function (id) { return document.getElementById(id); };
@@ -39,7 +41,9 @@
     heart: 'M12 21s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 11c0 5.6-7 10-7 10z', dice: 'M5 4h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1z M8.5 8.5h.01 M15.5 8.5h.01 M12 12h.01 M8.5 15.5h.01 M15.5 15.5h.01',
     next: 'M5 4l10 8-10 8z M19 4v16', list: 'M8 6h13 M8 12h13 M8 18h13 M3.5 6h.01 M3.5 12h.01 M3.5 18h.01', rotate: 'M20 11a8 8 0 10-2.3 6 M20 4v7h-7',
     trash: 'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13', copy: 'M8 8h11v12H8z M5 16V4h11', download: 'M12 4v11 M7 11l5 5 5-5 M4 20h16', upload: 'M12 16V5 M7 9l5-5 5 5 M4 20h16',
-    close: 'M6 6l12 12 M18 6L6 18', check: 'M5 12l5 5 9-10', swords: 'M5 4l9 9 M19 4l-9 9 M4 18l3 3 M20 18l-3 3 M8 14l-4 4 M16 14l4 4'
+    close: 'M6 6l12 12 M18 6L6 18', check: 'M5 12l5 5 9-10', swords: 'M5 4l9 9 M19 4l-9 9 M4 18l3 3 M20 18l-3 3 M8 14l-4 4 M16 14l4 4',
+    eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z M12 15a3 3 0 100-6 3 3 0 000 6z', eyeoff: 'M3 3l18 18 M10.6 5.1A10 10 0 0112 5c6 0 10 7 10 7a17 17 0 01-3.2 4 M6.6 6.7A17 17 0 002 12s4 7 10 7a9.7 9.7 0 004.4-1 M9.9 9.9a3 3 0 004.2 4.2',
+    image: 'M4 5h16v14H4z M4 16l5-5 4 4 3-3 4 4 M9 9.5h.01'
   };
   function icon(name, size) {
     var s = size || 24, e = document.createElement('span'); e.className = 'ic';
@@ -51,6 +55,8 @@
     var t = $('toast'); t.textContent = msg; t.classList.add('on');
     clearTimeout(toast.t); toast.t = setTimeout(function () { t.classList.remove('on'); }, 2300);
   }
+  function dname(t) { return S.pres && S.scene && !M.tokenVisible(S.scene, t) ? 'Verborgener Gegner' : t.name; }
+  function toWorld(sx, sy) { return { x: sx / S.view.z + S.view.x, y: sy / S.view.z + S.view.y }; }
   function feet(cells) { return cells * S.scene.ft; }
   function fmtDist(c) { return c + (c === 1 ? ' Feld' : ' Felder') + ' · ' + feet(c) + ' ft'; }
 
@@ -113,23 +119,26 @@
     });
     S.anims = keep.concat(S.anims);
     var sc = S.scene; if (!sc) return;
-    var targets = null;
-    if (S.action && S.action.type === 'attack') { targets = new Set(); sc.tokens.forEach(function (t) { if (!t.dead && t.id !== S.action.tokId) targets.add(t.id); }); }
+    var targets = null, area = null;
+    if (aimActive()) { if (S.aim && S.area) { area = S.area; targets = new Set(S.areaHits || []); } }
+    else if (S.action && S.action.type === 'attack') { targets = new Set(); sc.tokens.forEach(function (t) { if (!t.dead && t.id !== S.action.tokId && !(S.pres && !M.tokenVisible(sc, t))) targets.add(t.id); }); }
     var hc = null;
-    if (S.hover && S.mode === 'build') {
-      if (S.tool === 'brush' || S.tool === 'erase') { var n = S.brush, o = Math.floor((n - 1) / 2); hc = { x: S.hover.x - o, y: S.hover.y - o, s: n }; }
+    if (S.hover && (S.mode === 'build' || S.mode === 'explore')) {
+      if (S.tool === 'brush' || S.tool === 'erase' || S.tool === 'reveal' || S.tool === 'cover') { var n = S.brush, o = Math.floor((n - 1) / 2); hc = { x: S.hover.x - o, y: S.hover.y - o, s: n }; }
       else if (S.tool === 'object' || S.tool === 'fill' || S.tool === 'token') hc = { x: S.hover.x, y: S.hover.y, s: 1 };
     }
     R.render(g, {
       scene: sc, view: S.view, W: W, H: H, dpr: DPR, fx: S.fx, reach: S.reach, path: S.path, pathLabel: S.pathLabel, targets: targets,
-      selId: S.sel, turnId: sc.combat.active ? sc.combat.turnId : null, effects: S.effects, rectPrev: S.rectPrev, hoverCell: hc, showHover: !!S.hover, time: now
+      selId: S.sel, turnId: sc.combat.active ? sc.combat.turnId : null, effects: S.effects, rectPrev: S.rectPrev, hoverCell: hc, showHover: !!S.hover, time: now,
+      playerView: S.pres, fogAlpha: !sc.fog.on ? 0 : S.pres ? 1 : S.mode === 'explore' ? .55 : S.mode === 'combat' ? .4 : 0,
+      bgImg: S.bgImg, calib: S.calib ? S.calib.pts : null, area: area
     });
-    if (S.anims.length || S.reach || targets || sc.combat.active || S.rectPrev) invalidate();
+    if (S.anims.length || S.reach || targets || sc.combat.active || S.rectPrev || S.aim) invalidate();
   }
 
   /* ---------- Rückgängig ---------- */
-  function snapshot() { return { terrain: new Uint8Array(S.scene.terrain), objects: S.scene.objects.map(function (o) { return { x: o.x, y: o.y, t: o.t, r: o.r }; }), cols: S.scene.cols, rows: S.scene.rows }; }
-  function restore(snap) { S.scene.terrain = new Uint8Array(snap.terrain); S.scene.objects = snap.objects.map(function (o) { return { x: o.x, y: o.y, t: o.t, r: o.r }; }); }
+  function snapshot() { return { terrain: new Uint8Array(S.scene.terrain), objects: S.scene.objects.map(function (o) { return { x: o.x, y: o.y, t: o.t, r: o.r }; }), fog: new Uint8Array(S.scene.fog.r), cols: S.scene.cols, rows: S.scene.rows }; }
+  function restore(snap) { if (snap.fog) { S.scene.fog.r = new Uint8Array(snap.fog); S.scene.fog.v++; } S.scene.terrain = new Uint8Array(snap.terrain); S.scene.objects = snap.objects.map(function (o) { return { x: o.x, y: o.y, t: o.t, r: o.r }; }); }
   function pushUndo(snap) { S.undo.push(snap); if (S.undo.length > 60) S.undo.shift(); S.redo = []; renderHeader(); }
   function undo() {
     var sn = S.undo.pop(); if (!sn || sn.cols !== S.scene.cols || sn.rows !== S.scene.rows) { renderHeader(); return; }
@@ -181,21 +190,24 @@
     top.appendChild(h('button', { class: 'btn scenebtn', id: 'sceneBtn', onclick: openLibrary, title: 'Karten verwalten' }, icon('map', 20), h('span', { class: 'nm' }, S.scene ? S.scene.name : '')));
     top.appendChild(h('div', { class: 'seg mode', role: 'group', 'aria-label': 'Modus' },
       h('button', { 'aria-pressed': String(S.mode === 'build'), onclick: function () { setMode('build'); } }, icon('brush', 18), 'Bauen'),
-      h('button', { 'aria-pressed': String(S.mode === 'combat'), onclick: function () { setMode('combat'); } }, icon('swords', 18), 'Kampf')));
+      h('button', { 'aria-pressed': String(S.mode === 'combat'), onclick: function () { setMode('combat'); } }, icon('swords', 18), 'Kampf'),
+      h('button', { 'aria-pressed': String(S.mode === 'explore'), onclick: function () { setMode('explore'); } }, icon('eye', 18), 'Entdecken')));
     top.appendChild(h('div', { class: 'spacer' }));
-    if (S.mode === 'build') {
+    if (S.mode !== 'combat') {
       top.appendChild(h('button', { class: 'btn icon-only', id: 'undoBtn', 'aria-label': 'Rückgängig', disabled: !S.undo.length, onclick: undo }, icon('undo')));
       top.appendChild(h('button', { class: 'btn icon-only', id: 'redoBtn', 'aria-label': 'Wiederholen', disabled: !S.redo.length, onclick: redo }, icon('redo')));
     }
     top.appendChild(h('button', { class: 'btn icon-only', 'aria-label': 'Einstellungen der Karte', onclick: openSettings }, icon('gear')));
-    top.appendChild(h('button', { class: 'btn icon-only', id: 'presBtn', 'aria-label': 'Präsentation (Menüs ausblenden)', onclick: function () { setPres(true); } }, icon('pres')));
+    top.appendChild(h('button', { class: 'btn', id: 'presBtn', 'aria-label': 'Spieleransicht: Menüs und Nebel für die Spieler ausblenden', onclick: function () { setPres(true); } }, icon('pres', 20), h('span', { class: 'plabel' }, 'Spieleransicht')));
   }
 
-  var TOOLS = [['brush', 'Pinsel'], ['fill', 'Füllen'], ['erase', 'Radierer'], ['rect', 'Rechteck'], ['object', 'Objekte'], ['token', 'Figuren'], ['hand', 'Hand']];
+  var TOOLS = [['brush', 'Pinsel'], ['fill', 'Füllen'], ['erase', 'Radierer'], ['rect', 'Rechteck'], ['object', 'Objekte'], ['token', 'Figuren'], ['bg', 'Bild'], ['hand', 'Hand']];
+  var FOG_TOOLS = [['reveal', 'Aufdecken'], ['cover', 'Verdecken'], ['rectfog', 'Rechteck'], ['hand', 'Hand']];
+  var TOOL_ICON = { erase: 'eraser', bg: 'image', reveal: 'eye', cover: 'eyeoff', rectfog: 'rect' };
   function renderToolbar() {
     var tb = $('toolbar'); tb.innerHTML = '';
-    TOOLS.forEach(function (t) {
-      tb.appendChild(h('button', { class: 'tool', 'data-tool': t[0], 'aria-pressed': String(S.tool === t[0]), onclick: function () { setTool(t[0]); } }, icon(t[0] === 'erase' ? 'eraser' : t[0], 26), h('span', null, t[1])));
+    (S.mode === 'explore' ? FOG_TOOLS : TOOLS).forEach(function (t) {
+      tb.appendChild(h('button', { class: 'tool', 'data-tool': t[0], 'aria-pressed': String(S.tool === t[0]), onclick: function () { setTool(t[0]); } }, icon(TOOL_ICON[t[0]] || t[0], 26), h('span', null, t[1])));
     });
   }
   function chipCanvas(drawFn) { var c = document.createElement('canvas'); c.width = c.height = 96; c.className = 'chipcv'; drawFn(c.getContext('2d'), 96); return c; }
@@ -228,7 +240,40 @@
       sw.appendChild(h('button', { class: 'sw auto', 'aria-pressed': String(!cur), title: 'Automatisch', onclick: function () { S.tokColor = null; renderPalette(); } }, 'A'));
       cols.forEach(function (c) { sw.appendChild(h('button', { class: 'sw', style: 'background:' + c, 'aria-pressed': String(cur === c), 'aria-label': 'Farbe ' + c, onclick: function () { S.tokColor = c; renderPalette(); } })); });
       p.appendChild(h('div', { class: 'row' }, h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Figur'), seg([{ v: 'player', l: 'Spieler' }, { v: 'enemy', l: 'Gegner' }], S.tokKind, function (v) { S.tokKind = v; S.tokColor = null; renderPalette(); })), sw, h('span', { class: 'hintline' }, 'Feld antippen setzt eine Figur, Figur antippen bearbeitet sie')));
-    } else p.appendChild(h('div', { class: 'row' }, h('span', { class: 'hintline' }, 'Karte verschieben und zoomen. Figur antippen bearbeitet sie.')));
+    } else if (t === 'bg') p.appendChild(bgRow());
+    else if (S.mode === 'explore') p.appendChild(fogRow(t === 'reveal' || t === 'cover' ? sizeSeg : null));
+    else p.appendChild(h('div', { class: 'row' }, h('span', { class: 'hintline' }, 'Karte verschieben und zoomen. Figur antippen bearbeitet sie.')));
+  }
+  function fogRow(sizeSeg) {
+    var s = S.scene, row = h('div', { class: 'row' });
+    if (!s.fog.on) {
+      row.appendChild(h('button', { class: 'btn primary', id: 'fogOn', onclick: function () { s.fog.on = true; s.fog.v++; touch(); renderPalette(); invalidate(); toast('Nebel aktiv: alles verdeckt. Jetzt aufdecken.'); } }, icon('eyeoff', 20), 'Nebel des Krieges aktivieren'));
+      row.appendChild(h('span', { class: 'hintline' }, 'Verdeckt zuerst die ganze Karte. Gegner im Nebel sind in der Spieleransicht unsichtbar.'));
+      return row;
+    }
+    if (sizeSeg && (S.tool === 'reveal' || S.tool === 'cover')) row.appendChild(sizeSeg());
+    function all(v) { return function () { var sn = snapshot(); M.fogAll(s, v); pushUndo(sn); touch(); invalidate(); }; }
+    row.appendChild(h('button', { class: 'btn', id: 'fogAllOn', onclick: all(1) }, icon('eye', 20), 'Alles aufdecken'));
+    row.appendChild(h('button', { class: 'btn', id: 'fogAllOff', onclick: all(0) }, icon('eyeoff', 20), 'Alles verdecken'));
+    row.appendChild(h('button', { class: 'btn', id: 'fogOff', onclick: function () { s.fog.on = false; touch(); renderPalette(); invalidate(); } }, 'Nebel ausschalten'));
+    row.appendChild(h('span', { class: 'hintline' }, S.tool === 'rectfog' ? 'Rechteck aufziehen deckt auf' : S.tool === 'cover' ? 'Malen verdeckt wieder' : S.tool === 'reveal' ? 'Malen deckt auf' : 'Karte verschieben und zoomen'));
+    return row;
+  }
+  function bgRow() {
+    var s = S.scene, b = s.bg, row = h('div', { class: 'row' });
+    var file = h('input', { type: 'file', accept: 'image/*', class: 'sr', id: 'bgFile', onchange: function (e) { loadBgFile(e.target.files[0]); e.target.value = ''; } });
+    row.appendChild(h('button', { class: 'btn primary', id: 'bgLoad', onclick: function () { file.click(); } }, icon('upload', 20), b ? 'Bild ersetzen' : 'Bild laden')); row.appendChild(file);
+    if (!b) { row.appendChild(h('span', { class: 'hintline' }, 'PNG, JPG oder WebP aus Dateien. Das Bild liegt hinter dem gemalten Gelände.')); return row; }
+    if (S.calib) {
+      row.appendChild(h('span', { class: 'hintline calhint', id: 'calHint' }, 'Kalibrieren: Rasterkreuz ' + (S.calib.pts.length + 1) + ' von 2 im Bild antippen (zum Genauigkeit zoomen)'));
+      row.appendChild(h('button', { class: 'btn', id: 'calCancel', onclick: cancelCalib }, 'Abbrechen')); return row;
+    }
+    row.appendChild(h('button', { class: 'btn', id: 'bgCalib', onclick: startCalib }, icon('grid', 20), 'Kalibrieren'));
+    row.appendChild(h('label', { class: 'inl range' }, h('span', { class: 'lbl' }, 'Deckkraft'), h('input', { type: 'range', min: 10, max: 100, value: Math.round(b.op * 100), id: 'bgOp', oninput: function (e) { b.op = e.target.value / 100; invalidate(); }, onchange: touch })));
+    row.appendChild(h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: b.on !== false, id: 'bgOn', onchange: function (e) { b.on = e.target.checked; touch(); invalidate(); } }), 'Sichtbar'));
+    row.appendChild(h('button', { class: 'btn danger', id: 'bgDel', onclick: removeBg }, icon('trash', 20), 'Entfernen'));
+    row.appendChild(h('span', { class: 'hintline' }, 'Bild mit einem Finger ziehen verschiebt es'));
+    return row;
   }
   function renderViewBtns() {
     var v = $('viewbtns'); v.innerHTML = '';
@@ -245,10 +290,21 @@
   }
   function setMode(m) {
     if (S.mode === m) return;
-    cancelAction(); closeMenu(); S.mode = m; S.sel = null; S.rectPrev = null; applyChrome(); invalidate();
+    cancelAction(); closeMenu(); cancelCalib(); if (S.mode === 'build') S.buildTool = S.tool;
+    S.mode = m; if (m === 'build') S.tool = S.buildTool || 'brush'; else if (m === 'explore') S.tool = 'reveal';
+    S.sel = null; S.rectPrev = null; applyChrome(); invalidate();
   }
   function setTool(t) { S.tool = t; S.rectPrev = null; renderToolbar(); renderPalette(); }
-  function setPres(on) { S.pres = on; closeMenu(); applyChrome(); fit(); }
+  /* Spieleransicht: Menüs weg, Nebel undurchsichtig, Gegner im Nebel unsichtbar. Läuft immer im Kampfmodus. */
+  function setPres(on) {
+    cancelAction(); closeMenu(); cancelCalib();
+    if (on) { if (S.mode === 'build') S.buildTool = S.tool; S.prevMode = S.mode; S.mode = 'combat'; S.pres = true; S.panel = false; }
+    else { S.pres = false; S.mode = S.prevMode || 'combat'; if (S.mode === 'build') S.tool = S.buildTool || 'brush'; else if (S.mode === 'explore') S.tool = 'reveal'; }
+    S.sel = null; applyChrome(); fit(); invalidate();
+  }
+  async function exitPlayerView() {
+    if (await confirmBox('Zur Spielleiter-Ansicht wechseln?', 'Wird dein Bildschirm gespiegelt, sehen die Spieler danach Menüs und verdeckte Bereiche.', 'Zur Spielleiter-Ansicht')) setPres(false);
+  }
 
   /* ---------- Karten: Malen ---------- */
   function paintCell(cx, cy) {
@@ -259,6 +315,9 @@
         if (S.tool === 'brush') { if (M.setTerrain(s, x, y, S.terrain)) ch = true; }
         else { if (M.setTerrain(s, x, y, 0)) ch = true; if (M.removeObject(s, x, y)) ch = true; }
       }
+    } else if (S.tool === 'reveal' || S.tool === 'cover') {
+      n = S.brush; o = Math.floor((n - 1) / 2);
+      for (y = cy - o; y < cy - o + n; y++) for (x = cx - o; x < cx - o + n; x++) if (M.fogSet(s, x, y, S.tool === 'reveal' ? 1 : 0)) ch = true;
     } else if (S.tool === 'object') { if (M.setObject(s, cx, cy, S.objType, S.objRot)) ch = true; }
     return ch;
   }
@@ -376,7 +435,7 @@
     } else items.push(['heart', 'Wiederbeleben', function () { setDead(t, false); }]);
     items.push(['edit', 'Bearbeiten', function () { closeMenu(); tokenEdit(t); }]);
     m.className = 'on';
-    m.appendChild(h('div', { class: 'menu-title' }, t.name));
+    m.appendChild(h('div', { class: 'menu-title' }, dname(t)));
     items.forEach(function (it) { m.appendChild(h('button', { class: 'mi', 'data-act': it[0], onclick: function (e) { e.stopPropagation(); it[2](); } }, icon(it[0], 22), it[1])); });
     var p = toScreen((t.x + t.size) * C, (t.y + t.size / 2) * C), r = m.getBoundingClientRect(), sr = stage.getBoundingClientRect();
     var left = p.x + 14, top = p.y - r.height / 2;
@@ -386,7 +445,7 @@
   }
 
   /* ---------- Aktionen: Bewegen und Angriff ---------- */
-  function cancelAction() { S.action = null; S.reach = null; S.path = null; S.pathLabel = ''; renderHud(); invalidate(); }
+  function cancelAction() { S.aim = null; S.area = null; S.areaHits = null; S.action = null; S.reach = null; S.path = null; S.pathLabel = ''; renderHud(); invalidate(); }
   function startMove(t) {
     closeMenu(); var s = S.scene;
     var range = s.combat.active && t.moveLeft !== null ? t.moveLeft : t.speed;
@@ -429,6 +488,7 @@
   }
   function onAttackTap(cell) {
     var s = S.scene, att = M.tokenById(s, S.action.tokId), tgt = M.tokenAt(s, cell.x, cell.y);
+    if (tgt && S.pres && !M.tokenVisible(s, tgt)) tgt = null;
     if (!tgt || tgt.dead || tgt.id === att.id) { toast('Ziel antippen: eine andere, lebende Figur'); return; }
     var d = M.distance(s, att, tgt), style = S.atkStyle;
     S.busy = true;
@@ -441,7 +501,7 @@
         return (kill ? setDead(tgt, true) : Promise.resolve());
       }).then(function () { S.busy = false; S.sel = att.id; invalidate(); if (S.mode === 'combat') openMenu(att); });
     }
-    modal(att.name + ' greift ' + tgt.name + ' an', body, [
+    modal(dname(att) + ' greift ' + dname(tgt) + ' an', body, [
       { label: 'Verfehlt', icon: 'close', onclick: function () { go('miss'); } },
       { label: 'Treffer', icon: 'check', kind: 'primary', onclick: function () { go('hit'); } },
       { label: 'Treffer, besiegt', icon: 'skull', kind: 'danger', onclick: function () { go('kill'); } }
@@ -470,7 +530,7 @@
   async function playAttack(att, tgt, style, hit) {
     var ax = (att.x + att.size / 2) * C, ay = (att.y + att.size / 2) * C, tx = (tgt.x + tgt.size / 2) * C, ty = (tgt.y + tgt.size / 2) * C;
     var dx = tx - ax, dy = ty - ay, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
-    var col = style === 'spell' ? '#8fd8f2' : (style === 'ranged' ? '#f2d49a' : '#ffe9a8');
+    var ef = R.EFFECTS[S.spell.fx] || R.EFFECTS.arcane, col = style === 'spell' ? ef.col : (style === 'ranged' ? '#f2d49a' : '#ffe9a8');
     if (style === 'melee') {
       var fa = S.fx[att.id] = S.fx[att.id] || {}, amt = Math.max(0, Math.min(len - C * (att.size + tgt.size) * .5 - 6, C * .75)), spawned = false, jobs = [];
       await anim(380, function (p) {
@@ -509,8 +569,8 @@
         gx.fillStyle = '#2c2319'; gx.beginPath(); gx.moveTo(C * .3, 0); gx.lineTo(C * .16, -C * .08); gx.lineTo(C * .16, C * .08); gx.closePath(); gx.fill();
         gx.strokeStyle = '#efe7d0'; gx.lineWidth = 2.5; gx.beginPath(); gx.moveTo(-C * .32, 0); gx.lineTo(-C * .22, -C * .07); gx.moveTo(-C * .32, 0); gx.lineTo(-C * .22, C * .07); gx.stroke();
       } else {
-        trail.forEach(function (pt, i) { var f = i / trail.length; gx.fillStyle = 'rgba(143,216,242,' + (f * .5).toFixed(2) + ')'; gx.beginPath(); gx.arc(pt[0], pt[1], C * .2 * f, 0, 7); gx.fill(); });
-        var gr = gx.createRadialGradient(x, y, 0, x, y, C * .42); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.35, 'rgba(143,216,242,.95)'); gr.addColorStop(1, 'rgba(143,216,242,0)');
+        trail.forEach(function (pt, i) { var f = i / trail.length; gx.fillStyle = 'rgba(' + ef.rgb + ',' + (f * .5).toFixed(2) + ')'; gx.beginPath(); gx.arc(pt[0], pt[1], C * .2 * f, 0, 7); gx.fill(); });
+        var gr = gx.createRadialGradient(x, y, 0, x, y, C * .42); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.35, 'rgba(' + ef.rgb + ',.95)'); gr.addColorStop(1, 'rgba(' + ef.rgb + ',0)');
         gx.fillStyle = gr; gx.beginPath(); gx.arc(x, y, C * .42, 0, 7); gx.fill();
       }
       gx.restore();
@@ -557,6 +617,114 @@
     S.sel = r.token.id; touch(); renderPanel(); renderHud(); focusToken(r.token); invalidate();
     if (r.newRound) toast('Runde ' + S.scene.combat.round);
   }
+  /* ---------- Zauberflächen ---------- */
+  function aimActive() { return !!(S.action && S.action.type === 'attack' && S.atkStyle === 'spell' && S.spell.shape !== 'single'); }
+  function ftStepper(label, get, set, min, max, id) {
+    var inp = h('input', { type: 'number', min: min, max: max, step: 5, value: get(), id: id, 'aria-label': label + ' in Fuß' });
+    function apply(v) { v = M.clamp(Math.round(v / 5) * 5 || min, min, max); inp.value = v; set(v); }
+    inp.addEventListener('change', function () { apply(+inp.value); });
+    return h('div', { class: 'stepper' }, h('span', { class: 'lbl' }, label),
+      h('button', { class: 'btn icon-only', 'aria-label': label + ' verringern', onclick: function () { apply(get() - 5); } }, icon('minus', 20)),
+      h('span', { class: 'ftbox' }, inp, h('span', null, 'ft')),
+      h('button', { class: 'btn icon-only', 'aria-label': label + ' erhöhen', onclick: function () { apply(get() + 5); } }, icon('plus', 20)));
+  }
+  function setAimFromScreen(sx, sy) { var w = toWorld(sx, sy); S.aim = { x: w.x / C, y: w.y / C }; updateArea(); }
+  function updateArea() {
+    if (!aimActive() || !S.aim) return;
+    var s = S.scene, t = M.tokenById(s, S.action.tokId), sp = S.spell, ft = s.ft;
+    var spec = M.areaSpec(sp.shape, t, S.aim, sp.sizes[sp.shape] / ft, sp.width / ft, S.area && S.area.spec.ang);
+    var hits = M.areaHits(s, spec, (sp.shape === 'cone' || sp.shape === 'line') ? t.id : null).filter(function (k) { return !(S.pres && !M.tokenVisible(s, k)); });
+    S.area = { spec: spec, kind: sp.fx }; S.areaHits = hits.map(function (k) { return k.id; });
+    var hint = $('areaHint'); if (hint) hint.textContent = hits.length ? 'Betroffen (' + hits.length + '): ' + hits.map(dname).join(', ') : 'Keine Figur in der Fläche.';
+    var cb = $('castBtn'); if (cb) cb.disabled = false;
+    invalidate();
+  }
+  async function castArea() {
+    if (!aimActive() || !S.aim || S.busy) return;
+    var s = S.scene, att = M.tokenById(s, S.action.tokId), spec = S.area.spec, kind = S.area.kind, sp = S.spell;
+    var hits = M.areaHits(s, spec, (sp.shape === 'cone' || sp.shape === 'line') ? att.id : null);
+    S.busy = true; S.aim = null; S.area = null; S.areaHits = null; S.action = null; renderHud();
+    var main = effect(1150, function (gx, p) { R.drawAreaFx(gx, spec, kind, p); });
+    await anim(380, function () { });
+    hits.forEach(function (k) { shake(k, 460, 8); });
+    await main;
+    S.busy = false; invalidate();
+    await hitDialog(att, hits);
+    S.sel = att.id; if (S.mode === 'combat') openMenu(att);
+  }
+  function hitDialog(att, hits) {
+    return new Promise(function (resolve) {
+      var dead = {}, list = h('div', { class: 'hitlist' });
+      if (!hits.length) list.appendChild(h('p', { class: 'muted' }, 'Keine Figur in der Fläche.'));
+      hits.forEach(function (k) {
+        var b = h('button', { type: 'button', class: 'cchip', 'aria-pressed': 'false', 'data-id': k.id, onclick: function () { dead[k.id] = !dead[k.id]; b.setAttribute('aria-pressed', String(!!dead[k.id])); } }, icon('skull', 18), 'Besiegt');
+        list.appendChild(h('div', { class: 'hitrow' }, h('span', { class: 'mini' + (k.kind === 'enemy' ? ' sq' : ''), style: 'background:' + k.color }, M.tokenLabel(k)), h('b', null, dname(k)), b));
+      });
+      modal('Getroffene Figuren', h('div', null, h('p', { class: 'muted' }, hits.length ? 'Alle Figuren in der Fläche sind markiert. Wer besiegt wurde, hier antippen.' : ''), list), [{ label: 'Fertig', kind: 'primary', icon: 'check', onclick: function () {
+        hits.forEach(function (k) { if (dead[k.id]) setDead(k, true); });
+      } }], { sticky: true, onClose: resolve });
+    });
+  }
+
+  /* ---------- Hintergrundbild ---------- */
+  function readImage(file) {
+    return new Promise(function (res, rej) {
+      var url = URL.createObjectURL(file), im = new Image();
+      im.onload = function () { URL.revokeObjectURL(url); res(im); }; im.onerror = function () { URL.revokeObjectURL(url); rej(new Error('Bild nicht lesbar')); }; im.src = url;
+    });
+  }
+  async function loadBgFile(file) {
+    if (!file) return;
+    try {
+      var im = await readImage(file), w = im.naturalWidth, hh = im.naturalHeight, k = Math.min(1, 4096 / Math.max(w, hh));
+      var cvs = document.createElement('canvas'); cvs.width = Math.round(w * k); cvs.height = Math.round(hh * k);
+      var cx = cvs.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cvs.width, cvs.height); cx.drawImage(im, 0, 0, cvs.width, cvs.height);
+      var data = cvs.toDataURL('image/jpeg', .9), id = M.uid(), s = S.scene;
+      await Store.putImage(id, data);
+      s.bg = { imgId: id, w: cvs.width, h: cvs.height, x: 0, y: 0, s: (s.cols * C) / cvs.width, op: 1, on: true };
+      S.bgImgId = null; S.bgImg = null; syncBgImage(); touch(); renderPalette(); invalidate(); pruneImages();
+      toast('Bild geladen: jetzt kalibrieren, damit das Raster passt');
+    } catch (e) { toast('Bild konnte nicht geladen werden'); }
+  }
+  function syncBgImage() {
+    var b = S.scene && S.scene.bg;
+    if (!b) { S.bgImg = null; S.bgImgId = null; invalidate(); return; }
+    if (S.bgImgId === b.imgId) return;
+    S.bgImgId = b.imgId; S.bgImg = null; var id = b.imgId;
+    Store.getImage(id).then(function (d) {
+      if (!d || S.bgImgId !== id) return;
+      var im = new Image(); im.onload = function () { if (S.bgImgId === id) { S.bgImg = im; invalidate(); } }; im.src = d;
+    });
+  }
+  async function pruneImages() {
+    try { var used = {}; (await Store.allScenes()).forEach(function (d) { if (d.bg) used[d.bg.imgId] = true; }); if (S.scene && S.scene.bg) used[S.scene.bg.imgId] = true; await Store.pruneImages(used); } catch (e) { /* unkritisch */ }
+  }
+  async function removeBg() {
+    if (!(await confirmBox('Hintergrundbild entfernen?', 'Das Bild wird aus dieser Karte gelöscht. Das gemalte Gelände bleibt.', 'Entfernen', true))) return;
+    S.scene.bg = null; syncBgImage(); touch(); renderPalette(); invalidate(); pruneImages();
+  }
+  function startCalib() { S.calib = { pts: [] }; renderPalette(); toast('Zwei Rasterkreuze im Bild antippen'); invalidate(); }
+  function cancelCalib() { if (S.calib) { S.calib = null; renderPalette(); invalidate(); } }
+  function addCalibPoint(w) {
+    S.calib.pts.push({ x: w.x, y: w.y }); renderPalette(); invalidate();
+    if (S.calib.pts.length === 2) calibDialog();
+  }
+  function calibDialog() {
+    var pts = S.calib.pts.slice(), done = false, b = S.scene.bg;
+    var nx = h('input', { type: 'number', min: 0, max: 200, value: Math.round(Math.abs(pts[1].x - pts[0].x) / C), id: 'cal-nx' });
+    var ny = h('input', { type: 'number', min: 0, max: 200, value: Math.round(Math.abs(pts[1].y - pts[0].y) / C), id: 'cal-ny' });
+    modal('Rasterabstand angeben', h('div', { class: 'form' }, h('p', null, 'Wie viele Felder liegen zwischen den beiden Punkten? Liegen sie auf einer Linie, bleibt eine Richtung bei 0.'),
+      h('div', { class: 'grid2' }, field('Felder waagerecht', nx), field('Felder senkrecht', ny))), [
+      { label: 'Abbrechen' },
+      { label: 'Anwenden', kind: 'primary', icon: 'check', onclick: function () {
+        var n1 = Math.max(0, +nx.value || 0), n2 = Math.max(0, +ny.value || 0), D = Math.hypot(n1, n2);
+        var ax = (pts[0].x - b.x) / b.s, ay = (pts[0].y - b.y) / b.s, bx = (pts[1].x - b.x) / b.s, by = (pts[1].y - b.y) / b.s, dpx = Math.hypot(bx - ax, by - ay);
+        if (!D || dpx < 4) { toast('Abstand darf nicht 0 sein'); return false; }
+        var ns = D * C / dpx, tx = Math.round(pts[0].x / C) * C, ty = Math.round(pts[0].y / C) * C;
+        b.s = ns; b.x = tx - ax * ns; b.y = ty - ay * ns; done = true; S.calib = null; touch(); renderPalette(); invalidate(); toast('Bild kalibriert');
+      } }], { sticky: true, onClose: function () { if (!done) cancelCalib(); } });
+  }
+
   function renderHud() {
     var hud = $('hud'); hud.innerHTML = ''; var s = S.scene; if (!s) return;
     if (S.mode !== 'combat') { hud.className = 'off'; return; }
@@ -566,7 +734,7 @@
       var t = M.tokenById(s, a.tokId);
       if (a.type === 'move') {
         hud.appendChild(h('div', { class: 'hud-card' },
-          h('div', { class: 'hud-t' }, icon('move', 22), h('b', null, t.name), ' bewegt sich'),
+          h('div', { class: 'hud-t' }, icon('move', 22), h('b', null, dname(t)), ' bewegt sich'),
           h('div', { class: 'stepper' }, h('span', { class: 'lbl' }, 'Reichweite'),
             h('button', { class: 'btn icon-only', 'aria-label': 'Reichweite verringern', onclick: function () { a.range = Math.max(1, a.range - 1); recomputeReach(); renderHud(); } }, icon('minus', 20)),
             h('span', { class: 'val', id: 'rangeVal' }, a.range + ' Felder (' + feet(a.range) + ' ft)'),
@@ -574,10 +742,22 @@
           h('div', { class: 'hud-sub' }, a.target ? 'Ziel gewählt. Nochmal antippen oder bestätigen.' : 'Ein blaues Feld antippen.'),
           h('div', { class: 'hud-btns' }, h('button', { class: 'btn primary', id: 'moveOk', disabled: !a.target, onclick: confirmMove }, icon('check', 20), 'Bewegen'), h('button', { class: 'btn', id: 'actCancel', onclick: cancelAction }, 'Abbrechen'))));
       } else {
-        hud.appendChild(h('div', { class: 'hud-card' },
-          h('div', { class: 'hud-t' }, icon('sword', 22), h('b', null, t.name), ' greift an: Ziel antippen'),
-          seg([{ v: 'melee', l: 'Nahkampf' }, { v: 'ranged', l: 'Fernkampf' }, { v: 'spell', l: 'Zauber' }], S.atkStyle, function (v) { S.atkStyle = v; }),
-          h('div', { class: 'hud-btns' }, h('button', { class: 'btn', id: 'actCancel', onclick: cancelAction }, 'Abbrechen'))));
+        var sp = S.spell, area = aimActive(), isSpell = S.atkStyle === 'spell';
+        var card = h('div', { class: 'hud-card' },
+          h('div', { class: 'hud-t' }, icon('sword', 22), h('b', null, dname(t)), area ? ' wirkt eine Fläche' : ' greift an: Ziel antippen'),
+          seg([{ v: 'melee', l: 'Nahkampf' }, { v: 'ranged', l: 'Fernkampf' }, { v: 'spell', l: 'Zauber' }], S.atkStyle, function (v) { S.atkStyle = v; S.aim = null; S.area = null; S.areaHits = null; renderHud(); invalidate(); }));
+        if (isSpell) {
+          card.appendChild(h('div', { class: 'hud-row' }, h('span', { class: 'lbl' }, 'Form'), seg([{ v: 'single', l: 'Einzelziel' }, { v: 'sphere', l: 'Kugel' }, { v: 'cone', l: 'Kegel' }, { v: 'line', l: 'Linie' }, { v: 'cube', l: 'Würfel' }], sp.shape, function (v) { sp.shape = v; S.aim = null; S.area = null; S.areaHits = null; renderHud(); invalidate(); })));
+          card.appendChild(h('div', { class: 'hud-row' }, h('span', { class: 'lbl' }, 'Effekt'), seg(Object.keys(R.EFFECTS).map(function (k) { return { v: k, l: R.EFFECTS[k].name }; }), sp.fx, function (v) { sp.fx = v; if (S.area) S.area.kind = v; invalidate(); })));
+        }
+        if (area) {
+          var lab = { sphere: 'Radius', cone: 'Länge', line: 'Länge', cube: 'Kantenlänge' }[sp.shape];
+          card.appendChild(ftStepper(lab, function () { return sp.sizes[sp.shape]; }, function (v) { sp.sizes[sp.shape] = v; updateArea(); }, 5, 300, 'spellSize'));
+          if (sp.shape === 'line') card.appendChild(ftStepper('Breite', function () { return sp.width; }, function (v) { sp.width = v; updateArea(); }, 5, 100, 'spellWidth'));
+          card.appendChild(h('div', { class: 'hud-sub', id: 'areaHint' }, 'Karte antippen oder ziehen, um die Fläche auszurichten.'));
+          card.appendChild(h('div', { class: 'hud-btns' }, h('button', { class: 'btn primary', id: 'castBtn', disabled: !S.aim, onclick: castArea }, icon('check', 20), 'Wirken'), h('button', { class: 'btn', id: 'actCancel', onclick: cancelAction }, 'Abbrechen')));
+        } else card.appendChild(h('div', { class: 'hud-btns' }, h('button', { class: 'btn', id: 'actCancel', onclick: cancelAction }, 'Abbrechen')));
+        hud.appendChild(card);
       }
       return;
     }
@@ -585,11 +765,11 @@
     if (s.combat.active) {
       var cur = M.tokenById(s, s.combat.turnId);
       row.appendChild(h('div', { class: 'round' }, h('span', { class: 'lbl' }, 'Runde'), h('b', { id: 'roundNo' }, s.combat.round)));
-      row.appendChild(h('div', { class: 'turn' }, h('span', { class: 'lbl' }, 'Am Zug'), h('b', { id: 'turnName' }, cur ? cur.name : '–')));
+      row.appendChild(h('div', { class: 'turn' }, h('span', { class: 'lbl' }, 'Am Zug'), h('b', { id: 'turnName' }, cur ? dname(cur) : '–')));
       row.appendChild(h('button', { class: 'btn primary big', id: 'nextBtn', onclick: nextTurn }, icon('next', 22), 'Nächster Zug'));
     } else row.appendChild(h('button', { class: 'btn primary big', id: 'startBtn', onclick: startCombat }, icon('swords', 22), 'Kampf starten'));
-    row.appendChild(h('button', { class: 'btn', id: 'resetBtn', onclick: resetCombat }, icon('rotate', 20), 'Zurücksetzen'));
-    row.appendChild(h('button', { class: 'btn', id: 'panelBtn', 'aria-pressed': String(S.panel), onclick: function () { S.panel = !S.panel; applyChrome(); } }, icon('list', 20), 'Reihenfolge'));
+    if (!S.pres) row.appendChild(h('button', { class: 'btn', id: 'resetBtn', onclick: resetCombat }, icon('rotate', 20), 'Zurücksetzen'));
+    if (!S.pres) row.appendChild(h('button', { class: 'btn', id: 'panelBtn', 'aria-pressed': String(S.panel), onclick: function () { S.panel = !S.panel; applyChrome(); } }, icon('list', 20), 'Reihenfolge'));
     hud.appendChild(row);
   }
 
@@ -626,14 +806,26 @@
     a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
   }
-  function exportScenes(list, name) { download(name, { app: 'kriegsrat', v: 1, scenes: list.map(function (s) { return s.terrain instanceof Uint8Array ? M.serialize(s) : s; }) }); }
+  async function exportScenes(list, name) {
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var d = list[i].terrain instanceof Uint8Array ? M.serialize(list[i]) : Object.assign({}, list[i]);
+      if (d.bg) d.bgData = await Store.getImage(d.bg.imgId);
+      out.push(d);
+    }
+    download(name, { app: 'kriegsrat', v: 1, scenes: out });
+  }
   async function importFiles(files) {
     var n = 0;
     for (var i = 0; i < files.length; i++) {
       try {
         var d = JSON.parse(await files[i].text()), arr = d && d.scenes ? d.scenes : (d && d.terrain ? [d] : null);
         if (!arr) throw new Error('format');
-        for (var k = 0; k < arr.length; k++) { var sc = M.deserialize(arr[k]); sc.id = M.uid(); sc.updated = Date.now(); await Store.putScene(M.serialize(sc)); n++; }
+        for (var k = 0; k < arr.length; k++) {
+          var sc = M.deserialize(arr[k]); sc.id = M.uid(); sc.updated = Date.now();
+          if (sc.bg) { if (typeof arr[k].bgData === 'string') { sc.bg.imgId = M.uid(); await Store.putImage(sc.bg.imgId, arr[k].bgData); } else sc.bg = null; }
+          await Store.putScene(M.serialize(sc)); n++;
+        }
       } catch (e) { toast('Datei nicht lesbar: ' + files[i].name); }
     }
     if (n) toast(n + (n === 1 ? ' Karte importiert' : ' Karten importiert'));
@@ -644,7 +836,7 @@
     S.scene = M.deserialize(d); sceneChanged(); await Store.setMeta('current', id);
   }
   function sceneChanged() {
-    S.undo = []; S.redo = []; S.sel = null; S.fx = {}; S.effects = []; S.anims = []; S.busy = false; cancelAction(); closeMenu();
+    S.undo = []; S.redo = []; S.sel = null; S.fx = {}; S.effects = []; S.anims = []; S.busy = false; S.calib = null; cancelAction(); closeMenu(); syncBgImage();
     applyChrome(); fit(); invalidate();
   }
   async function openLibrary() {
@@ -659,7 +851,7 @@
         h('button', { class: 'btn icon-only', 'aria-label': 'Duplizieren', title: 'Duplizieren', onclick: async function () { var c = M.deserialize(d); c.id = M.uid(); c.name = d.name + ' (Kopie)'; c.updated = Date.now(); await Store.putScene(M.serialize(c)); api.close(); openLibrary(); } }, icon('copy', 20)),
         h('button', { class: 'btn icon-only danger', 'aria-label': 'Löschen', title: 'Löschen', disabled: all.length < 2, onclick: async function () {
           if (!(await confirmBox('Karte löschen?', '„' + d.name + '“ wird endgültig gelöscht.', 'Löschen', true))) return;
-          await Store.deleteScene(d.id); api.close();
+          await Store.deleteScene(d.id); await pruneImages(); api.close();
           if (cur) { var rest = all.filter(function (x) { return x.id !== d.id; }); await loadScene(rest[0].id); }
           openLibrary();
         } }, icon('trash', 20))));
@@ -731,6 +923,18 @@
     drag = { sx: p.x, sy: p.y, lx: p.x, ly: p.y, type: e.pointerType, kind: 'pan', cell: cell, moved: false };
     if (S.busy || btn === 1 || btn === 2 || spaceDown) return;
     var fingerPan = e.pointerType === 'touch' && S.penSeen;
+    if (aimActive()) { drag.kind = 'aim'; setAimFromScreen(p.x, p.y); return; }
+    if (S.mode === 'explore' && S.tool !== 'hand' && !S.scene.fog.on) { toast('Erst den Nebel aktivieren'); return; }
+    if (S.mode === 'explore' && (S.tool === 'reveal' || S.tool === 'cover')) {
+      if (fingerPan) return;
+      drag.kind = 'paint'; drag.snap = snapshot(); drag.last = cell; drag.changed = paintCell(cell.x, cell.y); invalidate(); return;
+    }
+    if (S.mode === 'explore' && S.tool === 'rectfog') { if (fingerPan) return; drag.kind = 'rect'; drag.snap = snapshot(); S.rectPrev = { x1: cell.x, y1: cell.y, x2: cell.x, y2: cell.y }; invalidate(); return; }
+    if (S.mode === 'build' && S.tool === 'bg') {
+      if (S.calib) { drag.kind = 'tap'; return; }
+      if (S.scene.bg && !fingerPan) drag.kind = 'bgmove';
+      return;
+    }
     if (S.mode === 'combat' || S.tool === 'hand' || S.tool === 'fill') { drag.kind = 'tap'; return; }
     if (S.tool === 'brush' || S.tool === 'erase' || S.tool === 'object') {
       if (fingerPan) return;
@@ -768,6 +972,8 @@
       if (cell.x !== drag.last.x || cell.y !== drag.last.y) { line(drag.last, cell, function (x, y) { if (paintCell(x, y)) drag.changed = true; }); drag.last = cell; }
       invalidate();
     } else if (drag.kind === 'rect') { S.rectPrev.x2 = M.clamp(cell.x, 0, S.scene.cols - 1); S.rectPrev.y2 = M.clamp(cell.y, 0, S.scene.rows - 1); invalidate(); }
+    else if (drag.kind === 'aim') setAimFromScreen(p.x, p.y);
+    else if (drag.kind === 'bgmove') { var bgm = S.scene.bg; bgm.x += (p.x - drag.lx) / S.view.z; bgm.y += (p.y - drag.ly) / S.view.z; drag.bgchanged = true; invalidate(); }
     else if (drag.kind === 'tokdrag') {
       if (!drag.dragging && dist > 8) { drag.dragging = true; S.sel = drag.tok.id; }
       if (drag.dragging) { var oo = Math.floor((drag.tok.size - 1) / 2); S.fx[drag.tok.id] = { px: cell.x - oo, py: cell.y - oo }; drag.drop = { x: cell.x - oo, y: cell.y - oo }; invalidate(); }
@@ -783,7 +989,7 @@
     if (d.kind === 'paint') { if (d.changed) { pushUndo(d.snap); touch(); } }
     else if (d.kind === 'rect') {
       var r = S.rectPrev; S.rectPrev = null;
-      if (r) { var ch = M.fillRect(S.scene, r.x1, r.y1, r.x2, r.y2, S.terrain, S.rectBorder); if (ch) { pushUndo(d.snap); touch(); } }
+      if (r) { var ch = S.tool === 'rectfog' ? M.fogRect(S.scene, r.x1, r.y1, r.x2, r.y2, 1) : M.fillRect(S.scene, r.x1, r.y1, r.x2, r.y2, S.terrain, S.rectBorder); if (ch) { pushUndo(d.snap); touch(); } }
       invalidate();
     } else if (d.kind === 'tokdrag') {
       if (!d.dragging) { tokenEdit(d.tok); return; }
@@ -791,17 +997,22 @@
       if (tg && M.canStandStatic(S.scene, tg.x, tg.y, t.size) && !M.livingOverlap(S.scene, tg.x, tg.y, t.size, t.id)) { t.x = tg.x; t.y = tg.y; S.scene.combat.start = null; touch(); }
       else toast('Dort ist kein Platz');
       invalidate();
-    } else if (d.kind === 'tap') handleTap(cellAt(p.x, p.y));
+    } else if (d.kind === 'bgmove') { if (d.bgchanged) touch(); }
+    else if (d.kind === 'aim') { /* Ausrichtung bleibt stehen, Wirken per Knopf */ }
+    else if (d.kind === 'tap') handleTap(cellAt(p.x, p.y), p);
     else if (d.kind === 'pan' && !d.moved && S.mode === 'combat' && d.type === 'mouse') { /* Maus-Pan ohne Bewegung ignorieren */ }
   }
   function onCancel(e) { ptrs.delete(e.pointerId); if (ptrs.size < 2) gest = null; if (drag && drag.kind !== 'pan') cancelStroke(); }
 
-  function handleTap(cell) {
-    var s = S.scene; if (!M.inBounds(s, cell.x, cell.y)) { if (S.mode === 'combat' && !S.action) { S.sel = null; invalidate(); } return; }
+  function handleTap(cell, pt) {
+    var s = S.scene;
+    if (S.mode === 'build' && S.tool === 'bg' && S.calib && pt) { addCalibPoint(toWorld(pt.x, pt.y)); return; }
+    if (!M.inBounds(s, cell.x, cell.y)) { if (S.mode === 'combat' && !S.action) { S.sel = null; invalidate(); } return; }
     if (S.mode === 'combat') {
       if (S.action && S.action.type === 'move') { onMoveTap(cell); return; }
       if (S.action && S.action.type === 'attack') { onAttackTap(cell); return; }
       var t = M.tokenAt(s, cell.x, cell.y);
+      if (t && S.pres && !M.tokenVisible(s, t)) t = null;
       if (t) { openMenu(t); } else { S.sel = null; }
       invalidate(); return;
     }
@@ -817,7 +1028,7 @@
     if (e.key === 'Escape' && (tag === 'input' || tag === 'textarea' || tag === 'select')) e.target.blur();
     else if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
     if (e.key === ' ') { spaceDown = true; e.preventDefault(); return; }
-    if (e.key === 'Escape') { if (modalStack.length) modalStack[modalStack.length - 1].close(); else if (S.action) cancelAction(); else if (S.pres) setPres(false); else closeMenu(); return; }
+    if (e.key === 'Escape') { if (modalStack.length) modalStack[modalStack.length - 1].close(); else if (S.action) cancelAction(); else if (S.pres) exitPlayerView(); else closeMenu(); return; }
     if (modalStack.length) return;
     var k = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
@@ -837,7 +1048,7 @@
     cv.addEventListener('wheel', function (e) { e.preventDefault(); var p = pos(e); zoomAt(p.x, p.y, Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0016))); }, { passive: false });
     document.addEventListener('keydown', onKey); document.addEventListener('keyup', function (e) { if (e.key === ' ') spaceDown = false; });
     document.addEventListener('pointerdown', function (e) { if (S.menuTok && !e.target.closest('#menu') && e.target.id !== 'cv') closeMenu(); });
-    $('presExit').addEventListener('click', function () { setPres(false); });
+    $('presExit').addEventListener('click', exitPlayerView);
     window.addEventListener('resize', function () { resize(); });
     window.addEventListener('pagehide', saveNow);
     document.addEventListener('visibilitychange', function () { if (document.hidden) saveNow(); });
@@ -848,7 +1059,7 @@
     var fresh = !d;
     S.scene = d ? M.deserialize(d) : M.newScene('Neue Karte', 30, 30);
     if (S.scene.combat.active) S.mode = 'combat';
-    applyChrome(); fit(); invalidate();
+    syncBgImage(); applyChrome(); fit(); invalidate();
     if (fresh) { await saveNow(); toast('Willkommen bei Kriegsrat: Pinsel wählen und loslegen'); }
     if (await Store.isMemoryOnly()) toast('Speicher nicht verfügbar: Änderungen gehen beim Schließen verloren');
     if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(function () { /* offline-Cache optional */ });

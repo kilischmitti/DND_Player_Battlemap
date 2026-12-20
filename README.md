@@ -22,3 +22,10 @@ Karten und Figuren liegen in IndexedDB des Browsers. Über **Karte-Name → Kart
 ## Dateien
 
 `index.html`, `style.css`, `manifest.json`, `sw.js`, `icons/`, `js/dice.js` (Würfel, aus Wizbolt), `js/model.js` (Regeln und Daten), `js/store.js` (Speicher), `js/render.js` (Zeichnen), `js/ui.js` (Bedienung).
+
+## Neu: Zauberflächen, Spieleransicht, Entdecken, Hintergrundbild
+
+- **Zauberflächen:** Kampf → Figur → Angriff → *Zauber* → Form (Kugel, Kegel, Linie, Würfel), Effekt und Größe in ft wählen, Fläche antippen oder ziehen, *Wirken*. Betroffene Figuren werden markiert und danach zur Auswahl „Besiegt“ aufgelistet.
+- **Spieleransicht:** Knopf oben rechts. Beenden mit Rückfrage. Nebel ist dort undurchsichtig, Gegner im Nebel sind unsichtbar.
+- **Entdecken:** dritter Reiter. Nebel aktivieren, dann mit Pinsel oder Rechteck aufdecken.
+- **Bild:** Bauen → *Bild*. Bild laden, *Kalibrieren* (zwei Rasterkreuze antippen, Felderzahl angeben), Deckkraft einstellen.
