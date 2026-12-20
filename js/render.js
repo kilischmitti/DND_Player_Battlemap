@@ -50,10 +50,10 @@
 
   /* ---------- Geländekacheln ---------- */
   var sprites = {};
-  function drawSprite(id, v) {
+  function drawSprite(id, v, fl) {
     var c = mk(SP, SP), g = c.getContext('2d'), r = mulberry(id * 977 + v * 131 + 5), S = SP, k, h, i;
     if (id >= M.DIAG0) { /* Schrägwand: Steinboden mit Wanddreieck in einer Ecke */
-      g.drawImage(drawSprite(1, v), 0, 0);
+      g.drawImage(drawSprite(fl || 1, v), 0, 0);
       var tri = [[[0, 0], [S, 0], [0, S]], [[0, 0], [S, 0], [S, S]], [[S, 0], [S, S], [0, S]], [[0, 0], [0, S], [S, S]]][id - M.DIAG0], dg = [[S, 0, 0, S], [0, 0, S, S], [S, 0, 0, S], [0, 0, S, S]][id - M.DIAG0];
       g.save(); g.beginPath(); tri.forEach(function (p, n) { n ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); }); g.closePath(); g.clip(); g.drawImage(drawSprite(6, v), 0, 0); g.restore();
       g.strokeStyle = '#1c1409'; g.lineWidth = 5; g.lineCap = 'butt'; g.beginPath(); g.moveTo(dg[0], dg[1]); g.lineTo(dg[2], dg[3]); g.stroke();
@@ -152,9 +152,10 @@
     }
     return c;
   }
-  function spriteFor(id, x, y) {
-    if (!sprites[id]) { sprites[id] = []; for (var v = 0; v < 3; v++) sprites[id].push(drawSprite(id, v)); }
-    return sprites[id][Math.floor(hash(x, y, id) * 3)];
+  function spriteFor(id, x, y, fl) {
+    var key = fl && fl !== 1 ? id + '_' + fl : id;
+    if (!sprites[key]) { sprites[key] = []; for (var v = 0; v < 3; v++) sprites[key].push(drawSprite(id, v, fl)); }
+    return sprites[key][Math.floor(hash(x, y, id) * 3)];
   }
   function previewSprite(id) { spriteFor(id, 0, 0); return sprites[id][0]; }
 
@@ -395,7 +396,7 @@
     var tile = mk(cols * res, rows * res), tg = tile.getContext('2d');
     for (y = 0; y < rows; y++) for (x = 0; x < cols; x++) {
       var t = s.terrain[y * cols + x], px = x * res, py = y * res, dgn = t >= M.DIAG0 ? t - M.DIAG0 : -1;
-      if (dgn >= 0) t = 1;
+      if (dgn >= 0) t = M.diagFloor(s, x, y);
       tg.fillStyle = KNOWN_COL[t] || KNOWN_COL[0]; tg.fillRect(px, py, res + 1, res + 1);
       if (dgn >= 0) {
         var tp = [[[0, 0], [1, 0], [0, 1]], [[0, 0], [1, 0], [1, 1]], [[1, 0], [1, 1], [0, 1]], [[0, 0], [0, 1], [1, 1]]][dgn];
@@ -471,7 +472,7 @@
     /* Gelände */
     for (y = y0; y <= y1; y++) for (x = x0; x <= x1; x++) {
       t = T[y * cols + x]; if (!t) continue;
-      g.drawImage(spriteFor(t, x, y), x * C - .25, y * C - .25, C + .5, C + .5);
+      g.drawImage(spriteFor(t, x, y, t >= M.DIAG0 ? M.diagFloor(s, x, y) : 0), x * C - .25, y * C - .25, C + .5, C + .5);
     }
     /* Schatten an Wänden (Tiefe) und Tintenränder */
     var dirs = [[0, -1, 0], [1, 0, 1], [0, 1, 2], [-1, 0, 3]];

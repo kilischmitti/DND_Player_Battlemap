@@ -130,6 +130,18 @@
     }
     return c.set[y * s.cols + x] === 1;
   }
+  /* Bodenbelag unter einer Schrägwand: häufigster Belag der beiden Nachbarn auf der offenen Seite (sonst Stein). */
+  function diagFloor(s, x, y) {
+    var k = terrainAt(s, x, y) - DIAG0; if (k < 0) return 1;
+    var nb = [[[1, 0], [0, 1]], [[-1, 0], [0, 1]], [[-1, 0], [0, -1]], [[1, 0], [0, -1]]][k], cnt = {}, best = 1, bn = 0, i, t;
+    for (i = 0; i < 2; i++) {
+      if (!inBounds(s, x + nb[i][0], y + nb[i][1])) continue;
+      t = terrainAt(s, x + nb[i][0], y + nb[i][1]);
+      if (t === 0 || t === WALL || t === CLIFF || t >= DIAG0) continue;
+      cnt[t] = (cnt[t] || 0) + 1; if (cnt[t] > bn) { bn = cnt[t]; best = t; }
+    }
+    return best;
+  }
   function toggleDoor(s, o) { o.closed = !o.closed; s.dv = (s.dv | 0) + 1; return !!o.closed; }
 
   function objectIndexAt(s, x, y) {
@@ -441,7 +453,7 @@
   var api = {
     CELL: CELL, TERRAIN: TERRAIN, WALL: WALL, CLIFF: CLIFF, OBJECTS: OBJECTS, CONDITIONS: CONDITIONS, TOKEN_COLORS: TOKEN_COLORS,
     uid: uid, clamp: clamp, newScene: newScene, serialize: serialize, deserialize: deserialize,
-    idx: idx, inBounds: inBounds, terrainAt: terrainAt, isWall: isWall, doorAt: doorAt, toggleDoor: toggleDoor, DIAG0: DIAG0,
+    idx: idx, inBounds: inBounds, terrainAt: terrainAt, isWall: isWall, doorAt: doorAt, diagFloor: diagFloor, toggleDoor: toggleDoor, DIAG0: DIAG0,
     setObject: setObject, removeObject: removeObject, objectIndexAt: objectIndexAt, setTerrain: setTerrain,
     floodFill: floodFill, fillRect: fillRect, resize: resize,
     newToken: newToken, tokenLabel: tokenLabel, tokenAt: tokenAt, tokenById: tokenById, covers: covers,

@@ -45,3 +45,4 @@ Karten und Figuren liegen in IndexedDB des Browsers. Über **Karte-Name → Kart
 ## Schrägwände und Türen
 - **Schrägwand** (Pinsel → Schrägwand, mit „Drehen“ in vier Ecken): Dreieck in einer Feldecke, sperrt wie eine Wand das ganze Feld.
 - **Türen** haben den Zustand auf/zu. Geschlossene Türen sperren das Feld, offene nicht. In Kampf und Entdecken (auch in der Spieleransicht) öffnet bzw. schließt ein Antippen die Tür. Neu gesetzte Türen sind zunächst geschlossen; ältere Karten behalten offene Türen.
+- Der Boden unter einer Schrägwand passt sich automatisch an: Er übernimmt den Belag der beiden Nachbarfelder auf der offenen Seite (z. B. Gras neben Gras, sonst Stein).
