@@ -7,7 +7,7 @@
     scene: null, mode: 'build', tool: 'brush', terrain: 1, brush: 1, objType: 'tuer', objRot: 0, tokKind: 'player', tokColor: null,
     rectBorder: false, sel: null, action: null, reach: null, path: null, pathLabel: '', view: { x: 0, y: 0, z: 1 }, pres: false, panel: false,
     penSeen: false, undo: [], redo: [], fx: {}, effects: [], anims: [], hover: null, rectPrev: null, atkStyle: 'melee', busy: false, menuTok: null,
-    buildTool: 'brush', prevMode: 'build', spell: { shape: 'single', sizes: { sphere: 6, cone: 4.5, line: 9, cube: 4.5 }, width: 1.5, fx: 'fire' },
+    buildTool: 'brush', prevMode: 'build', pvTool: 'reveal', spell: { shape: 'single', sizes: { sphere: 6, cone: 4.5, line: 9, cube: 4.5 }, width: 1.5, fx: 'fire' },
     aim: null, area: null, pvFog: null, calib: null, bgImg: null, bgImgId: null
   };
   var W = 800, H = 600, DPR = 1, raf = 0, saveTimer = 0, spaceDown = false;
@@ -43,6 +43,7 @@
     trash: 'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13', copy: 'M8 8h11v12H8z M5 16V4h11', download: 'M12 4v11 M7 11l5 5 5-5 M4 20h16', upload: 'M12 16V5 M7 9l5-5 5 5 M4 20h16',
     close: 'M6 6l12 12 M18 6L6 18', check: 'M5 12l5 5 9-10', swords: 'M5 4l9 9 M19 4l-9 9 M4 18l3 3 M20 18l-3 3 M8 14l-4 4 M16 14l4 4',
     eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z M12 15a3 3 0 100-6 3 3 0 000 6z', eyeoff: 'M3 3l18 18 M10.6 5.1A10 10 0 0112 5c6 0 10 7 10 7a17 17 0 01-3.2 4 M6.6 6.7A17 17 0 002 12s4 7 10 7a9.7 9.7 0 004.4-1 M9.9 9.9a3 3 0 004.2 4.2',
+    flag: 'M6 21V4 M6 5h11l-2.5 4L17 13H6', map2: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z',
     image: 'M4 5h16v14H4z M4 16l5-5 4 4 3-3 4 4 M9 9.5h.01'
   };
   function icon(name, size) {
@@ -124,7 +125,7 @@
     if (aimActive()) { if (S.aim && S.area) { area = S.area; targets = new Set(S.areaHits || []); } }
     else if (S.action && S.action.type === 'attack') { targets = new Set(); sc.tokens.forEach(function (t) { if (!t.dead && t.id !== S.action.tokId && !(S.pres && !M.tokenVisible(sc, t))) targets.add(t.id); }); }
     var hc = null;
-    if (S.hover && (S.mode === 'build' || S.mode === 'explore' || (S.pres && S.pvFog))) {
+    if (S.hover && (S.mode === 'build' || S.mode === 'explore')) {
       if (S.tool === 'brush' || S.tool === 'erase' || isFogBrush()) { var n = S.brush, o = Math.floor((n - 1) / 2); hc = { x: S.hover.x - o, y: S.hover.y - o, s: n }; }
       else if (S.tool === 'object' || S.tool === 'fill' || S.tool === 'token') hc = { x: S.hover.x, y: S.hover.y, s: 1 };
     }
@@ -132,7 +133,7 @@
       scene: sc, view: S.view, W: W, H: H, dpr: DPR, fx: S.fx, reach: S.reach, path: S.path, pathLabel: S.pathLabel, targets: targets,
       selId: S.sel, turnId: sc.combat.active ? sc.combat.turnId : null, effects: S.effects, rectPrev: S.rectPrev, hoverCell: hc, showHover: !!S.hover, time: now,
       playerView: S.pres, fogAlpha: !sc.fog.on ? 0 : S.pres ? 1 : S.mode === 'explore' ? .55 : S.mode === 'combat' ? .4 : 0,
-      bgImg: S.bgImg, calib: S.calib ? S.calib.pts : null, area: area
+      bgImg: S.bgImg, calib: S.calib ? S.calib.pts : null, area: area, showStarts: S.mode === 'build' && !S.pres
     });
     if (S.anims.length || S.reach || targets || sc.combat.active || S.rectPrev || S.aim) invalidate();
   }
@@ -202,9 +203,9 @@
     top.appendChild(h('button', { class: 'btn', id: 'presBtn', 'aria-label': 'Spieleransicht: Menüs und Nebel für die Spieler ausblenden', onclick: function () { setPres(true); } }, icon('pres', 20), h('span', { class: 'plabel' }, 'Spieleransicht')));
   }
 
-  var TOOLS = [['brush', 'Pinsel'], ['fill', 'Füllen'], ['erase', 'Radierer'], ['rect', 'Rechteck'], ['object', 'Objekte'], ['token', 'Figuren'], ['bg', 'Bild'], ['hand', 'Hand']];
-  var FOG_TOOLS = [['reveal', 'Aufdecken'], ['dim', 'Schemenhaft'], ['cover', 'Verdecken'], ['rectfog', 'Rechteck'], ['hand', 'Hand']];
-  var TOOL_ICON = { erase: 'eraser', bg: 'image', reveal: 'eye', cover: 'eyeoff', rectfog: 'rect' };
+  var TOOLS = [['brush', 'Pinsel'], ['fill', 'Füllen'], ['erase', 'Radierer'], ['rect', 'Rechteck'], ['object', 'Objekte'], ['token', 'Figuren'], ['start', 'Start'], ['bg', 'Bild'], ['hand', 'Hand']];
+  var FOG_TOOLS = [['reveal', 'Aufdecken'], ['dim', 'Schemenhaft'], ['cover', 'Verdecken'], ['rectfog', 'Rechteck'], ['foe', 'Gegner'], ['hand', 'Hand']];
+  var TOOL_ICON = { erase: 'eraser', bg: 'image', reveal: 'eye', dim: 'eye', cover: 'eyeoff', rectfog: 'rect', foe: 'skull', start: 'flag' };
   function renderToolbar() {
     var tb = $('toolbar'); tb.innerHTML = '';
     (S.mode === 'explore' ? FOG_TOOLS : TOOLS).forEach(function (t) {
@@ -240,23 +241,62 @@
       var cur = S.tokColor && cols.indexOf(S.tokColor) >= 0 ? S.tokColor : null;
       sw.appendChild(h('button', { class: 'sw auto', 'aria-pressed': String(!cur), title: 'Automatisch', onclick: function () { S.tokColor = null; renderPalette(); } }, 'A'));
       cols.forEach(function (c) { sw.appendChild(h('button', { class: 'sw', style: 'background:' + c, 'aria-pressed': String(cur === c), 'aria-label': 'Farbe ' + c, onclick: function () { S.tokColor = c; renderPalette(); } })); });
-      p.appendChild(h('div', { class: 'row' }, h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Figur'), seg([{ v: 'player', l: 'Spieler' }, { v: 'enemy', l: 'Gegner' }], S.tokKind, function (v) { S.tokKind = v; S.tokColor = null; renderPalette(); })), sw, h('span', { class: 'hintline' }, 'Feld antippen setzt eine Figur, Figur antippen bearbeitet sie')));
+      p.appendChild(h('div', { class: 'row' }, h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Figur'), seg([{ v: 'player', l: 'Spieler' }, { v: 'enemy', l: 'Gegner' }, { v: 'npc', l: 'NPC' }], S.tokKind, function (v) { S.tokKind = v; S.tokColor = null; renderPalette(); })), sw, h('span', { class: 'hintline' }, 'Feld antippen setzt eine Figur, Figur antippen bearbeitet sie')));
     } else if (t === 'bg') p.appendChild(bgRow());
+    else if (t === 'start') p.appendChild(h('div', { class: 'row' }, h('span', { class: 'hintline' }, 'Feld antippen setzt oder entfernt ein Startfeld. Die Nummer ist die Reihenfolge der Spieler (' + S.scene.starts.length + ' gesetzt).'),
+      h('button', { class: 'btn', id: 'startsClear', disabled: !S.scene.starts.length, onclick: function () { S.scene.starts = []; touch(); renderPalette(); invalidate(); } }, icon('trash', 20), 'Alle löschen')));
+    else if (S.mode === 'explore' && t === 'foe') p.appendChild(h('div', { class: 'row' }, h('span', { class: 'hintline' }, 'Gegner oder NPC antippen: verstecken oder aufdecken. Versteckte Figuren sehen die Spieler nicht, auch nicht bei aufgedecktem Nebel.')));
     else if (S.mode === 'explore') p.appendChild(fogRow(isFogBrush() ? sizeSeg : null));
     else p.appendChild(h('div', { class: 'row' }, h('span', { class: 'hintline' }, 'Karte verschieben und zoomen. Figur antippen bearbeitet sie.')));
   }
   function isFogBrush() { return S.tool === 'reveal' || S.tool === 'cover' || S.tool === 'dim'; }
-  /* Kleiner, unauffälliger Knopf in der Spieleransicht: schaltet reihum Aufdecken, Schemenhaft, Verdecken, Aus. */
-  var PV_MODES = [null, 'reveal', 'dim', 'cover'], PV_COL = { reveal: '#d2a95f', dim: '#8fd8f2', cover: '#e0776a' };
+  /* Spieleransicht: kleine, blasse Bedienleiste unten links (Kampf, Entdecken, Karten, Nebelwerkzeuge). */
   function renderFogFab() {
-    var old = $('fogFab'); if (old) old.remove();
-    if (!S.pres || !S.scene || !S.scene.fog.on) { S.pvFog = null; return; }
-    var m = S.pvFog, b = h('button', { class: 'btn icon-only', id: 'fogFab', 'aria-label': 'Nebel aufdecken (Spielleiter)', 'data-mode': m || 'off',
-      style: m ? 'opacity:.85;border-color:' + PV_COL[m] : '', onclick: function () {
-        S.pvFog = PV_MODES[(PV_MODES.indexOf(S.pvFog || null) + 1) % PV_MODES.length]; S.tool = S.pvFog || 'hand'; closeMenu(); renderFogFab(); invalidate();
-      } }, icon(m === 'cover' ? 'eyeoff' : 'eye', 20));
-    if (m) b.appendChild(h('i', { class: 'fabdot', style: 'background:' + PV_COL[m] }));
-    $('stage').appendChild(b);
+    var old = $('pvTools'); if (old) old.remove();
+    if (!S.pres || !S.scene) return;
+    var s = S.scene, bar = h('div', { id: 'pvTools' }), ex = S.mode === 'explore';
+    function btn(id, ic, label, pressed, fn) { return h('button', { class: 'btn icon-only', id: id, title: label, 'aria-label': label, 'aria-pressed': String(!!pressed), onclick: fn }, icon(ic, 20)); }
+    bar.appendChild(btn('pvCombat', 'swords', 'Kampf', !ex, function () { pvSetMode('combat'); }));
+    bar.appendChild(btn('pvExplore', 'eye', 'Entdecken', ex, function () { pvSetMode('explore'); }));
+    bar.appendChild(btn('pvMaps', 'map', 'Karte laden', false, openPickScene));
+    if (ex) {
+      bar.appendChild(h('i', { class: 'pvsep' }));
+      if (!s.fog.on) bar.appendChild(btn('pvFogOn', 'eyeoff', 'Nebel aktivieren', false, function () { s.fog.on = true; s.fog.v++; touch(); renderFogFab(); invalidate(); }));
+      [['reveal', 'eye', 'Aufdecken', 1], ['dim', 'grid', 'Schemenhaft', 1], ['cover', 'eyeoff', 'Verdecken', 1], ['rectfog', 'rect', 'Rechteck aufdecken', 1], ['foe', 'skull', 'Gegner aufdecken oder verstecken', 0]].forEach(function (t) {
+        if (t[3] && !s.fog.on) return;
+        bar.appendChild(btn('pvt-' + t[0], t[1], t[2], S.tool === t[0], function () { S.tool = S.pvTool = t[0]; renderFogFab(); invalidate(); }));
+      });
+      if (s.fog.on) {
+        bar.appendChild(h('button', { class: 'btn', id: 'pvBrush', title: 'Pinselgröße', onclick: function () { var z = [1, 2, 3, 5]; S.brush = z[(z.indexOf(S.brush) + 1) % z.length]; renderFogFab(); } }, String(S.brush)));
+      }
+    }
+    $('stage').appendChild(bar);
+  }
+  function pvSetMode(m) {
+    if (S.mode === m) return;
+    cancelAction(); closeMenu(); S.mode = m; S.tool = m === 'explore' ? (S.pvTool || 'reveal') : 'hand'; S.sel = null; S.rectPrev = null;
+    applyChrome(); invalidate();
+  }
+  /* Karte in der Spieleransicht laden; danach Rückfrage zur Aufstellung auf den Startfeldern. */
+  async function openPickScene() {
+    await saveNow();
+    var all = (await Store.allScenes()).sort(function (a, b) { return a.name.localeCompare(b.name, 'de', { numeric: true }); }), api;
+    var list = h('div', { class: 'liblist' });
+    all.forEach(function (d) {
+      list.appendChild(h('div', { class: 'librow' + (S.scene && d.id === S.scene.id ? ' cur' : '') },
+        h('button', { class: 'libopen', 'data-scene': d.id, onclick: async function () { api.close(); await switchSceneInPlay(d.id); } }, h('b', null, d.name), h('span', { class: 'muted' }, d.cols + ' × ' + d.rows))));
+    });
+    api = modal('Karte laden', all.length ? list : h('p', { class: 'muted' }, 'Keine Karten gespeichert.'), [{ label: 'Abbrechen' }]);
+  }
+  async function switchSceneInPlay(id) {
+    if (S.scene && S.scene.id === id) return;
+    var prev = S.scene; await loadScene(id);
+    var s = S.scene, carried = M.carryParty(prev, s), players = s.tokens.filter(function (t) { return t.kind === 'player'; });
+    var place = false;
+    if (players.length && s.starts.length) place = await confirmBox('Spieler aufstellen?', 'Die ' + players.length + (players.length === 1 ? ' Spielerfigur' : ' Spielerfiguren') + ' auf die ' + s.starts.length + ' Startfelder dieser Karte setzen?', 'Auf Startfelder', false);
+    if (place || carried.length) { M.placeOnStarts(s, players, s.starts); touch(); invalidate(); }
+    if (carried.length && !s.starts.length) toast('Keine Startfelder gespeichert. Spieler stehen oben links.');
+    renderPanel(); renderHud(); renderFogFab();
   }
   function fogRow(sizeSeg) {
     var s = S.scene, row = h('div', { class: 'row' });
@@ -312,8 +352,8 @@
   /* Spieleransicht: Menüs weg, Nebel undurchsichtig, Gegner im Nebel unsichtbar. Läuft immer im Kampfmodus. */
   function setPres(on) {
     cancelAction(); closeMenu(); cancelCalib();
-    if (on) { if (S.mode === 'build') S.buildTool = S.tool; S.prevMode = S.mode; S.mode = 'combat'; S.pres = true; S.panel = false; }
-    else { S.pres = false; S.pvFog = null; S.mode = S.prevMode || 'combat'; if (S.mode === 'build') S.tool = S.buildTool || 'brush'; else if (S.mode === 'explore') S.tool = 'reveal'; }
+    if (on) { if (S.mode === 'build') S.buildTool = S.tool; S.prevMode = S.mode; S.mode = 'combat'; S.tool = 'hand'; S.pres = true; S.panel = false; }
+    else { S.pres = false; S.mode = S.prevMode || 'combat'; if (S.mode === 'build') S.tool = S.buildTool || 'brush'; else if (S.mode === 'explore') S.tool = 'reveal'; }
     S.sel = null; applyChrome(); fit(); invalidate();
   }
   async function exitPlayerView() {
@@ -356,6 +396,7 @@
     var speed = h('input', { type: 'number', value: t.speed, min: 0, max: 60, id: 'f-speed' });
     var imod = h('input', { type: 'number', value: t.initMod, min: -10, max: 20, id: 'f-imod' });
     var init = h('input', { type: 'number', value: t.init === null ? '' : t.init, min: -10, max: 60, id: 'f-init', placeholder: 'leer' });
+    var hid = h('input', { type: 'checkbox', checked: !!t.hidden, id: 'f-hidden' });
     var sizeVal = t.size, swWrap = h('div', { class: 'swatches' });
     function drawSw() {
       swWrap.innerHTML = '';
@@ -365,15 +406,16 @@
     drawSw();
     var body = h('div', { class: 'form' },
       h('div', { class: 'grid2' }, field('Name', name), field('Kürzel (max. 3)', abbr)),
-      field('Art', seg([{ v: 'player', l: 'Spieler' }, { v: 'enemy', l: 'Gegner' }], kind, function (v) { kind = v; if (M.TOKEN_COLORS.player.concat(M.TOKEN_COLORS.enemy).indexOf(color) >= 0 && M.TOKEN_COLORS[v].indexOf(color) < 0) color = M.TOKEN_COLORS[v][0]; drawSw(); })),
+      field('Art', seg([{ v: 'player', l: 'Spieler' }, { v: 'enemy', l: 'Gegner' }, { v: 'npc', l: 'NPC' }], kind, function (v) { kind = v; if (M.TOKEN_COLORS.player.concat(M.TOKEN_COLORS.enemy, M.TOKEN_COLORS.npc).indexOf(color) >= 0 && M.TOKEN_COLORS[v].indexOf(color) < 0) color = M.TOKEN_COLORS[v][0]; drawSw(); })),
       field('Farbe', swWrap),
+      h('label', { class: 'check' }, hid, 'Versteckt (Spieler sehen die Figur nicht)'),
       field('Größe in Feldern', seg([{ v: 1, l: '1' }, { v: 2, l: '2 (groß)' }, { v: 3, l: '3 (riesig)' }, { v: 4, l: '4' }], sizeVal, function (v) { sizeVal = v; })),
       h('div', { class: 'grid3' }, field('Bewegung (Felder)', speed, '6 Felder = 9 m'), field('Initiative-Modifikator', imod), field('Initiative-Wert', init, 'leer = noch nicht gewürfelt')));
     modal('Figur bearbeiten', body, [
       { label: 'Duplizieren', icon: 'copy', onclick: function () { duplicateToken(t); } },
       { label: 'Entfernen', icon: 'trash', kind: 'danger', onclick: function () { removeToken(t); } },
       { label: 'Fertig', kind: 'primary', icon: 'check', onclick: function () {
-        t.name = name.value.trim() || t.name; t.abbr = abbr.value.trim().slice(0, 3); t.kind = kind; t.color = color;
+        t.name = name.value.trim() || t.name; t.abbr = abbr.value.trim().slice(0, 3); t.kind = kind; t.color = color; t.hidden = kind !== 'player' && hid.checked;
         var oldSize = t.size; t.size = sizeVal;
         if (!M.canStandStatic(s, t.x, t.y, t.size)) { t.x = M.clamp(t.x, 0, s.cols - t.size); t.y = M.clamp(t.y, 0, s.rows - t.size); }
         if (oldSize !== t.size && M.livingOverlap(s, t.x, t.y, t.size, t.id)) toast('Achtung: Figuren überlappen sich');
@@ -382,6 +424,9 @@
         touch(); renderPanel(); renderHud(); invalidate();
       } }], { wide: true });
   }
+  function snapshotStarts() { return S.scene.starts.slice(); }
+  function toggleHidden(t) { t.hidden = !t.hidden; touch(); renderPanel(); invalidate(); toast(dnameRaw(t) + (t.hidden ? ' ist versteckt' : ' ist aufgedeckt')); }
+  function dnameRaw(t) { return t.name; }
   function duplicateToken(t) {
     var s = S.scene, c = JSON.parse(JSON.stringify(t)), spot = null;
     for (var r = 1; r < 6 && !spot; r++) for (var dy = -r; dy <= r && !spot; dy++) for (var dx = -r; dx <= r && !spot; dx++) {
@@ -447,6 +492,7 @@
       items.push(['cond', 'Zustände' + (t.conds.length ? ' (' + t.conds.length + ')' : ''), function () { closeMenu(); conditionsDialog(t); }]);
       items.push(['skull', 'Tot', function () { setDead(t, true); }]);
     } else items.push(['heart', 'Wiederbeleben', function () { setDead(t, false); }]);
+    if (t.kind !== 'player') items.push([t.hidden ? 'eye' : 'eyeoff', t.hidden ? 'Aufdecken' : 'Verstecken', function () { toggleHidden(t); closeMenu(); }]);
     items.push(['edit', 'Bearbeiten', function () { closeMenu(); tokenEdit(t); }]);
     m.className = 'on';
     m.appendChild(h('div', { class: 'menu-title' }, dname(t)));
@@ -596,12 +642,13 @@
 
   /* ---------- Kampf: Initiative und Zugfolge ---------- */
   function rollAll() {
-    S.scene.tokens.forEach(function (t) { if (!t.dead) M.rollInit(t); });
+    S.scene.tokens.forEach(function (t) { if (!t.dead && t.kind !== 'npc' && M.tokenVisible(S.scene, t)) M.rollInit(t); });
     touch(); renderPanel(); renderHud();
   }
   function startCombat() {
     if (!S.scene.tokens.some(function (t) { return !t.dead; })) { toast('Noch keine Figuren auf der Karte'); return; }
-    M.startCombat(S.scene); touch(); renderPanel(); renderHud(); invalidate();
+    if (!M.startCombat(S.scene)) { toast('Keine Initiative: Werte eintragen oder würfeln'); renderPanel(); return; }
+    touch(); renderPanel(); renderHud(); invalidate();
     var cur = M.tokenById(S.scene, S.scene.combat.turnId); if (cur) focusToken(cur); toast('Kampf beginnt: Runde 1');
   }
   async function endCombat() {
@@ -782,14 +829,15 @@
       row.appendChild(h('div', { class: 'turn' }, h('span', { class: 'lbl' }, 'Am Zug'), h('b', { id: 'turnName' }, cur ? dname(cur) : '–')));
       row.appendChild(h('button', { class: 'btn primary big', id: 'nextBtn', onclick: nextTurn }, icon('next', 22), 'Nächster Zug'));
     } else row.appendChild(h('button', { class: 'btn primary big', id: 'startBtn', onclick: startCombat }, icon('swords', 22), 'Kampf starten'));
-    if (!S.pres) row.appendChild(h('button', { class: 'btn', id: 'resetBtn', onclick: resetCombat }, icon('rotate', 20), 'Zurücksetzen'));
-    if (!S.pres) row.appendChild(h('button', { class: 'btn', id: 'panelBtn', 'aria-pressed': String(S.panel), onclick: function () { S.panel = !S.panel; applyChrome(); } }, icon('list', 20), 'Reihenfolge'));
+    row.appendChild(h('button', { class: 'btn', id: 'resetBtn', onclick: resetCombat }, icon('rotate', 20), 'Zurücksetzen'));
+    row.appendChild(h('button', { class: 'btn', id: 'panelBtn', 'aria-pressed': String(S.panel), onclick: function () { S.panel = !S.panel; applyChrome(); } }, icon('list', 20), 'Reihenfolge'));
     hud.appendChild(row);
   }
 
   function renderPanel() {
     var p = $('panel'); p.innerHTML = ''; var s = S.scene; if (!s) return;
-    var order = M.initOrder(s), noInit = s.tokens.filter(function (t) { return !t.dead && t.init === null; }), dead = s.tokens.filter(function (t) { return t.dead; });
+    function vis(t) { return !S.pres || M.tokenVisible(s, t); }
+    var order = M.initOrder(s).filter(vis), noInit = s.tokens.filter(function (t) { return !t.dead && t.init === null && t.kind !== 'npc' && vis(t); }), dead = s.tokens.filter(function (t) { return t.dead && vis(t); });
     p.appendChild(h('div', { class: 'panel-head' }, h('h2', null, 'Reihenfolge'), h('button', { class: 'btn ghost icon-only', 'aria-label': 'Schließen', onclick: function () { S.panel = false; applyChrome(); } }, icon('close', 20))));
     p.appendChild(h('div', { class: 'panel-btns' },
       h('button', { class: 'btn', id: 'rollAll', onclick: rollAll }, icon('dice', 20), 'Alle würfeln'),
@@ -938,10 +986,8 @@
     if (S.busy || btn === 1 || btn === 2 || spaceDown) return;
     var fingerPan = e.pointerType === 'touch' && S.penSeen;
     if (aimActive()) { drag.kind = 'aim'; setAimFromScreen(p.x, p.y); return; }
-    if (S.pres && S.pvFog && S.scene.fog.on) {
-      if (fingerPan) return;
-      drag.kind = 'paint'; drag.snap = snapshot(); drag.last = cell; drag.changed = paintCell(cell.x, cell.y); invalidate(); return;
-    }
+    if (S.mode === 'explore' && S.tool === 'foe') { drag.kind = 'tap'; return; }
+    if (S.mode === 'build' && S.tool === 'start') { drag.kind = 'tap'; return; }
     if (S.mode === 'explore' && S.tool !== 'hand' && !S.scene.fog.on) { toast('Erst den Nebel aktivieren'); return; }
     if (S.mode === 'explore' && isFogBrush()) {
       if (fingerPan) return;
@@ -1026,6 +1072,12 @@
     var s = S.scene;
     if (S.mode === 'build' && S.tool === 'bg' && S.calib && pt) { addCalibPoint(toWorld(pt.x, pt.y)); return; }
     if (!M.inBounds(s, cell.x, cell.y)) { if (S.mode === 'combat' && !S.action) { S.sel = null; invalidate(); } return; }
+    if (S.mode === 'explore' && S.tool === 'foe') {
+      var ft = M.tokenAt(s, cell.x, cell.y);
+      if (ft && ft.kind !== 'player') toggleHidden(ft); else toast('Gegner oder NPC antippen');
+      return;
+    }
+    if (S.mode === 'build' && S.tool === 'start') { var sn0 = snapshotStarts(); M.toggleStart(s, cell.x, cell.y); touch(); renderPalette(); invalidate(); return; }
     if (S.mode === 'combat') {
       if (S.action && S.action.type === 'move') { onMoveTap(cell); return; }
       if (S.action && S.action.type === 'attack') { onAttackTap(cell); return; }

@@ -34,7 +34,8 @@
 
   var TOKEN_COLORS = {
     player: ['#4f86c6', '#6fb58a', '#9a6fc2', '#e08a4a', '#d9d3bf', '#c9a23c'],
-    enemy: ['#b5483f', '#7a2f2a', '#5e7a3a', '#6a5a7a', '#8a6a3a', '#3d3d46']
+    enemy: ['#b5483f', '#7a2f2a', '#5e7a3a', '#6a5a7a', '#8a6a3a', '#3d3d46'],
+    npc: ['#3fa7a0', '#d9a441', '#8e7cc3', '#c8c2a8', '#6aa0d8', '#c47f9c']
   };
 
   function uid() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); }
@@ -47,7 +48,7 @@
       m: 1.5, diag: 2, grid: true,
       terrain: new Uint8Array(cols * rows), objects: [], tokens: [],
       combat: { active: false, round: 1, turnId: null, start: null },
-      counters: { player: 0, enemy: 0 }, updated: Date.now(),
+      counters: { player: 0, enemy: 0, npc: 0 }, starts: [], updated: Date.now(),
       fog: { on: false, r: new Uint8Array(cols * rows), v: 0 }, /* r: 1 = aufgedeckt, 2 = schemenhaft (Gelände halbtransparent sichtbar, Gegner verborgen), 0 = verdeckt */
       bg: null /* Hintergrundbild: { imgId, w, h, x, y, s, op, on } */
     };
@@ -61,7 +62,7 @@
       objects: s.objects.map(function (o) { return { x: o.x, y: o.y, t: o.t, r: o.r || 0 }; }),
       tokens: s.tokens.map(function (t) { return JSON.parse(JSON.stringify(t)); }),
       combat: { active: !!s.combat.active, round: s.combat.round, turnId: s.combat.turnId, start: s.combat.start },
-      counters: { player: s.counters.player, enemy: s.counters.enemy }, updated: s.updated,
+      counters: { player: s.counters.player, enemy: s.counters.enemy, npc: s.counters.npc | 0 }, starts: s.starts.map(function (p) { return { x: p.x, y: p.y }; }), updated: s.updated,
       fog: { on: !!s.fog.on, r: Array.prototype.join.call(s.fog.r, '') },
       bg: s.bg ? { imgId: s.bg.imgId, w: s.bg.w, h: s.bg.h, x: s.bg.x, y: s.bg.y, s: s.bg.s, op: s.bg.op, on: s.bg.on !== false } : null
     };
@@ -84,7 +85,7 @@
     }).map(function (o) { return { x: o.x | 0, y: o.y | 0, t: o.t, r: (o.r | 0) & 3 }; });
     s.tokens = (d.tokens || []).map(function (t) {
       return {
-        id: t.id || uid(), kind: t.kind === 'enemy' ? 'enemy' : 'player', name: String(t.name || 'Figur'),
+        id: t.id || uid(), kind: t.kind === 'enemy' ? 'enemy' : t.kind === 'npc' ? 'npc' : 'player', hidden: !!t.hidden, name: String(t.name || 'Figur'),
         abbr: String(t.abbr || ''), color: t.color || '#4f86c6', size: clamp(t.size | 0 || 1, 1, 4),
         x: clamp(t.x | 0, 0, cols - 1), y: clamp(t.y | 0, 0, rows - 1),
         speed: t.speed >= 0 ? +t.speed : 6, initMod: +t.initMod || 0, init: t.init === null || t.init === undefined ? null : +t.init,
@@ -94,7 +95,8 @@
     });
     var c = d.combat || {};
     s.combat = { active: !!c.active, round: c.round | 0 || 1, turnId: c.turnId || null, start: c.start && typeof c.start === 'object' ? c.start : null };
-    s.counters = { player: (d.counters && d.counters.player) | 0, enemy: (d.counters && d.counters.enemy) | 0 };
+    s.counters = { player: (d.counters && d.counters.player) | 0, enemy: (d.counters && d.counters.enemy) | 0, npc: (d.counters && d.counters.npc) | 0 };
+    s.starts = (d.starts || []).filter(function (p) { return p && p.x >= 0 && p.y >= 0 && p.x < cols && p.y < rows; }).map(function (p) { return { x: p.x | 0, y: p.y | 0 }; });
     s.updated = d.updated || Date.now();
     if (d.fog) {
       s.fog.on = !!d.fog.on;
@@ -168,6 +170,7 @@
     var fr = new Uint8Array(cols * rows);
     for (y = 0; y < Math.min(rows, s.rows); y++) for (x = 0; x < Math.min(cols, s.cols); x++) fr[y * cols + x] = s.fog.r[y * s.cols + x];
     s.fog.r = fr; s.fog.v++;
+    s.starts = s.starts.filter(function (p) { return p.x < cols && p.y < rows; });
     s.terrain = t; s.cols = cols; s.rows = rows;
     s.objects = s.objects.filter(function (o) { return o.x < cols && o.y < rows; });
     s.tokens.forEach(function (k) { k.x = clamp(k.x, 0, cols - k.size); k.y = clamp(k.y, 0, rows - k.size); });
@@ -175,14 +178,47 @@
 
   /* ---------- Figuren ---------- */
   function newToken(s, kind, x, y, color) {
-    kind = kind === 'enemy' ? 'enemy' : 'player';
-    s.counters[kind]++;
+    kind = kind === 'enemy' ? 'enemy' : kind === 'npc' ? 'npc' : 'player';
+    s.counters[kind] = (s.counters[kind] | 0) + 1;
     var cols = TOKEN_COLORS[kind];
     return {
-      id: uid(), kind: kind, name: (kind === 'player' ? 'Spieler ' : 'Gegner ') + s.counters[kind], abbr: '',
+      id: uid(), kind: kind, name: (kind === 'player' ? 'Spieler ' : kind === 'npc' ? 'NPC ' : 'Gegner ') + s.counters[kind], abbr: '', hidden: false,
       color: color || cols[(s.counters[kind] - 1) % cols.length], size: 1, x: x, y: y,
       speed: 6, initMod: 0, init: null, dead: false, conds: [], moveLeft: null
     };
+  }
+
+  /* Startfelder: Feld antippen setzt oder entfernt eine Marke (Nummer = Reihenfolge der Spieler). */
+  function toggleStart(s, x, y) {
+    for (var i = 0; i < s.starts.length; i++) if (s.starts[i].x === x && s.starts[i].y === y) { s.starts.splice(i, 1); return false; }
+    s.starts.push({ x: x, y: y }); return true;
+  }
+  function findSpot(s, x, y, size, ignoreId) {
+    for (var r = 0; r < 12; r++) for (var dy = -r; dy <= r; dy++) for (var dx = -r; dx <= r; dx++) {
+      if (r && Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      var px = x + dx, py = y + dy;
+      if (inBounds(s, px, py) && inBounds(s, px + size - 1, py + size - 1) && canStandStatic(s, px, py, size) && !livingOverlap(s, px, py, size, ignoreId)) return { x: px, y: py };
+    }
+    return null;
+  }
+  /* Spieler der Reihe nach auf die Startfelder setzen; ist ein Feld nicht frei, wird das nächste freie genommen. */
+  function placeOnStarts(s, toks, starts) {
+    var n = 0;
+    toks.forEach(function (t, i) {
+      var st = starts[i] || starts[0] || { x: 1, y: 1 }, spot = findSpot(s, st.x, st.y, t.size, t.id);
+      if (spot) { t.x = spot.x; t.y = spot.y; n++; }
+    });
+    return n;
+  }
+  /* Beim Kartenwechsel: Gruppe der vorigen Karte mitnehmen, wenn die neue keine Spieler enthält. */
+  function carryParty(from, to) {
+    if (!from || to.tokens.some(function (t) { return t.kind === 'player'; })) return [];
+    var out = from.tokens.filter(function (t) { return t.kind === 'player'; }).map(function (t) {
+      var c = JSON.parse(JSON.stringify(t)); c.id = uid(); c.init = null; c.dead = false; c.conds = []; c.moveLeft = null; c.hidden = false; return c;
+    });
+    out.forEach(function (c) { to.tokens.push(c); });
+    to.counters.player = Math.max(to.counters.player | 0, out.length);
+    return out;
   }
 
   function tokenLabel(t) {
@@ -279,7 +315,8 @@
   }
 
   function startCombat(s) {
-    s.tokens.forEach(function (t) { if (!t.dead && t.init === null) rollInit(t); });
+    /* Gewürfelt wird nur für sichtbare Spieler und Gegner; Verborgene bekommen ihren Wert, wenn sie ins Spiel kommen. */
+    s.tokens.forEach(function (t) { if (!t.dead && t.init === null && t.kind !== 'npc' && tokenVisible(s, t)) rollInit(t); });
     var order = initOrder(s);
     if (!order.length) return false;
     s.combat.active = true; s.combat.round = 1; s.combat.turnId = order[0].id;
@@ -341,7 +378,9 @@
   function fogRevealed(s, x, y) { return inBounds(s, x, y) && s.fog.r[idx(s, x, y)] === 1; }
   /* Gegner im Nebel sind für die Spieler unsichtbar; Spielerfiguren sieht man immer. */
   function tokenVisible(s, t) {
-    if (!s.fog.on || t.kind === 'player') return true;
+    if (t.kind === 'player') return true;
+    if (t.hidden) return false;
+    if (t.kind === 'npc' || !s.fog.on) return true;
     for (var j = 0; j < t.size; j++) for (var i = 0; i < t.size; i++) if (fogRevealed(s, t.x + i, t.y + j)) return true;
     return false;
   }
@@ -385,6 +424,7 @@
     floodFill: floodFill, fillRect: fillRect, resize: resize,
     newToken: newToken, tokenLabel: tokenLabel, tokenAt: tokenAt, tokenById: tokenById, covers: covers,
     livingOverlap: livingOverlap, canStandStatic: canStandStatic, reachable: reachable, canStopAt: canStopAt, pathTo: pathTo,
+    toggleStart: toggleStart, findSpot: findSpot, placeOnStarts: placeOnStarts, carryParty: carryParty,
     fogSet: fogSet, fogRect: fogRect, fogAll: fogAll, fogRevealed: fogRevealed, tokenVisible: tokenVisible,
     areaSpec: areaSpec, pointInArea: pointInArea, areaHits: areaHits,
     distance: distance, rollInit: rollInit, initOrder: initOrder, startCombat: startCombat, endCombat: endCombat, resetCombat: resetCombat, nextTurn: nextTurn

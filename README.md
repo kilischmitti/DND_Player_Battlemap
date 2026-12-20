@@ -31,3 +31,7 @@ Karten und Figuren liegen in IndexedDB des Browsers. Über **Karte-Name → Kart
 - **Bild:** Bauen → *Bild*. Bild laden, *Kalibrieren* (zwei Rasterkreuze antippen, Felderzahl angeben), Deckkraft einstellen.
 - **Nebel in der Spieleransicht:** kleiner, blasser Augen-Knopf unten links. Jeder Tipp schaltet weiter: Aufdecken, Schemenhaft, Verdecken, Aus. Schemenhafte Bereiche zeigen Gelände abgedunkelt, Gegner bleiben verborgen. Im Reiter *Entdecken* gibt es dafür das Werkzeug „Schemenhaft“.
 - **Einheiten:** alles in Metern, 1 Feld = 1,5 m (einstellbar). Ältere Karten werden automatisch umgerechnet.
+- **Spieleransicht erweitert:** unten links eine blasse Leiste mit *Kampf*, *Entdecken* und *Karte laden*. In *Entdecken* gibt es Aufdecken, Schemenhaft, Verdecken, Rechteck und *Gegner* (Gegner oder NPC antippen: verstecken oder aufdecken) sowie die Pinselgröße. Reset und Reihenfolge sind nutzbar; verborgene Figuren stehen nicht in der Liste.
+- **Initiative:** beim Kampfstart werden nur sichtbare Spieler und Gegner gewürfelt. Verborgene Gegner bekommen ihren Wert, wenn sie ins Spiel kommen (Reihenfolge-Liste, „ohne Initiative“).
+- **Startfelder:** Bauen → *Start*, Felder antippen (Nummer = Spielerreihenfolge). Beim Laden einer Karte in der Spieleransicht kommt die Rückfrage zur Aufstellung; die Gruppe der vorigen Karte wird mitgenommen.
+- **NPCs:** dritte Figurenart (kleiner Punkt), ohne automatische Initiative.

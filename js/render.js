@@ -184,10 +184,10 @@
   function drawToken(g, t, st) {
     var f = (st.fx && st.fx[t.id]) || {}, p = tokenPos(t, st.fx), sz = t.size * C;
     var lay = f.lay !== undefined ? f.lay : (t.dead ? 1 : 0), sc = (f.scale || 1) * (1 - lay * 0.22), alpha = f.alpha !== undefined ? f.alpha : 1;
-    var cx = (p.x + t.size / 2) * C + (f.ox || 0), cy = (p.y + t.size / 2) * C + (f.oy || 0) - (f.hop || 0), rad = sz * 0.43;
-    var player = t.kind === 'player', isTurn = st.turnId === t.id && !t.dead, isSel = st.selId === t.id, target = st.targets && st.targets.has(t.id);
+    var cx = (p.x + t.size / 2) * C + (f.ox || 0), cy = (p.y + t.size / 2) * C + (f.oy || 0) - (f.hop || 0), rad = sz * (t.kind === 'npc' ? 0.33 : 0.43);
+    var player = t.kind !== 'enemy', isTurn = st.turnId === t.id && !t.dead, isSel = st.selId === t.id, target = st.targets && st.targets.has(t.id);
     g.save(); g.translate(cx, cy);
-    g.globalAlpha = alpha * (lay > .5 ? .8 : 1);
+    g.globalAlpha = alpha * (lay > .5 ? .8 : 1) * (t.hidden && !st.playerView ? .5 : 1);
     if (isTurn) { /* Zugmarke: pulsierender Schein */
       var pulse = .5 + .5 * Math.sin(st.time / 260);
       var gl = g.createRadialGradient(0, 0, rad * .8, 0, 0, rad * (1.55 + pulse * .2)); gl.addColorStop(0, 'rgba(143,216,242,.7)'); gl.addColorStop(1, 'rgba(143,216,242,0)');
@@ -430,11 +430,25 @@
     }
     /* Figuren (Gefallene zuerst). Gegner kommen unter den Nebel, Spielerfiguren darüber. */
     var fogOn = !!(s.fog && s.fog.on && st.fogAlpha > 0);
-    function shown(tk) { return !(fogOn && st.playerView && !M.tokenVisible(s, tk)); }
+    function shown(tk) { return !(st.playerView && !M.tokenVisible(s, tk)); }
     var toks = s.tokens.slice().sort(function (a, b) { return (b.dead ? 1 : 0) - (a.dead ? 1 : 0) || (tokenPos(a, st.fx).y - tokenPos(b, st.fx).y); });
     toks.filter(function (tk) { return tk.kind === 'enemy' && shown(tk); }).forEach(function (tk) { drawToken(g, tk, st); });
     if (fogOn) drawFog(g, s, st.fogAlpha);
-    toks.filter(function (tk) { return tk.kind !== 'enemy'; }).forEach(function (tk) { drawToken(g, tk, st); });
+    toks.filter(function (tk) { return tk.kind !== 'enemy' && shown(tk); }).forEach(function (tk) { drawToken(g, tk, st); });
+    toks.forEach(function (tk) { /* Hinweis für den Spielleiter: versteckte Figuren */
+      if (!tk.hidden || st.playerView) return;
+      var pp = tokenPos(tk, st.fx), bx = (pp.x + tk.size) * C - 12, by = pp.y * C + 12;
+      g.save(); g.fillStyle = 'rgba(23,29,44,.9)'; g.strokeStyle = '#d2a95f'; g.lineWidth = 2; g.beginPath(); g.arc(bx, by, 11, 0, 7); g.fill(); g.stroke();
+      g.strokeStyle = '#f2e6c4'; g.lineWidth = 2; g.beginPath(); g.moveTo(bx - 6, by + 5); g.lineTo(bx + 6, by - 5); g.stroke();
+      g.beginPath(); g.ellipse(bx, by, 6, 3.4, 0, 0, 7); g.stroke(); g.restore();
+    });
+    if (st.showStarts && s.starts) s.starts.forEach(function (sp, i) {
+      var x0 = sp.x * C, y0 = sp.y * C;
+      g.save(); g.fillStyle = 'rgba(210,169,95,.35)'; g.strokeStyle = '#d2a95f'; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(x0 + C / 2, y0 + 6); g.lineTo(x0 + C - 6, y0 + C / 2); g.lineTo(x0 + C / 2, y0 + C - 6); g.lineTo(x0 + 6, y0 + C / 2); g.closePath(); g.fill(); g.stroke();
+      g.font = '700 26px "Avenir Next Condensed","Arial Narrow",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fbf4de'; g.strokeStyle = '#1c1409'; g.lineWidth = 4;
+      g.strokeText(String(i + 1), x0 + C / 2, y0 + C / 2 + 1); g.fillText(String(i + 1), x0 + C / 2, y0 + C / 2 + 1); g.restore();
+    });
     if (st.area) drawAreaPreview(g, st.area.spec, st.area.kind, st.time);
     if (st.calib) st.calib.forEach(function (p, i) {
       g.save(); g.strokeStyle = '#e2756b'; g.fillStyle = 'rgba(226,117,107,.25)'; g.lineWidth = 3; var r = 22 / v.z + 6;

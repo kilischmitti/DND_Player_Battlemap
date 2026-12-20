@@ -102,7 +102,7 @@ input[type="color"] { width: 40px; height: 40px; border: 2px solid rgba(255, 255
 .stepper { display: flex; align-items: center; gap: 10px; } .stepper .val { flex: 1; text-align: center; font-family: var(--num); font-size: 22px; }
 .round, .turn { display: flex; flex-direction: column; line-height: 1.15; } .round b, .turn b { font-family: var(--num); font-size: 26px; font-weight: 700; color: var(--brass); }
 .turn b { color: var(--spark); max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pres #top, .pres #toolbar, .pres #palette, .pres #viewbtns, .pres #panel { display: none; }
+.pres #top, .pres #toolbar, .pres #palette, .pres #viewbtns { display: none; }
 #presExit { display: none; position: absolute; top: calc(10px + var(--st)); right: 12px; z-index: 40; opacity: .5; min-height: 38px; font-size: 14px; }
 .pres #presExit { display: inline-flex; } #presExit:hover, #presExit:active { opacity: 1; }
 
@@ -191,3 +191,10 @@ input.num { width: 56px; text-align: center; padding: 0 4px; min-height: 40px; f
 #fogFab { position: absolute; left: 12px; bottom: calc(12px + var(--sb)); z-index: 40; opacity: .22; width: 40px; min-height: 40px; padding: 0; }
 #fogFab:hover, #fogFab:active { opacity: .9; }
 #fogFab .fabdot { position: absolute; right: 5px; top: 5px; width: 8px; height: 8px; border-radius: 50%; }
+
+#fogFab { display: none; }
+#pvTools { position: absolute; left: 12px; bottom: calc(12px + var(--sb)); z-index: 40; display: flex; align-items: center; gap: 6px; opacity: .3; padding: 5px; border-radius: 14px; background: rgba(23, 29, 44, .6); }
+#pvTools:hover, #pvTools:focus-within, #pvTools:active { opacity: .95; }
+#pvTools .btn { min-height: 40px; min-width: 40px; padding: 0 8px; }
+#pvTools .pvsep { width: 1px; height: 26px; background: var(--brass-dim, #6b5a37); margin: 0 4px; }
+.pres #panel .panel-head { padding-top: 52px; }
