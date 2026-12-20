@@ -213,3 +213,10 @@ input.num { width: 56px; text-align: center; padding: 0 4px; min-height: 40px; f
 /* Statusleiste (Liquid Glass) darf Leisten nicht verwischen: mehr Abstand nach oben */
 .pres #stage { margin-top: calc(var(--st) + 22px); }
 .pres #presExit { top: calc(var(--st) + 26px); }
+
+/* Ebenen-Reiter */
+#lvbar { position: absolute; top: 10px; left: 104px; z-index: 13; display: flex; gap: 6px; max-width: calc(50% - 120px); overflow-x: auto; }
+.lvchip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 14px; border-radius: 12px; border: 1px solid var(--brass-dim, #6b5a37); background: rgba(23, 29, 44, .88); color: inherit; font: inherit; white-space: nowrap; cursor: pointer; }
+.lvchip[aria-pressed="true"] { background: var(--brass, #d9b25f); color: #1c1409; font-weight: 700; border-color: var(--brass, #d9b25f); }
+.lvchip.add { padding: 6px 10px; }
+.lvlist .addrow { margin-bottom: 8px; }

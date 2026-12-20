@@ -52,3 +52,9 @@ Karten und Figuren liegen in IndexedDB des Browsers. Über **Karte-Name → Kart
 - **Fenster** (Pinsel): Wandkachel mit Glasscheibe, richtet sich nach der Wandrichtung, blockiert wie eine Wand.
 - **Höhlenwand** und **Höhlenboden** (Pinsel): unebener dunkler Fels als Wand (blockiert) und rauer Steinboden.
 - **Treppe** (Objekte): Länge 1 bis 4 und Breite 1 bis 2 Felder, mit Stufen und Pfeil in Richtung „höher“; Drehen ändert die Richtung.
+
+## Ebenen (Etagen)
+- Oben links in Bauen: **+ Ebene** legt eine zweite Ebene an (Erdgeschoss, Keller, Obergeschoss ...). Jede Ebene hat eigenes Gelände, Objekte, Nebel, Startfelder und Hintergrundbild, gleiche Kartengröße. Der Stift öffnet Umbenennen und Löschen.
+- Die Reiter wechseln die angezeigte Ebene; in der Spieleransicht sind sie ausgeblendet.
+- **Treppe**: im Objekt-Menü „Führt zu“ wählen. Endet eine Figur ihre Bewegung auf so einer Treppe, fragt die App: nur diese Figur, alle Spieler oder bleiben. Die Figuren erscheinen auf der Gegentreppe der Zielebene (oder daneben).
+- Gegner und NPCs bleiben auf ihrer Ebene, bis du sie dort bewegst oder neu setzt. Figuren anderer Ebenen werden nicht gezeichnet und blockieren dort nichts.

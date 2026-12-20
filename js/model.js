@@ -55,7 +55,7 @@
     cols = clamp(Math.round(cols || 30), 5, 120); rows = clamp(Math.round(rows || 30), 5, 120);
     return {
       id: uid(), name: name || 'Neue Karte', cols: cols, rows: rows,
-      m: 1.5, diag: 2, grid: true,
+      m: 1.5, diag: 2, grid: true, lv: 0, levels: null, /* Ebenen: levels = [{ name, data }], data nur für inaktive Ebenen */
       terrain: new Uint8Array(cols * rows), objects: [], tokens: [],
       combat: { active: false, round: 1, turnId: null, start: null },
       counters: { player: 0, enemy: 0, npc: 0 }, starts: [], updated: Date.now(),
@@ -65,11 +65,26 @@
   }
 
   /* Speicherformat: Gelände als Ziffernfolge, alles andere als einfache Objekte. */
+  var LV_KEYS = ['terrain', 'objects', 'fog', 'starts', 'bg'];
   function serialize(s) {
+    var out = serializeOne(s);
+    if (s.levels) {
+      out.lv = s.lv;
+      out.levels = s.levels.map(function (l, i) {
+        if (i === s.lv) return { name: l.name, data: null };
+        var tmp = {}; Object.keys(s).forEach(function (k) { tmp[k] = s[k]; });
+        LV_KEYS.forEach(function (k) { tmp[k] = l.data[k]; }); tmp.levels = null; tmp.tokens = [];
+        var o = serializeOne(tmp), data = {}; LV_KEYS.forEach(function (k) { data[k] = o[k]; });
+        return { name: l.name, data: data };
+      });
+    }
+    return out;
+  }
+  function serializeOne(s) {
     return {
       id: s.id, name: s.name, cols: s.cols, rows: s.rows, m: s.m, diag: s.diag, grid: s.grid,
       terrain: Array.prototype.map.call(s.terrain, function (v) { return v.toString(36); }).join(''), /* Basis 36: Ziffern und Buchstaben */
-      objects: s.objects.map(function (o) { var q = { x: o.x, y: o.y, t: o.t, r: o.r || 0, z: o.z || 1 }; if (o.closed) q.closed = true; if (o.t === 'treppe' && (o.w || 1) > 1) q.w = o.w; return q; }),
+      objects: s.objects.map(function (o) { var q = { x: o.x, y: o.y, t: o.t, r: o.r || 0, z: o.z || 1 }; if (o.closed) q.closed = true; if (o.t === 'treppe' && (o.w || 1) > 1) q.w = o.w; if (o.t === 'treppe' && typeof o.to === 'number' && o.to >= 0) q.to = o.to; return q; }),
       tokens: s.tokens.map(function (t) { return JSON.parse(JSON.stringify(t)); }),
       combat: { active: !!s.combat.active, round: s.combat.round, turnId: s.combat.turnId, start: s.combat.start },
       counters: { player: s.counters.player, enemy: s.counters.enemy, npc: s.counters.npc | 0 }, starts: s.starts.map(function (p) { return { x: p.x, y: p.y }; }), updated: s.updated,
@@ -92,10 +107,10 @@
     }
     s.objects = (d.objects || []).filter(function (o) {
       return o && o.x >= 0 && o.y >= 0 && o.x < cols && o.y < rows && OBJECTS.some(function (k) { return k.key === o.t; });
-    }).map(function (o) { return { x: o.x | 0, y: o.y | 0, t: o.t, r: (o.r | 0) & 3, z: (o.t === 'baum' || o.t === 'fels' || o.t === 'treppe') ? clamp(o.z | 0 || 1, 1, 4) : 1, w: o.t === 'treppe' ? clamp(o.w | 0 || 1, 1, 2) : 1, closed: o.t === 'tuer' && !!o.closed }; });
+    }).map(function (o) { return { x: o.x | 0, y: o.y | 0, t: o.t, r: (o.r | 0) & 3, z: (o.t === 'baum' || o.t === 'fels' || o.t === 'treppe') ? clamp(o.z | 0 || 1, 1, 4) : 1, w: o.t === 'treppe' ? clamp(o.w | 0 || 1, 1, 2) : 1, to: (o.t === 'treppe' && typeof o.to === 'number' && o.to >= 0) ? o.to | 0 : null, closed: o.t === 'tuer' && !!o.closed }; });
     s.tokens = (d.tokens || []).map(function (t) {
       return {
-        id: t.id || uid(), kind: t.kind === 'enemy' ? 'enemy' : t.kind === 'npc' ? 'npc' : 'player', hidden: !!t.hidden, name: String(t.name || 'Figur'),
+        id: t.id || uid(), lv: t.lv | 0, kind: t.kind === 'enemy' ? 'enemy' : t.kind === 'npc' ? 'npc' : 'player', hidden: !!t.hidden, name: String(t.name || 'Figur'),
         abbr: String(t.abbr || ''), color: t.color || '#4f86c6', size: clamp(t.size | 0 || 1, 1, 4),
         x: clamp(t.x | 0, 0, cols - 1), y: clamp(t.y | 0, 0, rows - 1),
         speed: t.speed >= 0 ? +t.speed : 6, initMod: +t.initMod || 0, init: t.init === null || t.init === undefined ? null : +t.init,
@@ -115,6 +130,21 @@
     }
     var b = d.bg;
     if (b && typeof b.imgId === 'string' && b.w > 0 && b.h > 0 && b.s > 0) s.bg = { imgId: b.imgId, w: +b.w, h: +b.h, x: +b.x || 0, y: +b.y || 0, s: +b.s, op: clamp(+b.op >= 0 ? +b.op : 1, 0, 1), on: b.on !== false };
+    if (Array.isArray(d.levels) && d.levels.length > 1) {
+      s.levels = d.levels.slice(0, 8).map(function (l, i) {
+        var nm = String((l && l.name) || ('Ebene ' + (i + 1))).slice(0, 24), data = null;
+        if (l && l.data) {
+          var ts = deserialize({ name: nm, cols: cols, rows: rows, m: s.m, terrain: l.data.terrain, objects: l.data.objects, fog: l.data.fog, starts: l.data.starts, bg: l.data.bg });
+          data = {}; LV_KEYS.forEach(function (k) { data[k] = ts[k]; });
+        }
+        return { name: nm, data: data };
+      });
+      s.lv = clamp(d.lv | 0, 0, s.levels.length - 1);
+      s.levels[s.lv].data = null;
+      s.levels.forEach(function (l, i) { if (i !== s.lv && !l.data) l.data = blankData(s); });
+      s.tokens.forEach(function (t) { if (t.lv >= s.levels.length) t.lv = 0; });
+      s.objects.forEach(function (o) { if (o.to !== null && o.to >= s.levels.length) o.to = null; });
+    }
     return s;
   }
 
@@ -164,18 +194,19 @@
     for (var i = 0; i < s.objects.length; i++) { var o = s.objects[i], f = fp(o); if (x >= o.x && x < o.x + f.w && y >= o.y && y < o.y + f.h) return i; }
     return -1;
   }
-  function setObject(s, x, y, type, rot, size, width) {
+  function setObject(s, x, y, type, rot, size, width, to) {
     if (!inBounds(s, x, y)) return false;
     var z = (type === 'baum' || type === 'fels' || type === 'treppe') ? clamp(size | 0 || 1, 1, 4) : 1;
+    var tt = (type === 'treppe' && typeof to === 'number' && to >= 0) ? to | 0 : null;
     var w = type === 'treppe' ? clamp(width | 0 || 1, 1, 2) : 1, f = fp({ t: type, r: rot & 3, z: z, w: w });
     x = Math.min(x, s.cols - f.w); y = Math.min(y, s.rows - f.h); /* Fußabdruck bleibt auf der Karte */
     var i = objectIndexAt(s, x, y);
     if (i >= 0) {
       var o = s.objects[i];
-      if (o.t === type && o.r === (rot & 3) && (o.z || 1) === z && (o.w || 1) === w && o.x === x && o.y === y) return false;
-      o.t = type; o.r = rot & 3; o.z = z; o.w = w; o.x = x; o.y = y; if (type !== 'tuer') o.closed = false; s.dv = (s.dv | 0) + 1; return true;
+      if (o.t === type && o.r === (rot & 3) && (o.z || 1) === z && (o.w || 1) === w && (o.to === undefined ? null : o.to) === tt && o.x === x && o.y === y) return false;
+      o.t = type; o.r = rot & 3; o.z = z; o.w = w; o.to = tt; o.x = x; o.y = y; if (type !== 'tuer') o.closed = false; s.dv = (s.dv | 0) + 1; return true;
     }
-    s.objects.push({ x: x, y: y, t: type, r: rot & 3, z: z, w: w, closed: type === 'tuer' }); s.dv = (s.dv | 0) + 1; return true;
+    s.objects.push({ x: x, y: y, t: type, r: rot & 3, z: z, w: w, to: tt, closed: type === 'tuer' }); s.dv = (s.dv | 0) + 1; return true;
   }
   function removeObject(s, x, y) {
     var i = objectIndexAt(s, x, y);
@@ -216,6 +247,10 @@
 
   function resize(s, cols, rows) {
     cols = clamp(Math.round(cols), 5, 120); rows = clamp(Math.round(rows), 5, 120);
+    if (s.levels) { var cur = s.lv; for (var li = 0; li < s.levels.length; li++) { switchLevel(s, li); resizeOne(s, cols, rows); } switchLevel(s, cur); return; }
+    resizeOne(s, cols, rows);
+  }
+  function resizeOne(s, cols, rows) {
     var t = new Uint8Array(cols * rows), x, y;
     for (y = 0; y < Math.min(rows, s.rows); y++) for (x = 0; x < Math.min(cols, s.cols); x++) t[y * cols + x] = s.terrain[y * s.cols + x];
     var fr = new Uint8Array(cols * rows);
@@ -233,7 +268,7 @@
     s.counters[kind] = (s.counters[kind] | 0) + 1;
     var cols = TOKEN_COLORS[kind];
     return {
-      id: uid(), kind: kind, name: (kind === 'player' ? 'Spieler ' : kind === 'npc' ? 'NPC ' : 'Gegner ') + s.counters[kind], abbr: '', hidden: false,
+      id: uid(), lv: s.lv | 0, kind: kind, name: (kind === 'player' ? 'Spieler ' : kind === 'npc' ? 'NPC ' : 'Gegner ') + s.counters[kind], abbr: '', hidden: false,
       color: color || cols[(s.counters[kind] - 1) % cols.length], size: 1, x: x, y: y,
       speed: 6, initMod: 0, init: null, dead: false, conds: [], moveLeft: null
     };
@@ -265,7 +300,7 @@
   function carryParty(from, to) {
     if (!from || to.tokens.some(function (t) { return t.kind === 'player'; })) return [];
     var out = from.tokens.filter(function (t) { return t.kind === 'player'; }).map(function (t) {
-      var c = JSON.parse(JSON.stringify(t)); c.id = uid(); c.init = null; c.dead = false; c.conds = []; c.moveLeft = null; c.hidden = false; return c;
+      var c = JSON.parse(JSON.stringify(t)); c.id = uid(); c.init = null; c.dead = false; c.conds = []; c.moveLeft = null; c.hidden = false; c.lv = to.lv | 0; return c;
     });
     out.forEach(function (c) { to.tokens.push(c); });
     to.counters.player = Math.max(to.counters.player | 0, out.length);
@@ -287,7 +322,7 @@
     var dead = null;
     for (var i = s.tokens.length - 1; i >= 0; i--) {
       var t = s.tokens[i];
-      if (!covers(t, x, y)) continue;
+      if ((t.lv | 0) !== (s.lv | 0) || !covers(t, x, y)) continue;
       if (!t.dead) return t;
       if (!dead) dead = t;
     }
@@ -296,7 +331,7 @@
 
   function livingOverlap(s, x, y, size, ignoreId) {
     return s.tokens.some(function (t) {
-      return !t.dead && t.id !== ignoreId && x < t.x + t.size && x + size > t.x && y < t.y + t.size && y + size > t.y;
+      return !t.dead && (t.lv | 0) === (s.lv | 0) && t.id !== ignoreId && x < t.x + t.size && x + size > t.x && y < t.y + t.size && y + size > t.y;
     });
   }
 
@@ -431,7 +466,7 @@
   function tokenVisible(s, t) {
     if (t.kind === 'player') return true;
     if (t.hidden) return false;
-    if (t.kind === 'npc' || !s.fog.on) return true;
+    if ((t.lv | 0) !== (s.lv | 0) || t.kind === 'npc' || !s.fog.on) return true;
     for (var j = 0; j < t.size; j++) for (var i = 0; i < t.size; i++) if (fogRevealed(s, t.x + i, t.y + j)) return true;
     return false;
   }
@@ -461,15 +496,67 @@
   /* Figur ist betroffen, wenn der Mittelpunkt eines ihrer Felder in der Fläche liegt. */
   function areaHits(s, a, excludeId) {
     return s.tokens.filter(function (t) {
-      if (t.dead || t.id === excludeId) return false;
+      if (t.dead || t.id === excludeId || (t.lv | 0) !== (s.lv | 0)) return false;
       for (var j = 0; j < t.size; j++) for (var i = 0; i < t.size; i++) if (pointInArea(a, t.x + i + .5, t.y + j + .5)) return true;
       return false;
+    });
+  }
+
+  /* ---------- Ebenen ---------- */
+  function blankData(s) {
+    return { terrain: new Uint8Array(s.cols * s.rows), objects: [], fog: { on: s.fog.on, r: new Uint8Array(s.cols * s.rows), v: 0 }, starts: [], bg: null };
+  }
+  function switchLevel(s, i) {
+    if (!s.levels || i === s.lv || i < 0 || i >= s.levels.length) return false;
+    var cur = {}; LV_KEYS.forEach(function (k) { cur[k] = s[k]; });
+    s.levels[s.lv].data = cur;
+    var nx = s.levels[i].data; LV_KEYS.forEach(function (k) { s[k] = nx[k]; });
+    s.levels[i].data = null; s.lv = i; s.fog.v++; s.dv = (s.dv | 0) + 1;
+    return true;
+  }
+  function addLevel(s, name) {
+    if (!s.levels) { s.levels = [{ name: 'Ebene 1', data: null }]; s.lv = 0; }
+    if (s.levels.length >= 8) return -1;
+    s.levels.push({ name: name || 'Ebene ' + (s.levels.length + 1), data: blankData(s) });
+    return s.levels.length - 1;
+  }
+  function removeLevel(s, i) {
+    if (!s.levels || s.levels.length < 2 || i < 0 || i >= s.levels.length) return false;
+    if (i === s.lv) switchLevel(s, i === 0 ? 1 : i - 1);
+    var fix = function (objs) { objs.forEach(function (o) { if (o.t === 'treppe' && o.to !== null && o.to !== undefined) o.to = o.to === i ? null : o.to > i ? o.to - 1 : o.to; }); };
+    s.levels.forEach(function (l, k) { fix(k === s.lv ? s.objects : l.data.objects); });
+    s.tokens = s.tokens.filter(function (t) { return (t.lv | 0) !== i; });
+    s.tokens.forEach(function (t) { if (t.lv > i) t.lv--; });
+    s.levels.splice(i, 1); if (s.lv > i) s.lv--;
+    if (s.levels.length === 1) { s.levels = null; s.lv = 0; s.objects.forEach(function (o) { o.to = null; }); s.tokens.forEach(function (t) { t.lv = 0; }); }
+    s.fog.v++; s.dv = (s.dv | 0) + 1;
+    return true;
+  }
+  /* Treppe unter der Figur, die in eine andere Ebene führt */
+  function stairsUnder(s, t) {
+    if (!s.levels) return null;
+    for (var j = 0; j < t.size; j++) for (var i = 0; i < t.size; i++) {
+      var k = objectIndexAt(s, t.x + i, t.y + j);
+      if (k >= 0) { var o = s.objects[k]; if (o.t === 'treppe' && typeof o.to === 'number' && o.to >= 0 && o.to < s.levels.length && o.to !== s.lv) return o; }
+    }
+    return null;
+  }
+  /* Figuren nehmen die Treppe: Ebene wechseln und auf die Gegentreppe (oder dasselbe Feld) setzen */
+  function takeStairs(s, toks, o) {
+    var from = s.lv, to = o.to;
+    toks.forEach(function (t) { t.lv = to; });
+    switchLevel(s, to);
+    var cp = null; s.objects.forEach(function (q) { if (!cp && q.t === 'treppe' && q.to === from) cp = q; });
+    toks.forEach(function (t) {
+      var sx = cp ? cp.x : t.x, sy = cp ? cp.y : t.y, spot = findSpot(s, sx, sy, t.size, t.id);
+      if (spot) { t.x = spot.x; t.y = spot.y; } else { t.x = sx; t.y = sy; }
     });
   }
 
   var api = {
     CELL: CELL, TERRAIN: TERRAIN, WALL: WALL, CLIFF: CLIFF, OBJECTS: OBJECTS, CONDITIONS: CONDITIONS, TOKEN_COLORS: TOKEN_COLORS,
     uid: uid, clamp: clamp, newScene: newScene, serialize: serialize, deserialize: deserialize,
+    switchLevel: switchLevel, addLevel: addLevel, removeLevel: removeLevel, stairsUnder: stairsUnder, takeStairs: takeStairs,
     idx: idx, inBounds: inBounds, terrainAt: terrainAt, isWall: isWall, doorAt: doorAt, diagFloor: diagFloor, isDiag: isDiag, wallT: wallT, fp: fp, windowDir: windowDir, toggleDoor: toggleDoor, DIAG0: DIAG0,
     setObject: setObject, removeObject: removeObject, objectIndexAt: objectIndexAt, setTerrain: setTerrain,
     floodFill: floodFill, fillRect: fillRect, resize: resize,

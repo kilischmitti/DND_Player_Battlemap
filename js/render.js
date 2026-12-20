@@ -549,6 +549,11 @@
     /* Objekte */
     for (var i = 0; i < s.objects.length; i++) {
       var o = s.objects[i]; if (o.x < x0 || o.x > x1 || o.y < y0 || o.y > y1) continue;
+      if (o.t === 'treppe' && s.levels && typeof o.to === 'number' && o.to >= 0 && !st.playerView) { /* Zielebene als Plakette */
+        var bf = M.fp(o), bx = (o.x + bf.w / 2) * C, by = (o.y + bf.h / 2) * C, lab = '→ ' + (s.levels[o.to] ? s.levels[o.to].name : '?');
+        g.save(); g.font = '700 ' + Math.round(C * .2) + 'px "Avenir Next Condensed","Arial Narrow",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        var tw = g.measureText(lab).width + C * .2; g.fillStyle = 'rgba(28,20,9,.82)'; g.fillRect(bx - tw / 2, by - C * .15, tw, C * .3); g.fillStyle = '#f2e4c0'; g.fillText(lab, bx, by + 1); g.restore();
+      }
       var f = M.fp(o), oz = (o.t === 'baum' || o.t === 'fels') ? (o.z || 1) : 1; g.save(); g.translate((o.x + f.w / 2) * C, (o.y + f.h / 2) * C);
       if (o.t === 'treppe') { g.scale(C, C); g.rotate((o.r || 0) * Math.PI / 2); drawStairs(g, o.z || 1, o.w || 1); }
       else { g.scale(C * oz, C * oz); drawObject(g, o.t, o.r, o.t === 'tuer' && !o.closed); }
@@ -591,7 +596,7 @@
     /* Figuren (Gefallene zuerst). Gegner kommen unter den Nebel, Spielerfiguren darüber. */
     var fogOn = !!(s.fog && s.fog.on && st.fogAlpha > 0);
     function shown(tk) { return !(st.playerView && !M.tokenVisible(s, tk)); }
-    var toks = s.tokens.slice().sort(function (a, b) { return (b.dead ? 1 : 0) - (a.dead ? 1 : 0) || (tokenPos(a, st.fx).y - tokenPos(b, st.fx).y); });
+    var toks = s.tokens.filter(function (t) { return (t.lv | 0) === (s.lv | 0); }).sort(function (a, b) { return (b.dead ? 1 : 0) - (a.dead ? 1 : 0) || (tokenPos(a, st.fx).y - tokenPos(b, st.fx).y); });
     toks.filter(function (tk) { return tk.kind === 'enemy' && shown(tk); }).forEach(function (tk) { drawToken(g, tk, st); });
     if (fogOn) { drawFog(g, s, st.fogAlpha); drawKnown(g, s, st.fogAlpha); }
     toks.filter(function (tk) { return tk.kind !== 'enemy' && shown(tk); }).forEach(function (tk) { drawToken(g, tk, st); });

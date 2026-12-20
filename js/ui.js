@@ -4,7 +4,7 @@
   var M = window.RFModel, R = window.RFRender, Store = window.RFStore, C = M.CELL;
 
   var S = {
-    scene: null, mode: 'build', tool: 'brush', terrain: 1, brush: 1, objType: 'tuer', objRot: 0, objSize: 1, objW: 1, eraseMode: 'both', diagRot: 0, tokKind: 'player', tokColor: null,
+    scene: null, mode: 'build', tool: 'brush', terrain: 1, brush: 1, objType: 'tuer', objRot: 0, objSize: 1, objW: 1, eraseMode: 'both', diagRot: 0, objTo: null, tokKind: 'player', tokColor: null,
     rectBorder: false, sel: null, action: null, reach: null, path: null, pathLabel: '', view: { x: 0, y: 0, z: 1 }, pres: false, panel: false,
     penSeen: false, undo: [], redo: [], fx: {}, effects: [], anims: [], hover: null, rectPrev: null, atkStyle: 'melee', busy: false, menuTok: null,
     buildTool: 'brush', prevMode: 'build', pvTool: 'reveal', spell: { shape: 'single', sizes: { sphere: 6, cone: 4.5, line: 9, cube: 4.5 }, width: 1.5, fx: 'fire' },
@@ -123,7 +123,7 @@
     var sc = S.scene; if (!sc) return;
     var targets = null, area = null;
     if (aimActive()) { if (S.aim && S.area) { area = S.area; targets = new Set(S.areaHits || []); } }
-    else if (S.action && S.action.type === 'attack') { targets = new Set(); sc.tokens.forEach(function (t) { if (!t.dead && t.id !== S.action.tokId && !(S.pres && !M.tokenVisible(sc, t))) targets.add(t.id); }); }
+    else if (S.action && S.action.type === 'attack') { targets = new Set(); sc.tokens.forEach(function (t) { if (!t.dead && (t.lv | 0) === (sc.lv | 0) && t.id !== S.action.tokId && !(S.pres && !M.tokenVisible(sc, t))) targets.add(t.id); }); }
     var hc = null;
     if (S.hover && (S.mode === 'build' || S.mode === 'explore')) {
       if (S.tool === 'brush' || S.tool === 'erase' || isFogBrush()) { var n = S.brush, o = Math.floor((n - 1) / 2); hc = { x: S.hover.x - o, y: S.hover.y - o, s: n }; }
@@ -243,6 +243,7 @@
       });
       p.appendChild(h('div', { class: 'row' }, h('button', { class: 'btn', id: 'rotBtn', onclick: function () { S.objRot = (S.objRot + 1) & 3; renderPalette(); } }, icon('rotate', 20), 'Drehen ' + (S.objRot * 90) + '°'),
         S.objType === 'treppe' ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Länge'), seg([{ v: 1, l: '1' }, { v: 2, l: '2' }, { v: 3, l: '3' }, { v: 4, l: '4' }], S.objSize, function (v) { S.objSize = v; renderPalette(); })) : null,
+        (S.objType === 'treppe' && S.scene.levels) ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Führt zu'), seg([{ v: -1, l: 'kein Ziel' }].concat(S.scene.levels.map(function (l, i) { return { v: i, l: l.name }; })), S.objTo === null ? -1 : S.objTo, function (v) { S.objTo = v < 0 ? null : v; renderPalette(); })) : null,
         S.objType === 'treppe' ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Breite'), seg([{ v: 1, l: '1' }, { v: 2, l: '2' }], S.objW, function (v) { S.objW = v; renderPalette(); })) : null,
         (S.objType === 'baum' || S.objType === 'fels') ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Größe in Feldern'), seg([{ v: 1, l: '1' }, { v: 2, l: '2' }, { v: 3, l: '3' }, { v: 4, l: '4' }], S.objSize, function (v) { S.objSize = v; renderPalette(); })) : null, box));
     } else if (t === 'token') {
@@ -348,7 +349,7 @@
   function applyChrome() {
     var app = $('app');
     app.className = 'mode-' + S.mode + (S.pres ? ' pres' : '') + (S.panel && S.mode === 'combat' ? ' panel-open' : '');
-    renderHeader(); renderToolbar(); renderPalette(); renderViewBtns(); renderHud(); renderPanel(); renderFogFab();
+    renderHeader(); renderToolbar(); renderPalette(); renderViewBtns(); renderHud(); renderPanel(); renderFogFab(); renderLvbar();
     resize();
   }
   function setMode(m) {
@@ -384,7 +385,7 @@
     } else if (isFogBrush()) {
       n = S.brush; o = Math.floor((n - 1) / 2);
       for (y = cy - o; y < cy - o + n; y++) for (x = cx - o; x < cx - o + n; x++) if (M.fogSet(s, x, y, S.tool === 'reveal' ? 1 : S.tool === 'dim' ? 2 : S.tool === 'known' ? 3 : 0)) ch = true;
-    } else if (S.tool === 'object') { if (M.setObject(s, cx, cy, S.objType, S.objRot, S.objSize, S.objW)) ch = true; }
+    } else if (S.tool === 'object') { if (M.setObject(s, cx, cy, S.objType, S.objRot, S.objSize, S.objW, S.objTo)) ch = true; }
     return ch;
   }
   function line(a, b, fn) {
@@ -573,8 +574,64 @@
     t.x = tg.x; t.y = tg.y; delete S.fx[t.id];
     if (s.combat.active) t.moveLeft = Math.max(0, (t.moveLeft !== null ? t.moveLeft : t.speed) - cost);
     S.busy = false; touch(); renderPanel(); renderHud(); invalidate();
+    var so = M.stairsUnder(s, t);
+    if (so && (await askStairs(t, so))) return;
     if (S.mode === 'combat') openMenu(t);
   }
+  /* Treppe benutzen: nur diese Figur, alle Spieler oder bleiben. Gibt true zurück, wenn die Ebene gewechselt wurde. */
+  function askStairs(t, o) {
+    return new Promise(function (resolve) {
+      var s = S.scene, name = s.levels[o.to].name, done = false, go = function (all) {
+        var toks = all ? s.tokens.filter(function (k) { return k.kind === 'player' && !k.dead && (k.lv | 0) === (s.lv | 0); }) : [t];
+        if (toks.indexOf(t) < 0) toks.push(t);
+        M.takeStairs(s, toks, o); afterLevelSwitch(); toast(t.name + (all ? ' und die Gruppe' : '') + ' → ' + name); done = true; resolve(true);
+      };
+      modal('Treppe nach ' + name, h('p', null, dname(t) + ' steht auf einer Treppe. In die Ebene „' + name + '“ wechseln?'), [
+        { label: 'Bleiben', onclick: function () { done = true; resolve(false); } },
+        { label: 'Alle Spieler', onclick: function () { go(true); } },
+        { label: 'Nur ' + dname(t), kind: 'primary', onclick: function () { go(false); } }
+      ], { onClose: function () { if (!done) { done = true; resolve(false); } } });
+    });
+  }
+  /* ---------- Ebenen ---------- */
+  function afterLevelSwitch() {
+    S.undo = []; S.redo = []; S.sel = null; S.rectPrev = null; S.reach = null; S.path = null; S.area = null; S.areaHits = null;
+    closeMenu(); syncBgImage(); touch(); renderPalette(); renderPanel(); renderLvbar(); renderHud(); invalidate();
+  }
+  function gotoLevel(i) {
+    if (!M.switchLevel(S.scene, i)) return;
+    cancelAction(); afterLevelSwitch();
+  }
+  function renderLvbar() {
+    var old = $('lvbar'); if (old) old.remove();
+    var s = S.scene; if (!s || S.pres || (!s.levels && S.mode !== 'build')) return;
+    var bar = h('div', { id: 'lvbar' });
+    if (s.levels) s.levels.forEach(function (l, i) {
+      bar.appendChild(h('button', { class: 'lvchip', 'data-lv': i, 'aria-pressed': String(i === s.lv), onclick: function () { gotoLevel(i); } }, l.name));
+    });
+    if (S.mode === 'build') {
+      bar.appendChild(h('button', { class: 'lvchip add', id: 'lvAdd', title: 'Ebene hinzufügen', onclick: function () { var i = M.addLevel(s); if (i < 0) { toast('Mehr als 8 Ebenen sind nicht vorgesehen'); return; } renderLvbar(); gotoLevel(i); } }, icon('plus', 18), s.levels ? '' : 'Ebene'));
+      if (s.levels) bar.appendChild(h('button', { class: 'lvchip add', id: 'lvEdit', title: 'Ebenen bearbeiten', onclick: levelsDialog }, icon('edit', 18)));
+    }
+    stage.appendChild(bar);
+  }
+  function levelsDialog() {
+    var s = S.scene, body = h('div', { class: 'lvlist' });
+    function build() {
+      body.innerHTML = '';
+      s.levels.forEach(function (l, i) {
+        var inp = h('input', { type: 'text', value: l.name, maxlength: 24, 'aria-label': 'Name Ebene ' + (i + 1) });
+        inp.addEventListener('change', function () { l.name = inp.value.trim().slice(0, 24) || ('Ebene ' + (i + 1)); touch(); renderLvbar(); invalidate(); });
+        body.appendChild(h('div', { class: 'addrow' }, inp, h('button', { class: 'btn danger', disabled: s.levels.length < 2, 'aria-label': 'Ebene löschen', onclick: async function () {
+          if (!(await confirmBox('Ebene „' + l.name + '“ löschen?', 'Gelände, Objekte und Figuren dieser Ebene gehen verloren.', 'Löschen', true))) return;
+          M.removeLevel(s, i); afterLevelSwitch(); if (s.levels) build(); else { var m = $('modal'); m.innerHTML = ''; }
+        } }, icon('trash', 18))));
+      });
+    }
+    build();
+    modal('Ebenen', body, [{ label: 'Fertig', kind: 'primary' }]);
+  }
+
   function startAttack(t) {
     closeMenu(); S.action = { type: 'attack', tokId: t.id }; S.sel = t.id; renderHud(); invalidate();
   }
