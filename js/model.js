@@ -17,9 +17,12 @@
     { id: 9, key: 'strasse', name: 'Straße' },
     { id: 10, key: 'pfad', name: 'Pfad' },
     { id: 11, key: 'schraeg_nw', name: 'Schrägwand' }, { id: 12, key: 'schraeg_no', name: 'Schrägwand' },
-    { id: 13, key: 'schraeg_so', name: 'Schrägwand' }, { id: 14, key: 'schraeg_sw', name: 'Schrägwand' }
+    { id: 13, key: 'schraeg_so', name: 'Schrägwand' }, { id: 14, key: 'schraeg_sw', name: 'Schrägwand' },
+    { id: 15, key: 'fenster', name: 'Fenster' }, { id: 16, key: 'hoehle_wand', name: 'Höhlenwand' }, { id: 17, key: 'hoehle_boden', name: 'Höhlenboden' }
   ];
-  var CLIFF = 8, MAXT = 14, DIAG0 = 11; /* 11 bis 14: Schrägwand (Dreieck in einer Ecke), blockiert das ganze Feld */ /* Klippe blockiert wie eine Wand; Wald, Straße und Pfad sind begehbar */
+  var CLIFF = 8, MAXT = 17, DIAG0 = 11;
+  function isDiag(t) { return t >= 11 && t <= 14; }
+  function wallT(t) { return t === 6 || t === 8 || (t >= 11 && t <= 16); } /* 15 Fenster, 16 Höhlenwand */ /* 11 bis 14: Schrägwand (Dreieck in einer Ecke), blockiert das ganze Feld */ /* Klippe blockiert wie eine Wand; Wald, Straße und Pfad sind begehbar */
   var WALL = 6;
 
   var OBJECTS = [
@@ -66,7 +69,7 @@
     return {
       id: s.id, name: s.name, cols: s.cols, rows: s.rows, m: s.m, diag: s.diag, grid: s.grid,
       terrain: Array.prototype.map.call(s.terrain, function (v) { return v.toString(36); }).join(''), /* Basis 36: Ziffern und Buchstaben */
-      objects: s.objects.map(function (o) { var q = { x: o.x, y: o.y, t: o.t, r: o.r || 0, z: o.z || 1 }; if (o.closed) q.closed = true; return q; }),
+      objects: s.objects.map(function (o) { var q = { x: o.x, y: o.y, t: o.t, r: o.r || 0, z: o.z || 1 }; if (o.closed) q.closed = true; if (o.t === 'treppe' && (o.w || 1) > 1) q.w = o.w; return q; }),
       tokens: s.tokens.map(function (t) { return JSON.parse(JSON.stringify(t)); }),
       combat: { active: !!s.combat.active, round: s.combat.round, turnId: s.combat.turnId, start: s.combat.start },
       counters: { player: s.counters.player, enemy: s.counters.enemy, npc: s.counters.npc | 0 }, starts: s.starts.map(function (p) { return { x: p.x, y: p.y }; }), updated: s.updated,
@@ -89,7 +92,7 @@
     }
     s.objects = (d.objects || []).filter(function (o) {
       return o && o.x >= 0 && o.y >= 0 && o.x < cols && o.y < rows && OBJECTS.some(function (k) { return k.key === o.t; });
-    }).map(function (o) { return { x: o.x | 0, y: o.y | 0, t: o.t, r: (o.r | 0) & 3, z: (o.t === 'baum' || o.t === 'fels') ? clamp(o.z | 0 || 1, 1, 4) : 1, closed: o.t === 'tuer' && !!o.closed }; });
+    }).map(function (o) { return { x: o.x | 0, y: o.y | 0, t: o.t, r: (o.r | 0) & 3, z: (o.t === 'baum' || o.t === 'fels' || o.t === 'treppe') ? clamp(o.z | 0 || 1, 1, 4) : 1, w: o.t === 'treppe' ? clamp(o.w | 0 || 1, 1, 2) : 1, closed: o.t === 'tuer' && !!o.closed }; });
     s.tokens = (d.tokens || []).map(function (t) {
       return {
         id: t.id || uid(), kind: t.kind === 'enemy' ? 'enemy' : t.kind === 'npc' ? 'npc' : 'player', hidden: !!t.hidden, name: String(t.name || 'Figur'),
@@ -119,7 +122,7 @@
   function inBounds(s, x, y) { return x >= 0 && y >= 0 && x < s.cols && y < s.rows; }
   function terrainAt(s, x, y) { return inBounds(s, x, y) ? s.terrain[idx(s, x, y)] : 0; }
   /* Hindernis fürs Bewegen: Wand und Klippe */
-  function isWall(s, x, y) { var t = terrainAt(s, x, y); return t === WALL || t === CLIFF || t >= DIAG0 || doorClosed(s, x, y); }
+  function isWall(s, x, y) { var t = terrainAt(s, x, y); return wallT(t) || doorClosed(s, x, y); }
   /* Türen: Objekt 'tuer' mit closed=true sperrt das Feld; ältere Türen ohne Angabe sind offen. */
   function doorAt(s, x, y) { for (var i = 0; i < s.objects.length; i++) { var o = s.objects[i]; if (o.t === 'tuer' && o.x === x && o.y === y) return o; } return null; }
   function doorClosed(s, x, y) {
@@ -137,28 +140,42 @@
     for (i = 0; i < 2; i++) {
       if (!inBounds(s, x + nb[i][0], y + nb[i][1])) continue;
       t = terrainAt(s, x + nb[i][0], y + nb[i][1]);
-      if (t === 0 || t === WALL || t === CLIFF || t >= DIAG0) continue;
+      if (t === 0 || wallT(t)) continue;
       cnt[t] = (cnt[t] || 0) + 1; if (cnt[t] > bn) { bn = cnt[t]; best = t; }
     }
     return best;
   }
   function toggleDoor(s, o) { o.closed = !o.closed; s.dv = (s.dv | 0) + 1; return !!o.closed; }
 
+  /* Fenster: Glasscheibe quer zur Wandrichtung. 1 = Wand läuft waagerecht, 2 = senkrecht. */
+  function windowDir(s, x, y) {
+    var a = wallT(terrainAt(s, x - 1, y)) || wallT(terrainAt(s, x + 1, y));
+    var b = wallT(terrainAt(s, x, y - 1)) || wallT(terrainAt(s, x, y + 1));
+    return (a || !b) ? 1 : 2;
+  }
+  /* Fußabdruck eines Objekts in Feldern: Baum/Fels z x z; Treppe: Länge z in Blickrichtung, Breite w. */
+  function fp(o) {
+    var z = o.z || 1;
+    if (o.t === 'baum' || o.t === 'fels') return { w: z, h: z };
+    if (o.t === 'treppe') { var w = o.w || 1; return (o.r & 1) ? { w: z, h: w } : { w: w, h: z }; }
+    return { w: 1, h: 1 };
+  }
   function objectIndexAt(s, x, y) {
-    for (var i = 0; i < s.objects.length; i++) { var o = s.objects[i], z = o.z || 1; if (x >= o.x && x < o.x + z && y >= o.y && y < o.y + z) return i; }
+    for (var i = 0; i < s.objects.length; i++) { var o = s.objects[i], f = fp(o); if (x >= o.x && x < o.x + f.w && y >= o.y && y < o.y + f.h) return i; }
     return -1;
   }
-  function setObject(s, x, y, type, rot, size) {
+  function setObject(s, x, y, type, rot, size, width) {
     if (!inBounds(s, x, y)) return false;
-    var z = (type === 'baum' || type === 'fels') ? clamp(size | 0 || 1, 1, 4) : 1;
-    x = Math.min(x, s.cols - z); y = Math.min(y, s.rows - z); /* Fußabdruck bleibt auf der Karte */
+    var z = (type === 'baum' || type === 'fels' || type === 'treppe') ? clamp(size | 0 || 1, 1, 4) : 1;
+    var w = type === 'treppe' ? clamp(width | 0 || 1, 1, 2) : 1, f = fp({ t: type, r: rot & 3, z: z, w: w });
+    x = Math.min(x, s.cols - f.w); y = Math.min(y, s.rows - f.h); /* Fußabdruck bleibt auf der Karte */
     var i = objectIndexAt(s, x, y);
     if (i >= 0) {
       var o = s.objects[i];
-      if (o.t === type && o.r === (rot & 3) && (o.z || 1) === z && o.x === x && o.y === y) return false;
-      o.t = type; o.r = rot & 3; o.z = z; o.x = x; o.y = y; if (type !== 'tuer') o.closed = false; s.dv = (s.dv | 0) + 1; return true;
+      if (o.t === type && o.r === (rot & 3) && (o.z || 1) === z && (o.w || 1) === w && o.x === x && o.y === y) return false;
+      o.t = type; o.r = rot & 3; o.z = z; o.w = w; o.x = x; o.y = y; if (type !== 'tuer') o.closed = false; s.dv = (s.dv | 0) + 1; return true;
     }
-    s.objects.push({ x: x, y: y, t: type, r: rot & 3, z: z, closed: type === 'tuer' }); s.dv = (s.dv | 0) + 1; return true;
+    s.objects.push({ x: x, y: y, t: type, r: rot & 3, z: z, w: w, closed: type === 'tuer' }); s.dv = (s.dv | 0) + 1; return true;
   }
   function removeObject(s, x, y) {
     var i = objectIndexAt(s, x, y);
@@ -206,7 +223,7 @@
     s.fog.r = fr; s.fog.v++;
     s.starts = s.starts.filter(function (p) { return p.x < cols && p.y < rows; });
     s.terrain = t; s.cols = cols; s.rows = rows;
-    s.objects = s.objects.filter(function (o) { return o.x + (o.z || 1) <= cols && o.y + (o.z || 1) <= rows; });
+    s.objects = s.objects.filter(function (o) { var f = fp(o); return o.x + f.w <= cols && o.y + f.h <= rows; });
     s.tokens.forEach(function (k) { k.x = clamp(k.x, 0, cols - k.size); k.y = clamp(k.y, 0, rows - k.size); });
   }
 
@@ -453,7 +470,7 @@
   var api = {
     CELL: CELL, TERRAIN: TERRAIN, WALL: WALL, CLIFF: CLIFF, OBJECTS: OBJECTS, CONDITIONS: CONDITIONS, TOKEN_COLORS: TOKEN_COLORS,
     uid: uid, clamp: clamp, newScene: newScene, serialize: serialize, deserialize: deserialize,
-    idx: idx, inBounds: inBounds, terrainAt: terrainAt, isWall: isWall, doorAt: doorAt, diagFloor: diagFloor, toggleDoor: toggleDoor, DIAG0: DIAG0,
+    idx: idx, inBounds: inBounds, terrainAt: terrainAt, isWall: isWall, doorAt: doorAt, diagFloor: diagFloor, isDiag: isDiag, wallT: wallT, fp: fp, windowDir: windowDir, toggleDoor: toggleDoor, DIAG0: DIAG0,
     setObject: setObject, removeObject: removeObject, objectIndexAt: objectIndexAt, setTerrain: setTerrain,
     floodFill: floodFill, fillRect: fillRect, resize: resize,
     newToken: newToken, tokenLabel: tokenLabel, tokenAt: tokenAt, tokenById: tokenById, covers: covers,

@@ -46,3 +46,9 @@ Karten und Figuren liegen in IndexedDB des Browsers. Über **Karte-Name → Kart
 - **Schrägwand** (Pinsel → Schrägwand, mit „Drehen“ in vier Ecken): Dreieck in einer Feldecke, sperrt wie eine Wand das ganze Feld.
 - **Türen** haben den Zustand auf/zu. Geschlossene Türen sperren das Feld, offene nicht. In Kampf und Entdecken (auch in der Spieleransicht) öffnet bzw. schließt ein Antippen die Tür. Neu gesetzte Türen sind zunächst geschlossen; ältere Karten behalten offene Türen.
 - Der Boden unter einer Schrägwand passt sich automatisch an: Er übernimmt den Belag der beiden Nachbarfelder auf der offenen Seite (z. B. Gras neben Gras, sonst Stein).
+
+## Radierer, Fenster, Höhle, Treppe
+- **Radierer:** wählbar, was entfernt wird: Gelände, Objekte oder beides.
+- **Fenster** (Pinsel): Wandkachel mit Glasscheibe, richtet sich nach der Wandrichtung, blockiert wie eine Wand.
+- **Höhlenwand** und **Höhlenboden** (Pinsel): unebener dunkler Fels als Wand (blockiert) und rauer Steinboden.
+- **Treppe** (Objekte): Länge 1 bis 4 und Breite 1 bis 2 Felder, mit Stufen und Pfeil in Richtung „höher“; Drehen ändert die Richtung.

@@ -52,7 +52,35 @@
   var sprites = {};
   function drawSprite(id, v, fl) {
     var c = mk(SP, SP), g = c.getContext('2d'), r = mulberry(id * 977 + v * 131 + 5), S = SP, k, h, i;
-    if (id >= M.DIAG0) { /* Schrägwand: Steinboden mit Wanddreieck in einer Ecke */
+    if (id === 15) { /* Fenster: Wand mit Glasscheibe quer zur Wandrichtung (fl 1 waagerecht, 2 senkrecht) */
+      g.drawImage(drawSprite(6, v), 0, 0);
+      g.save(); if (fl === 2) { g.translate(S, 0); g.rotate(Math.PI / 2); }
+      g.fillStyle = '#9fcbdb'; g.strokeStyle = '#1c1409'; g.lineWidth = 5;
+      g.fillRect(S * .08, S * .34, S * .84, S * .32); g.strokeRect(S * .08, S * .34, S * .84, S * .32);
+      g.lineWidth = 3; g.beginPath(); g.moveTo(S * .5, S * .34); g.lineTo(S * .5, S * .66); g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(S * .16, S * .58); g.lineTo(S * .3, S * .42); g.moveTo(S * .58, S * .58); g.lineTo(S * .72, S * .42); g.stroke();
+      g.restore(); return c;
+    }
+    if (id === 16) { /* Höhlenwand: unebener dunkler Fels */
+      g.fillStyle = '#3a332b'; g.fillRect(0, 0, S, S);
+      for (i = 0; i < 9; i++) {
+        var bx = r() * S, by = r() * S, br = S * (.14 + r() * .16), tone = 60 + Math.floor(r() * 28);
+        g.fillStyle = 'rgb(' + tone + ',' + (tone - 8) + ',' + (tone - 18) + ')'; g.strokeStyle = 'rgba(20,14,8,.7)'; g.lineWidth = 3;
+        g.beginPath(); for (k = 0; k < 7; k++) { var an = k / 7 * 6.283, rr2 = br * (.7 + r() * .5); k ? g.lineTo(bx + Math.cos(an) * rr2, by + Math.sin(an) * rr2) : g.moveTo(bx + Math.cos(an) * rr2, by + Math.sin(an) * rr2); }
+        g.closePath(); g.fill(); g.stroke();
+      }
+      g.strokeStyle = 'rgba(15,10,5,.6)'; g.lineWidth = 2.5; for (i = 0; i < 3; i++) { g.beginPath(); var cx0 = r() * S, cy0 = r() * S; g.moveTo(cx0, cy0); g.lineTo(cx0 + (r() - .5) * S * .5, cy0 + (r() - .5) * S * .5); g.lineTo(cx0 + (r() - .5) * S * .7, cy0 + (r() - .5) * S * .7); g.stroke(); }
+      return c;
+    }
+    if (id === 17) { /* Höhlenboden: dunkler, rauer Stein */
+      g.fillStyle = '#7b7163'; g.fillRect(0, 0, S, S);
+      for (i = 0; i < 40; i++) { g.fillStyle = r() < .5 ? 'rgba(40,32,24,.22)' : 'rgba(210,200,180,.16)'; g.fillRect(r() * S, r() * S, S * (.04 + r() * .09), S * (.03 + r() * .07)); }
+      g.strokeStyle = 'rgba(30,24,16,.55)'; g.lineWidth = 2.5;
+      for (i = 0; i < 4; i++) { g.beginPath(); g.arc(r() * S, r() * S, S * (.02 + r() * .035), 0, 7); g.stroke(); }
+      g.beginPath(); g.moveTo(r() * S, r() * S); g.lineTo(r() * S, r() * S); g.stroke();
+      return c;
+    }
+    if (M.isDiag(id)) { /* Schrägwand: Steinboden mit Wanddreieck in einer Ecke */
       g.drawImage(drawSprite(fl || 1, v), 0, 0);
       var tri = [[[0, 0], [S, 0], [0, S]], [[0, 0], [S, 0], [S, S]], [[S, 0], [S, S], [0, S]], [[0, 0], [0, S], [S, S]]][id - M.DIAG0], dg = [[S, 0, 0, S], [0, 0, S, S], [S, 0, 0, S], [0, 0, S, S]][id - M.DIAG0];
       g.save(); g.beginPath(); tri.forEach(function (p, n) { n ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); }); g.closePath(); g.clip(); g.drawImage(drawSprite(6, v), 0, 0); g.restore();
@@ -160,7 +188,23 @@
   function previewSprite(id) { spriteFor(id, 0, 0); return sprites[id][0]; }
 
   /* ---------- Objekte (Einheitsquadrat, Mittelpunkt 0,0) ---------- */
+  /* Treppe: Länge l (Felder, Blickrichtung nach oben = höher), Breite w; Mittelpunkt 0,0, Einheit Feld. */
+  function drawStairs(g, l, w) {
+    var n = Math.max(3, Math.round(l * 4)), i, y0 = -l / 2, st = l / n, hw = w / 2 - .04;
+    g.save(); g.lineJoin = 'round'; g.lineCap = 'round';
+    for (i = 0; i < n; i++) { /* unten dunkler, oben heller */
+      var y = l / 2 - (i + 1) * st, lt = 150 + Math.round(i / (n - 1) * 70);
+      g.fillStyle = 'rgb(' + lt + ',' + (lt - 8) + ',' + (lt - 26) + ')'; g.fillRect(-hw, y, hw * 2, st + .005);
+      g.strokeStyle = 'rgba(28,20,9,.8)'; g.lineWidth = .03; g.beginPath(); g.moveTo(-hw, y); g.lineTo(hw, y); g.stroke();
+      g.strokeStyle = 'rgba(255,248,225,.45)'; g.lineWidth = .02; g.beginPath(); g.moveTo(-hw, y + st * .22); g.lineTo(hw, y + st * .22); g.stroke();
+    }
+    g.strokeStyle = INK; g.lineWidth = .07; g.beginPath(); g.moveTo(-hw, -l / 2 + .02); g.lineTo(-hw, l / 2 - .02); g.moveTo(hw, -l / 2 + .02); g.lineTo(hw, l / 2 - .02); g.stroke();
+    g.lineWidth = .045; g.beginPath(); g.moveTo(-hw, y0 + .02); g.lineTo(hw, y0 + .02); g.stroke();
+    g.fillStyle = INK; var ay = Math.min(l / 2 - .2, .16 * 0 + y0 + .34); g.beginPath(); g.moveTo(0, ay - .13); g.lineTo(.11, ay + .05); g.lineTo(-.11, ay + .05); g.closePath(); g.fill();
+    g.restore();
+  }
   function drawObject(g, t, rot, open) {
+    var i;
     g.save(); g.rotate((rot || 0) * Math.PI / 2);
     g.lineWidth = 0.055; g.strokeStyle = INK; g.lineJoin = 'round'; g.lineCap = 'round';
     function rr(x, y, w, h, rad) { g.beginPath(); g.moveTo(x + rad, y); g.arcTo(x + w, y, x + w, y + h, rad); g.arcTo(x + w, y + h, x, y + h, rad); g.arcTo(x, y + h, x, y, rad); g.arcTo(x, y, x + w, y, rad); g.closePath(); }
@@ -191,10 +235,7 @@
         [[-.14, .08, .3], [.16, .06, .28], [0, -.14, .32]].forEach(function (c) { g.beginPath(); g.arc(c[0], c[1], c[2], 0, 7); g.fill(); g.stroke(); });
         g.fillStyle = 'rgba(255,255,255,.14)'; g.beginPath(); g.arc(-.05, -.2, .13, 0, 7); g.fill();
         g.fillStyle = '#5a3b1c'; g.lineWidth = .03; g.beginPath(); g.arc(0, 0, .05, 0, 7); g.fill(); break;
-      case 'treppe':
-        g.fillStyle = '#cbc1a8'; g.lineWidth = .05; g.fillRect(-.45, -.45, .9, .9); g.strokeRect(-.45, -.45, .9, .9);
-        g.lineWidth = .035; g.beginPath(); for (var i = -3; i <= 3; i++) { g.moveTo(-.45, i * .12); g.lineTo(.45, i * .12); } g.stroke();
-        g.fillStyle = INK; g.beginPath(); g.moveTo(0, -.3); g.lineTo(.12, -.14); g.lineTo(-.12, -.14); g.closePath(); g.fill(); break;
+      case 'treppe': drawStairs(g, 1, 1); break;
       case 'fels':
         g.fillStyle = '#9b9689'; g.beginPath(); g.moveTo(-.34, .12); g.lineTo(-.2, -.26); g.lineTo(.12, -.32); g.lineTo(.36, -.04); g.lineTo(.24, .28); g.lineTo(-.14, .32); g.closePath(); g.fill(); g.stroke();
         g.lineWidth = .03; g.beginPath(); g.moveTo(-.2, -.26); g.lineTo(-.02, -.02); g.lineTo(.24, .28); g.moveTo(-.02, -.02); g.lineTo(.36, -.04); g.stroke(); break;
@@ -395,8 +436,8 @@
     var res = Math.max(6, Math.min(20, Math.floor(2048 / (Math.max(cols, rows) + 2)))), x, y, r = mulberry(5);
     var tile = mk(cols * res, rows * res), tg = tile.getContext('2d');
     for (y = 0; y < rows; y++) for (x = 0; x < cols; x++) {
-      var t = s.terrain[y * cols + x], px = x * res, py = y * res, dgn = t >= M.DIAG0 ? t - M.DIAG0 : -1;
-      if (dgn >= 0) t = M.diagFloor(s, x, y);
+      var t = s.terrain[y * cols + x], px = x * res, py = y * res, dgn = M.isDiag(t) ? t - M.DIAG0 : -1;
+      if (dgn >= 0) t = M.diagFloor(s, x, y); else if (t === 15 || t === 16) t = 6; else if (t === 17) t = 1;
       tg.fillStyle = KNOWN_COL[t] || KNOWN_COL[0]; tg.fillRect(px, py, res + 1, res + 1);
       if (dgn >= 0) {
         var tp = [[[0, 0], [1, 0], [0, 1]], [[0, 0], [1, 0], [1, 1]], [[1, 0], [1, 1], [0, 1]], [[0, 0], [0, 1], [1, 1]]][dgn];
@@ -472,7 +513,7 @@
     /* Gelände */
     for (y = y0; y <= y1; y++) for (x = x0; x <= x1; x++) {
       t = T[y * cols + x]; if (!t) continue;
-      g.drawImage(spriteFor(t, x, y, t >= M.DIAG0 ? M.diagFloor(s, x, y) : 0), x * C - .25, y * C - .25, C + .5, C + .5);
+      g.drawImage(spriteFor(t, x, y, M.isDiag(t) ? M.diagFloor(s, x, y) : t === 15 ? M.windowDir(s, x, y) : 0), x * C - .25, y * C - .25, C + .5, C + .5);
     }
     /* Schatten an Wänden (Tiefe) und Tintenränder */
     var dirs = [[0, -1, 0], [1, 0, 1], [0, 1, 2], [-1, 0, 3]];
@@ -508,7 +549,10 @@
     /* Objekte */
     for (var i = 0; i < s.objects.length; i++) {
       var o = s.objects[i]; if (o.x < x0 || o.x > x1 || o.y < y0 || o.y > y1) continue;
-      var oz = o.z || 1; g.save(); g.translate((o.x + oz / 2) * C, (o.y + oz / 2) * C); g.scale(C * oz, C * oz); drawObject(g, o.t, o.r, o.t === 'tuer' && !o.closed); g.restore();
+      var f = M.fp(o), oz = (o.t === 'baum' || o.t === 'fels') ? (o.z || 1) : 1; g.save(); g.translate((o.x + f.w / 2) * C, (o.y + f.h / 2) * C);
+      if (o.t === 'treppe') { g.scale(C, C); g.rotate((o.r || 0) * Math.PI / 2); drawStairs(g, o.z || 1, o.w || 1); }
+      else { g.scale(C * oz, C * oz); drawObject(g, o.t, o.r, o.t === 'tuer' && !o.closed); }
+      g.restore();
     }
     /* Bewegungsbereich */
     if (st.reach) {
@@ -526,7 +570,7 @@
       g.fillStyle = 'rgba(143,216,242,.22)'; g.fillRect(ax * C, ay * C, (bx - ax + 1) * C, (by - ay + 1) * C);
       g.strokeStyle = SPARK; g.lineWidth = 3; g.setLineDash([10, 7]); g.strokeRect(ax * C, ay * C, (bx - ax + 1) * C, (by - ay + 1) * C); g.setLineDash([]);
     }
-    if (st.hoverCell && st.showHover) { g.strokeStyle = 'rgba(44,35,25,.55)'; g.lineWidth = 2; g.strokeRect(st.hoverCell.x * C + 2, st.hoverCell.y * C + 2, C * (st.hoverCell.s || 1) - 4, C * (st.hoverCell.s || 1) - 4); }
+    if (st.hoverCell && st.showHover) { g.strokeStyle = 'rgba(44,35,25,.55)'; g.lineWidth = 2; g.strokeRect(st.hoverCell.x * C + 2, st.hoverCell.y * C + 2, C * (st.hoverCell.w || st.hoverCell.s || 1) - 4, C * (st.hoverCell.h || st.hoverCell.s || 1) - 4); }
     /* Weg-Vorschau */
     if (st.path && st.path.length) {
       var tk2 = st.reach.tok, sz2 = tk2.size / 2;

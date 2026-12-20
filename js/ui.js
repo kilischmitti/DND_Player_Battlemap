@@ -4,7 +4,7 @@
   var M = window.RFModel, R = window.RFRender, Store = window.RFStore, C = M.CELL;
 
   var S = {
-    scene: null, mode: 'build', tool: 'brush', terrain: 1, brush: 1, objType: 'tuer', objRot: 0, objSize: 1, diagRot: 0, tokKind: 'player', tokColor: null,
+    scene: null, mode: 'build', tool: 'brush', terrain: 1, brush: 1, objType: 'tuer', objRot: 0, objSize: 1, objW: 1, eraseMode: 'both', diagRot: 0, tokKind: 'player', tokColor: null,
     rectBorder: false, sel: null, action: null, reach: null, path: null, pathLabel: '', view: { x: 0, y: 0, z: 1 }, pres: false, panel: false,
     penSeen: false, undo: [], redo: [], fx: {}, effects: [], anims: [], hover: null, rectPrev: null, atkStyle: 'melee', busy: false, menuTok: null,
     buildTool: 'brush', prevMode: 'build', pvTool: 'reveal', spell: { shape: 'single', sizes: { sphere: 6, cone: 4.5, line: 9, cube: 4.5 }, width: 1.5, fx: 'fire' },
@@ -128,6 +128,7 @@
     if (S.hover && (S.mode === 'build' || S.mode === 'explore')) {
       if (S.tool === 'brush' || S.tool === 'erase' || isFogBrush()) { var n = S.brush, o = Math.floor((n - 1) / 2); hc = { x: S.hover.x - o, y: S.hover.y - o, s: n }; }
       else if (S.tool === 'object' && (S.objType === 'baum' || S.objType === 'fels')) { var oz = S.objSize || 1; hc = { x: Math.min(S.hover.x, S.scene.cols - oz), y: Math.min(S.hover.y, S.scene.rows - oz), s: oz }; }
+      else if (S.tool === 'object' && S.objType === 'treppe') { var sf = M.fp({ t: 'treppe', r: S.objRot, z: S.objSize, w: S.objW }); hc = { x: Math.min(S.hover.x, S.scene.cols - sf.w), y: Math.min(S.hover.y, S.scene.rows - sf.h), s: 1, w: sf.w, h: sf.h }; }
       else if (S.tool === 'object' || S.tool === 'fill' || S.tool === 'token') hc = { x: S.hover.x, y: S.hover.y, s: 1 };
     }
     R.render(g, {
@@ -140,8 +141,8 @@
   }
 
   /* ---------- Rückgängig ---------- */
-  function snapshot() { return { terrain: new Uint8Array(S.scene.terrain), objects: S.scene.objects.map(function (o) { return { x: o.x, y: o.y, t: o.t, r: o.r, z: o.z || 1, closed: !!o.closed }; }), fog: new Uint8Array(S.scene.fog.r), cols: S.scene.cols, rows: S.scene.rows }; }
-  function restore(snap) { if (snap.fog) { S.scene.fog.r = new Uint8Array(snap.fog); S.scene.fog.v++; } S.scene.terrain = new Uint8Array(snap.terrain); S.scene.objects = snap.objects.map(function (o) { return { x: o.x, y: o.y, t: o.t, r: o.r, z: o.z || 1, closed: !!o.closed }; }); }
+  function snapshot() { return { terrain: new Uint8Array(S.scene.terrain), objects: S.scene.objects.map(function (o) { return { x: o.x, y: o.y, t: o.t, r: o.r, z: o.z || 1, w: o.w || 1, closed: !!o.closed }; }), fog: new Uint8Array(S.scene.fog.r), cols: S.scene.cols, rows: S.scene.rows }; }
+  function restore(snap) { if (snap.fog) { S.scene.fog.r = new Uint8Array(snap.fog); S.scene.fog.v++; } S.scene.terrain = new Uint8Array(snap.terrain); S.scene.objects = snap.objects.map(function (o) { return { x: o.x, y: o.y, t: o.t, r: o.r, z: o.z || 1, w: o.w || 1, closed: !!o.closed }; }); }
   function pushUndo(snap) { S.undo.push(snap); if (S.undo.length > 60) S.undo.shift(); S.redo = []; renderHeader(); }
   function undo() {
     var sn = S.undo.pop(); if (!sn || sn.cols !== S.scene.cols || sn.rows !== S.scene.rows) { renderHeader(); return; }
@@ -219,11 +220,11 @@
     var t = S.tool;
     function terrainChips() {
       var box = h('div', { class: 'chips' });
-      M.TERRAIN.filter(function (x) { return x.id > 0 && x.id < M.DIAG0; }).forEach(function (x) {
+      M.TERRAIN.filter(function (x) { return x.id > 0 && !M.isDiag(x.id); }).forEach(function (x) {
         var cv2 = chipCanvas(function (gx, n) { gx.drawImage(R.previewSprite(x.id), 0, 0, n, n); });
         box.appendChild(h('button', { class: 'chip', 'data-terrain': x.id, 'aria-pressed': String(S.terrain === x.id), onclick: function () { S.terrain = x.id; renderPalette(); } }, cv2, h('span', null, x.name)));
       });
-      var dgId = M.DIAG0 + (S.diagRot | 0), dgOn = S.terrain >= M.DIAG0;
+      var dgId = M.DIAG0 + (S.diagRot | 0), dgOn = M.isDiag(S.terrain);
       box.appendChild(h('button', { class: 'chip', 'data-terrain': dgId, id: 'diagChip', 'aria-pressed': String(dgOn), onclick: function () { S.terrain = dgId; renderPalette(); } },
         chipCanvas(function (gx, n) { gx.drawImage(R.previewSprite(dgId), 0, 0, n, n); }), h('span', null, 'Schrägwand')));
       if (dgOn) box.appendChild(h('button', { class: 'btn', id: 'diagRot', onclick: function () { S.diagRot = ((S.diagRot | 0) + 1) & 3; S.terrain = M.DIAG0 + S.diagRot; renderPalette(); } }, icon('rotate', 20), 'Drehen'));
@@ -232,7 +233,7 @@
     function sizeSeg() { return h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Pinselgröße'), seg([{ v: 1, l: '1' }, { v: 2, l: '2' }, { v: 3, l: '3' }, { v: 5, l: '5' }], S.brush, function (v) { S.brush = v; })); }
     if (t === 'brush') p.appendChild(h('div', { class: 'row' }, terrainChips(), sizeSeg()));
     else if (t === 'fill') p.appendChild(h('div', { class: 'row' }, terrainChips(), h('span', { class: 'hintline' }, 'Fläche antippen')));
-    else if (t === 'erase') p.appendChild(h('div', { class: 'row' }, sizeSeg(), h('span', { class: 'hintline' }, 'Entfernt Gelände und Objekte')));
+    else if (t === 'erase') p.appendChild(h('div', { class: 'row' }, sizeSeg(), h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Entfernt'), seg([{ v: 'terrain', l: 'Gelände' }, { v: 'object', l: 'Objekte' }, { v: 'both', l: 'Beides' }], S.eraseMode, function (v) { S.eraseMode = v; renderPalette(); }))));
     else if (t === 'rect') p.appendChild(h('div', { class: 'row' }, terrainChips(), h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: S.rectBorder, onchange: function (e) { S.rectBorder = e.target.checked; } }), 'Mit Wandrand'), h('span', { class: 'hintline' }, 'Ziehen')));
     else if (t === 'object') {
       var box = h('div', { class: 'chips' });
@@ -241,6 +242,8 @@
         box.appendChild(h('button', { class: 'chip', 'data-obj': o.key, 'aria-pressed': String(S.objType === o.key), onclick: function () { S.objType = o.key; renderPalette(); } }, c2, h('span', null, o.name)));
       });
       p.appendChild(h('div', { class: 'row' }, h('button', { class: 'btn', id: 'rotBtn', onclick: function () { S.objRot = (S.objRot + 1) & 3; renderPalette(); } }, icon('rotate', 20), 'Drehen ' + (S.objRot * 90) + '°'),
+        S.objType === 'treppe' ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Länge'), seg([{ v: 1, l: '1' }, { v: 2, l: '2' }, { v: 3, l: '3' }, { v: 4, l: '4' }], S.objSize, function (v) { S.objSize = v; renderPalette(); })) : null,
+        S.objType === 'treppe' ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Breite'), seg([{ v: 1, l: '1' }, { v: 2, l: '2' }], S.objW, function (v) { S.objW = v; renderPalette(); })) : null,
         (S.objType === 'baum' || S.objType === 'fels') ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Größe in Feldern'), seg([{ v: 1, l: '1' }, { v: 2, l: '2' }, { v: 3, l: '3' }, { v: 4, l: '4' }], S.objSize, function (v) { S.objSize = v; renderPalette(); })) : null, box));
     } else if (t === 'token') {
       var cols = M.TOKEN_COLORS[S.tokKind], sw = h('div', { class: 'swatches' });
@@ -373,12 +376,15 @@
       n = S.brush; o = Math.floor((n - 1) / 2);
       for (y = cy - o; y < cy - o + n; y++) for (x = cx - o; x < cx - o + n; x++) {
         if (S.tool === 'brush') { if (M.setTerrain(s, x, y, S.terrain)) ch = true; }
-        else { if (M.setTerrain(s, x, y, 0)) ch = true; if (M.removeObject(s, x, y)) ch = true; }
+        else {
+          if (S.eraseMode !== 'object' && M.setTerrain(s, x, y, 0)) ch = true;
+          if (S.eraseMode !== 'terrain' && M.removeObject(s, x, y)) ch = true;
+        }
       }
     } else if (isFogBrush()) {
       n = S.brush; o = Math.floor((n - 1) / 2);
       for (y = cy - o; y < cy - o + n; y++) for (x = cx - o; x < cx - o + n; x++) if (M.fogSet(s, x, y, S.tool === 'reveal' ? 1 : S.tool === 'dim' ? 2 : S.tool === 'known' ? 3 : 0)) ch = true;
-    } else if (S.tool === 'object') { if (M.setObject(s, cx, cy, S.objType, S.objRot, S.objSize)) ch = true; }
+    } else if (S.tool === 'object') { if (M.setObject(s, cx, cy, S.objType, S.objRot, S.objSize, S.objW)) ch = true; }
     return ch;
   }
   function line(a, b, fn) {
