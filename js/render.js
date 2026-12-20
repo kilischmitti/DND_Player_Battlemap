@@ -337,7 +337,8 @@
     for (i = 0; i < s.fog.r.length; i++) if (s.fog.r[i] === 3) n++;
     if (!n) return null;
     for (i = 0; i < s.terrain.length; i++) sum = (sum * 31 + s.terrain[i] + 1) | 0;
-    var key = s.fog.v + ':' + sum, c = knownCache[s.id];
+    s.objects.forEach(function (ob) { sum = (sum * 31 + ob.x * 131 + ob.y * 7 + ob.t.length) | 0; });
+    var key = s.fog.v + ':' + sum + ':' + s.objects.length, c = knownCache[s.id];
     if (c && c.key === key && c.cols === cols && c.rows === rows) return c.canvas;
     var res = Math.max(6, Math.min(20, Math.floor(2048 / (Math.max(cols, rows) + 2)))), x, y, r = mulberry(5);
     var tile = mk(cols * res, rows * res), tg = tile.getContext('2d');
@@ -348,6 +349,21 @@
       else if (t === 4) { tg.strokeStyle = 'rgba(235,238,242,.55)'; tg.lineWidth = Math.max(1, res / 12); tg.beginPath(); tg.moveTo(px + res * .15, py + res * .35); tg.quadraticCurveTo(px + res * .35, py + res * .2, px + res * .5, py + res * .35); tg.quadraticCurveTo(px + res * .65, py + res * .5, px + res * .85, py + res * .35); tg.stroke(); }
       else if (t === 6) { tg.strokeStyle = 'rgba(0,0,0,.45)'; tg.lineWidth = 1; tg.strokeRect(px + .5, py + .5, res - 1, res - 1); }
     }
+    s.objects.forEach(function (ob) { /* nur Bäume und Felsen als graue Zeichen */
+      if (s.fog.r[ob.y * cols + ob.x] !== 3 || (ob.t !== 'baum' && ob.t !== 'fels')) return;
+      var ox = ob.x * res + res / 2, oy = ob.y * res + res / 2;
+      tg.save(); tg.translate(ox, oy);
+      if (ob.t === 'baum') {
+        tg.fillStyle = '#6b6c66'; tg.strokeStyle = '#3d3e3a'; tg.lineWidth = Math.max(1, res / 14);
+        tg.beginPath(); tg.arc(0, 0, res * .38, 0, 7); tg.fill(); tg.stroke();
+        tg.fillStyle = 'rgba(255,255,255,.22)'; tg.beginPath(); tg.arc(-res * .1, -res * .1, res * .18, 0, 7); tg.fill();
+      } else {
+        tg.fillStyle = '#85857f'; tg.strokeStyle = '#3d3e3a'; tg.lineWidth = Math.max(1, res / 14);
+        tg.beginPath(); tg.moveTo(-res * .36, res * .12); tg.lineTo(-res * .2, -res * .3); tg.lineTo(res * .12, -res * .38); tg.lineTo(res * .38, -res * .05); tg.lineTo(res * .26, res * .3); tg.lineTo(-res * .14, res * .34); tg.closePath(); tg.fill(); tg.stroke();
+        tg.strokeStyle = 'rgba(255,255,255,.3)'; tg.beginPath(); tg.moveTo(-res * .2, -res * .3); tg.lineTo(0, 0); tg.lineTo(res * .38, -res * .05); tg.stroke();
+      }
+      tg.restore();
+    });
     var mw = cols + 2, mh = rows + 2, m = mk(mw, mh), mg = m.getContext('2d'), id = mg.createImageData(mw, mh);
     for (y = 0; y < mh; y++) for (x = 0; x < mw; x++) {
       var cx = Math.max(0, Math.min(cols - 1, x - 1)), cy = Math.max(0, Math.min(rows - 1, y - 1));

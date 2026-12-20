@@ -37,4 +37,4 @@ Karten und Figuren liegen in IndexedDB des Browsers. Über **Karte-Name → Kart
 - **NPCs:** dritte Figurenart (kleiner Punkt), ohne automatische Initiative.
 - **Figur im Kampf hinzufügen:** Knopf „Figur“ in der Kampfleiste (auch in der Spieleransicht) oder im Reihenfolge-Panel. Gegner oder NPC, optional mit Initiative und versteckt, beliebig oft hintereinander setzen. NPCs sind Rauten.
 - **Reihenfolge-Leiste:** oben im Kampf, zeigt wer wann dran ist (nur sichtbare Figuren in der Spieleransicht). Antippen öffnet die Detailansicht mit Würfelwerten.
-- **Kartenwissen (Stufe „Bekannt“):** Im Reiter Entdecken oder in der Spieleransicht einpinseln. Zeigt nur eine flache Graustufenkarte aus Gelände und Mauern (Wand, Weg, Wiese, Wasser), ohne Objekte, Gegner oder NPCs. Die Spieler sehen so, was sie aus Erzählungen kennen.
+- **Kartenwissen (Stufe „Bekannt“):** Im Reiter Entdecken oder in der Spieleransicht einpinseln. Zeigt nur eine flache Graustufenkarte aus Gelände und Mauern (Wand, Weg, Wiese, Wasser), mit Bäumen und Felsen, sonst ohne Objekte, Gegner oder NPCs. Die Spieler sehen so, was sie aus Erzählungen kennen.
