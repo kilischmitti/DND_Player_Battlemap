@@ -44,11 +44,11 @@
     cols = clamp(Math.round(cols || 30), 5, 120); rows = clamp(Math.round(rows || 30), 5, 120);
     return {
       id: uid(), name: name || 'Neue Karte', cols: cols, rows: rows,
-      ft: 5, diag: 2, grid: true,
+      m: 1.5, diag: 2, grid: true,
       terrain: new Uint8Array(cols * rows), objects: [], tokens: [],
       combat: { active: false, round: 1, turnId: null, start: null },
       counters: { player: 0, enemy: 0 }, updated: Date.now(),
-      fog: { on: false, r: new Uint8Array(cols * rows), v: 0 }, /* r: 1 = aufgedeckt, 0 = verdeckt */
+      fog: { on: false, r: new Uint8Array(cols * rows), v: 0 }, /* r: 1 = aufgedeckt, 2 = schemenhaft (Gelände halbtransparent sichtbar, Gegner verborgen), 0 = verdeckt */
       bg: null /* Hintergrundbild: { imgId, w, h, x, y, s, op, on } */
     };
   }
@@ -56,7 +56,7 @@
   /* Speicherformat: Gelände als Ziffernfolge, alles andere als einfache Objekte. */
   function serialize(s) {
     return {
-      id: s.id, name: s.name, cols: s.cols, rows: s.rows, ft: s.ft, diag: s.diag, grid: s.grid,
+      id: s.id, name: s.name, cols: s.cols, rows: s.rows, m: s.m, diag: s.diag, grid: s.grid,
       terrain: Array.prototype.join.call(s.terrain, ''),
       objects: s.objects.map(function (o) { return { x: o.x, y: o.y, t: o.t, r: o.r || 0 }; }),
       tokens: s.tokens.map(function (t) { return JSON.parse(JSON.stringify(t)); }),
@@ -71,7 +71,7 @@
     var cols = clamp(+d.cols || 30, 5, 120), rows = clamp(+d.rows || 30, 5, 120);
     var s = newScene(d.name, cols, rows);
     s.id = d.id || s.id;
-    s.ft = +d.ft > 0 ? +d.ft : 5;
+    s.m = +d.m > 0 ? +d.m : (+d.ft > 0 ? Math.round(+d.ft * 0.3 * 100) / 100 : 1.5); /* ältere Karten speicherten Fuß (5 ft = 1,5 m) */
     s.diag = +d.diag === 1 ? 1 : 2;
     s.grid = d.grid !== false;
     var str = String(d.terrain || '');
@@ -99,7 +99,7 @@
     if (d.fog) {
       s.fog.on = !!d.fog.on;
       var fs = String(d.fog.r || '');
-      for (i = 0; i < s.fog.r.length; i++) s.fog.r[i] = fs.charCodeAt(i) === 49 ? 1 : 0;
+      for (i = 0; i < s.fog.r.length; i++) s.fog.r[i] = fs.charCodeAt(i) === 49 ? 1 : fs.charCodeAt(i) === 50 ? 2 : 0;
     }
     var b = d.bg;
     if (b && typeof b.imgId === 'string' && b.w > 0 && b.h > 0 && b.s > 0) s.bg = { imgId: b.imgId, w: +b.w, h: +b.h, x: +b.x || 0, y: +b.y || 0, s: +b.s, op: clamp(+b.op >= 0 ? +b.op : 1, 0, 1), on: b.on !== false };

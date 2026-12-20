@@ -314,7 +314,7 @@
     var mw = cols + 2, mh = rows + 2, m = mk(mw, mh), mg = m.getContext('2d'), id = mg.createImageData(mw, mh), x, y;
     for (y = 0; y < mh; y++) for (x = 0; x < mw; x++) {
       var cx = Math.max(0, Math.min(cols - 1, x - 1)), cy = Math.max(0, Math.min(rows - 1, y - 1));
-      id.data[(y * mw + x) * 4 + 3] = s.fog.r[cy * cols + cx] === 1 ? 0 : 255;
+      id.data[(y * mw + x) * 4 + 3] = (function (v) { return v === 1 ? 0 : v === 2 ? 105 : 255; })(s.fog.r[cy * cols + cx]);
     }
     mg.putImageData(id, 0, 0);
     var f = mk(mw * res, mh * res), fg = f.getContext('2d'), r = mulberry(11);

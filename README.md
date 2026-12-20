@@ -25,7 +25,9 @@ Karten und Figuren liegen in IndexedDB des Browsers. Über **Karte-Name → Kart
 
 ## Neu: Zauberflächen, Spieleransicht, Entdecken, Hintergrundbild
 
-- **Zauberflächen:** Kampf → Figur → Angriff → *Zauber* → Form (Kugel, Kegel, Linie, Würfel), Effekt und Größe in ft wählen, Fläche antippen oder ziehen, *Wirken*. Betroffene Figuren werden markiert und danach zur Auswahl „Besiegt“ aufgelistet.
+- **Zauberflächen:** Kampf → Figur → Angriff → *Zauber* → Form (Kugel, Kegel, Linie, Würfel), Effekt und Größe in Metern wählen (1 Feld = 1,5 m, einstellbar), Fläche antippen oder ziehen, *Wirken*. Betroffene Figuren werden markiert und danach zur Auswahl „Besiegt“ aufgelistet.
 - **Spieleransicht:** Knopf oben rechts. Beenden mit Rückfrage. Nebel ist dort undurchsichtig, Gegner im Nebel sind unsichtbar.
 - **Entdecken:** dritter Reiter. Nebel aktivieren, dann mit Pinsel oder Rechteck aufdecken.
 - **Bild:** Bauen → *Bild*. Bild laden, *Kalibrieren* (zwei Rasterkreuze antippen, Felderzahl angeben), Deckkraft einstellen.
+- **Nebel in der Spieleransicht:** kleiner, blasser Augen-Knopf unten links. Jeder Tipp schaltet weiter: Aufdecken, Schemenhaft, Verdecken, Aus. Schemenhafte Bereiche zeigen Gelände abgedunkelt, Gegner bleiben verborgen. Im Reiter *Entdecken* gibt es dafür das Werkzeug „Schemenhaft“.
+- **Einheiten:** alles in Metern, 1 Feld = 1,5 m (einstellbar). Ältere Karten werden automatisch umgerechnet.
