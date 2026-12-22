@@ -61,8 +61,8 @@ Karten und Figuren liegen in IndexedDB des Browsers. Über **Karte-Name → Kart
 - **Neue Ebene:** Nach „+ Ebene“ wählst du „Leer“ oder „Gelände übernehmen“. Beim Übernehmen kommen Wände, Böden und Treppen mit; Gegenstände, Figuren, Nebel und Startfelder bleiben leer. Die Treppen beider Ebenen verweisen automatisch aufeinander.
 - **Abgedunkelte Nachbarebenen:** Auf leeren Feldern der aktiven Ebene scheint das Gelände der anderen Ebenen abgedunkelt durch (z. B. das Erdgeschoss, wenn man oben ist). Im Ebenen-Dialog (Stift) markierst du eine Ebene als „Liegt über den anderen“ (Felsvorsprung): Solange sie nicht aktiv ist, liegt sie abgedunkelt über der aktiven Ebene; nach dem Wechsel ist stattdessen die untere abgedunkelt. Ist bei der abgedunkelten Ebene der Nebel an, erscheinen nur deren aufgedeckte Felder.
 
-## Große Beispielkarte
-In der Kartenbibliothek: **Große Beispielkarte** (64 × 32). Sie zeigt alle Kacheln (auch Schrägwände, Fenster, Höhle), alle Objekte, Bäume und Felsen in Größe 1 bis 4, Treppen in mehreren Größen, offene und geschlossene Türen, Startfelder, Spieler, Gegner, einen versteckten Gegner und einen NPC sowie drei Ebenen (Erdgeschoss, Obergeschoss, Felsvorsprung mit Außentreppe). Der Raum oben rechts hat vier Nebelstufen vorbereitet: Nebel in Entdecken einschalten, um sie zu sehen.
+## Testabenteuer
+In der Kartenbibliothek: **Testabenteuer** ("Das erloschene Leuchtfeuer", 64 × 44). Schneeküste mit Meer, Dorf mit Schenke und Keller, Schlucht mit drei Übergängen, Wald, Moor, Friedhof, Höhle und Leuchtturm mit zwei Obergeschossen, offene und versteckte Gegner. Ablauf für den Spielleiter: [ABENTEUER.md](ABENTEUER.md) (enthält Spoiler).
 
 ## Initiative automatisch hinten anhängen
 - Beim Hinzufügen von Figuren im Kampf ist „Automatisch hinten anhängen“ standardmäßig an: Jede neue Figur bekommt einen Wert unter dem bisher niedrigsten und steht damit am Ende der Reihenfolge. Abschalten, um selbst einen Wert einzugeben.

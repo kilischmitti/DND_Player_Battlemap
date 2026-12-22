@@ -1245,7 +1245,7 @@
     body.appendChild(h('div', { class: 'libbtns' },
       h('button', { class: 'btn primary', id: 'newScene', onclick: function () { api.close(); newSceneDialog(); } }, icon('plus', 20), 'Neue Karte'),
       h('button', { class: 'btn', id: 'sampleBtn', onclick: async function () { api.close(); await saveNow(); S.scene = buildSample(); await saveNow(); sceneChanged(); } }, icon('map', 20), 'Beispielkarte'),
-      h('button', { class: 'btn', id: 'showcaseBtn', onclick: async function () { api.close(); await saveNow(); S.scene = buildShowcase(); await saveNow(); sceneChanged(); } }, icon('map', 20), 'Große Beispielkarte'),
+      h('button', { class: 'btn', id: 'showcaseBtn', onclick: async function () { api.close(); await saveNow(); S.scene = window.buildAdventure(M); await saveNow(); sceneChanged(); } }, icon('map', 20), 'Testabenteuer'),
       h('button', { class: 'btn', onclick: function () { file.click(); } }, icon('upload', 20), 'Importieren'),
       h('button', { class: 'btn', onclick: function () { exportScenes(all, 'kriegsrat-sicherung.json'); } }, icon('download', 20), 'Alle sichern'), file));
     api = modal('Karten', body, [{ label: 'Schließen' }], { wide: true });
@@ -1288,74 +1288,6 @@
   }
 
   /* Beispielkarte: kleine Schenke mit Gang und Wiese */
-  /* Große Beispielkarte 64 x 32: zeigt jede Kachel, jedes Objekt und jede Ebenenfunktion einmal. */
-  function buildShowcase() {
-    var s = M.newScene('Beispiel: Alle Funktionen', 64, 32), W_ = M.WALL, x, y, tok;
-    function T(x, y, t) { M.setTerrain(s, x, y, t); }
-    function O(t, x, y, r, z, w, to) { M.setObject(s, x, y, t, r || 0, z || 1, w || 1, to); }
-    function openDoor(x, y) { var i = M.objectIndexAt(s, x, y); s.objects[i].closed = false; }
-    function box(x1, y1, x2, y2, floor) { M.fillRect(s, x1, y1, x2, y2, floor, true); }
-    /* Wiese, Bach, Brücke, Erde, Wald, Klippenhügel, Straße, Pfad */
-    M.fillRect(s, 1, 14, 42, 30, 3, false);
-    M.fillRect(s, 23, 14, 25, 30, 4, false); M.fillRect(s, 23, 21, 25, 22, 2, false);
-    M.fillRect(s, 1, 15, 6, 19, 5, false);
-    M.fillRect(s, 28, 15, 36, 20, 7, false);
-    M.fillRect(s, 34, 24, 41, 29, 8, false);
-    M.fillRect(s, 1, 21, 22, 22, 9, false);
-    M.fillRect(s, 26, 22, 42, 22, 10, false); M.fillRect(s, 8, 23, 8, 29, 10, false);
-    /* Haus: Holz und Stein, Fenster, Türen, Treppe nach oben */
-    box(1, 1, 17, 12, 2); M.fillRect(s, 2, 2, 6, 5, 1, false);
-    T(5, 1, 15); T(11, 1, 15); T(17, 5, 15);
-    T(6, 12, 1); O('tuer', 6, 12, 0); T(12, 12, 1); O('tuer', 12, 12, 0); openDoor(12, 12);
-    O('treppe', 3, 8, 0, 3, 1);
-    [['feuer', 3, 3], ['tisch', 9, 4], ['tisch', 11, 8], ['fass', 14, 3], ['fass', 15, 3], ['truhe', 15, 10], ['bett', 14, 9], ['saeule', 8, 7], ['saeule', 13, 7]].forEach(function (o) { O(o[0], o[1], o[2]); });
-    /* Achteckiger Raum mit Schrägwänden */
-    box(19, 1, 29, 12, 1);
-    T(20, 2, 11); T(28, 2, 12); T(28, 11, 13); T(20, 11, 14);
-    T(24, 1, 15); T(24, 12, 1); O('tuer', 24, 12, 0); T(19, 6, 1); O('tuer', 19, 6, 1); openDoor(19, 6);
-    [['saeule', 23, 5], ['saeule', 25, 5], ['saeule', 23, 8], ['saeule', 25, 8], ['feuer', 24, 7], ['truhe', 21, 4]].forEach(function (o) { O(o[0], o[1], o[2]); });
-    /* Höhle: unregelmäßige Wand, rauer Boden, Eingang nach Süden */
-    M.fillRect(s, 31, 1, 41, 12, 16, false);
-    for (y = 2; y <= 11; y++) for (x = 32; x <= 40; x++) { var dx = (x - 36) / 4.6, dy = (y - 6.5) / 5.2; if (dx * dx + dy * dy < 1 + ((x * 7 + y * 3) % 3) * .08 - .12) T(x, y, 17); }
-    T(36, 12, 17); T(36, 13, 17); T(35, 12, 17); T(37, 12, 17);
-    O('fels', 34, 4, 0, 1); O('fels', 38, 8, 0, 2);
-    /* Bäume und Felsen in Größe 1 bis 4 */
-    [[2, 25, 1], [4, 25, 2], [7, 25, 3], [11, 24, 4]].forEach(function (b) { O('baum', b[0], b[1], 0, b[2]); });
-    [[16, 28, 1], [18, 27, 2], [28, 25, 3], [30, 26, 4]].forEach(function (b) { O('fels', b[0], b[1], 0, b[2]); });
-    /* Treppenvarianten im Freien */
-    O('treppe', 12, 16, 0, 2, 1); O('treppe', 15, 16, 1, 3, 2); O('treppe', 19, 16, 2, 1, 1);
-    /* Felsvorsprung (Ebene 3) mit Steintreppe außen */
-    M.fillRect(s, 47, 16, 58, 23, 8, false);
-    /* Nebel-Raum rechts oben: vier Stufen nebeneinander */
-    box(43, 1, 62, 12, 1);
-    s.fog.r.fill(1);
-    for (y = 2; y <= 11; y++) for (x = 44; x <= 61; x++) { var up = y <= 6, lf = x <= 52; s.fog.r[y * 64 + x] = up ? (lf ? 1 : 2) : (lf ? 3 : 0); }
-    [['tisch', 46, 3], ['truhe', 58, 3], ['saeule', 48, 9], ['fass', 57, 9]].forEach(function (o) { O(o[0], o[1], o[2]); });
-    /* Startfelder und Figuren */
-    [[2, 16], [3, 16], [2, 17], [3, 17]].forEach(function (p) { M.toggleStart(s, p[0], p[1]); });
-    [[2, 16], [3, 16], [2, 17], [3, 17]].forEach(function (p) { s.tokens.push(M.newToken(s, 'player', p[0], p[1])); });
-    [[20, 25], [21, 26], [31, 17]].forEach(function (p, i) { tok = M.newToken(s, 'enemy', p[0], p[1]); if (i === 2) tok.hidden = true; s.tokens.push(tok); });
-    s.tokens.push(M.newToken(s, 'npc', 10, 22));
-    tok = M.newToken(s, 'enemy', 46, 5); s.tokens.push(tok);
-    /* Ebene 2: Obergeschoss (Gelände übernommen, nur das Haus), Ebene 3: Felsvorsprung */
-    M.addLevel(s, 'Obergeschoss', true);
-    M.switchLevel(s, 1);
-    for (y = 0; y < 32; y++) for (x = 0; x < 64; x++) if (x > 18 || y > 13) T(x, y, 0);
-    s.objects = s.objects.filter(function (o) { return o.t === 'treppe'; });
-    [['bett', 14, 3], ['bett', 15, 3], ['truhe', 8, 3], ['tisch', 11, 7], ['fass', 4, 10]].forEach(function (o) { O(o[0], o[1], o[2]); });
-    M.addLevel(s, 'Felsvorsprung', false);
-    s.levels[2].over = true;
-    M.switchLevel(s, 2);
-    M.fillRect(s, 44, 16, 58, 24, 1, false); M.fillRect(s, 56, 16, 58, 24, 8, false);
-    M.fillRect(s, 44, 16, 58, 16, 8, false);
-    O('treppe', 44, 24, 1, 3, 1, 0);
-    [['fels', 50, 19, 0, 2], ['baum', 54, 21, 0, 2], ['feuer', 49, 22], ['truhe', 52, 18]].forEach(function (o) { O(o[0], o[1], o[2], o[3], o[4]); });
-    M.switchLevel(s, 0);
-    O('treppe', 44, 24, 1, 3, 1, 2);
-    s.counters.player = 4; s.counters.enemy = 4; s.counters.npc = 1;
-    return s;
-  }
-
   function buildSample() {
     var s = M.newScene('Beispiel: Schenke und Wiese', 30, 30), T = M.TERRAIN, W_ = M.WALL;
     M.fillRect(s, 3, 3, 16, 13, 2, true);                       /* Schenke (Holz) */
@@ -1546,7 +1478,7 @@
     if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(function () { /* offline-Cache optional */ });
   }
 
-  window.RF = { S: S, M: M, boot: boot, fit: fit, saveNow: saveNow, loadShowcase: function () { S.scene = buildShowcase(); sceneChanged(); touch(); }, loadSample: function () { S.scene = buildSample(); sceneChanged(); touch(); },
+  window.RF = { S: S, M: M, boot: boot, fit: fit, saveNow: saveNow, loadShowcase: function () { S.scene = window.buildAdventure(M); sceneChanged(); touch(); }, loadSample: function () { S.scene = buildSample(); sceneChanged(); touch(); },
     startMove: startMove, startAttack: startAttack, confirmMove: confirmMove, playAttack: playAttack, setDead: setDead, startCombat: startCombat, nextTurn: nextTurn, setMode: setMode, setTool: setTool, cellAt: cellAt, toScreen: toScreen, openLibrary: openLibrary, openSettings: openSettings, tokenEdit: tokenEdit, conditionsDialog: conditionsDialog, anim: anim };
   document.addEventListener('DOMContentLoaded', boot);
 })();

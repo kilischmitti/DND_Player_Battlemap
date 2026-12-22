@@ -601,7 +601,7 @@
 
   function startCombat(s) {
     /* Gewürfelt wird nur für sichtbare Spieler und Gegner; Verborgene bekommen ihren Wert, wenn sie ins Spiel kommen. */
-    s.tokens.forEach(function (t) { if (!t.dead && t.init === null && t.kind !== 'npc' && tokenVisible(s, t)) rollInit(t); });
+    s.tokens.forEach(function (t) { if (!t.dead && t.init === null && t.kind !== 'npc' && (t.kind === 'player' || (t.lv | 0) === (s.lv | 0)) && tokenVisible(s, t)) rollInit(t); });
     var order = initOrder(s);
     if (!order.length) return false;
     s.combat.active = true; s.combat.round = 1; s.combat.turnId = order[0].id;
@@ -758,7 +758,8 @@
     var from = s.lv, to = o.to;
     toks.forEach(function (t) { t.lv = to; });
     switchLevel(s, to);
-    var cp = null; s.objects.forEach(function (q) { if (!cp && q.t === 'treppe' && q.to === from) cp = q; });
+    var cp = null, best = Infinity; /* bei mehreren Treppen die nächstgelegene Gegentreppe */
+    s.objects.forEach(function (q) { var d = Math.abs(q.x - o.x) + Math.abs(q.y - o.y); if (q.t === 'treppe' && q.to === from && d < best) { cp = q; best = d; } });
     toks.forEach(function (t) {
       var sx = cp ? cp.x : t.x, sy = cp ? cp.y : t.y, spot = findSpot(s, sx, sy, t.size, t.id);
       if (spot) { t.x = spot.x; t.y = spot.y; } else { t.x = sx; t.y = sy; }
