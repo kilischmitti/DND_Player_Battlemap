@@ -474,6 +474,14 @@
     confirmBox(title, text, hang && b.up ? 'Kappen' : 'Ja', !!b.up).then(function (ok) { if (!ok) return; var sn = snapshot(); M.toggleBridge(s, b); pushUndo(sn); touch(); invalidate(); });
     return true;
   }
+  /* Brüchige Wand antippen: durchbrechen, zurück bleibt Schutt */
+  function tryWall(cell) {
+    var s = S.scene; if (!M.isBrittle(M.terrainAt(s, cell.x, cell.y))) return false;
+    confirmBox('Wand durchbrechen?', 'Das Feld wird begehbar. Die Änderung sehen auch die Spieler.', 'Durchbrechen').then(function (ok) {
+      if (!ok) return; var sn = snapshot(); if (M.setTerrain(s, cell.x, cell.y, 32)) { pushUndo(sn); sight(); touch(); invalidate(); }
+    });
+    return true;
+  }
   /* Baum antippen: fällen und als Brücke nutzen */
   function tryTree(cell) {
     var s = S.scene, i = M.objectIndexAt(s, cell.x, cell.y); if (i < 0 || (s.objects[i].t !== 'baum' && s.objects[i].t !== 'tanne')) return false;
@@ -1406,7 +1414,7 @@
       if (S.action && S.action.type === 'attack') { onAttackTap(cell); return; }
       var t = M.tokenAt(s, cell.x, cell.y);
       if (t && S.pres && !M.tokenVisible(s, t)) t = null;
-      if (!t && (tryDoor(cell) || tryBridge(cell) || tryTree(cell))) { invalidate(); return; }
+      if (!t && (tryDoor(cell) || tryBridge(cell) || tryTree(cell) || tryWall(cell))) { invalidate(); return; }
       if (t) { openMenu(t); } else { S.sel = null; }
       invalidate(); return;
     }
@@ -1415,7 +1423,7 @@
       var snap = snapshot(); if (M.floodFill(s, cell.x, cell.y, S.terrain)) { pushUndo(snap); touch(); invalidate(); }
     } else if (S.tool === 'token') {
       var tk = M.tokenAt(s, cell.x, cell.y); if (tk) tokenEdit(tk); else placeToken(cell);
-    } else if (S.tool === 'hand') { var t2 = M.tokenAt(s, cell.x, cell.y); if (t2) tokenEdit(t2); else if (!(S.mode === 'build' && objectDialog(cell))) { if (!tryDoor(cell) && !tryBridge(cell)) tryTree(cell); } }
+    } else if (S.tool === 'hand') { var t2 = M.tokenAt(s, cell.x, cell.y); if (t2) tokenEdit(t2); else if (!(S.mode === 'build' && objectDialog(cell))) { if (!tryDoor(cell) && !tryBridge(cell) && !tryTree(cell)) tryWall(cell); } }
   }
 
   function onKey(e) {

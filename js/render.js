@@ -213,6 +213,26 @@
     return c;
   }
   /* Dünne Wand: Boden je Ecke wie das Nachbarfeld, darüber ein schmaler Mauerstreifen. */
+  function drawCracks(g, px, py, w) {
+    g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+    function crack(col, lw, off) { g.strokeStyle = col; g.lineWidth = lw * w; g.beginPath();
+      [[.5, .08, .43, .28, .56, .42, .46, .6, .55, .76, .48, .93], [.56, .42, .72, .5, .86, .46], [.46, .6, .3, .66, .14, .6]].forEach(function (l) { for (var k = 0; k < l.length; k += 2) g[k ? 'lineTo' : 'moveTo'](px + l[k] * C + off, py + l[k + 1] * C + off); }); g.stroke(); }
+    crack('rgba(255,236,200,.7)', 1, 2); crack('#120c06', 1, 0); g.restore();
+  }
+  /* Schutt: Boden wie nebenan, darauf Mauerbrocken */
+  function drawRubble(g, x, y, info) {
+    var px = x * C, py = y * C, h = C / 2, r = mulberry((x * 73 + y * 179 + 11) | 0);
+    [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(function (p, k) {
+      var f = info.q[k] || 1, sp = spriteFor(f, x, y, f === 15 ? 1 : 0), sw = sp.width / 2;
+      g.drawImage(sp, p[0] * sw, p[1] * sw, sw, sw, px + p[0] * h - .25, py + p[1] * h - .25, h + .5, h + .5);
+    });
+    for (var i = 0; i < 11; i++) {
+      var cx = px + C * (.14 + r() * .72), cy = py + C * (.14 + r() * .72), rad = C * (.04 + r() * (i < 4 ? .11 : .05));
+      g.fillStyle = ['#6b5d4a', '#857661', '#54483a'][i % 3]; g.strokeStyle = INK; g.lineWidth = 1.6; g.beginPath();
+      for (var k = 0; k < 6; k++) { var a = k / 6 * 6.283 + r(), q = rad * (.7 + r() * .6); g[k ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * q, cy + Math.sin(a) * q); }
+      g.closePath(); g.fill(); g.stroke();
+    }
+  }
   function drawThin(g, x, y, wall, info, door) {
     var px = x * C, py = y * C, h = C / 2, T = C * .13;
     [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(function (p, k) {
@@ -229,7 +249,7 @@
     g.save(); g.fillStyle = INK; rects.forEach(function (r) { g.fillRect(r[0] - (r[0] > px ? 2.5 : 0), r[1] - (r[1] > py ? 2.5 : 0), r[2] + (r[0] > px ? 2.5 : 0) + (r[0] + r[2] < px + C ? 2.5 : 0), r[3] + (r[1] > py ? 2.5 : 0) + (r[1] + r[3] < py + C ? 2.5 : 0)); });
     g.beginPath(); rects.forEach(function (r) { g.rect(r[0], r[1], r[2], r[3]); }); g.clip();
     g.drawImage(spriteFor(wall === 29 ? 16 : 6, x, y), px - .25, py - .25, C + .5, C + .5);
-    g.fillStyle = 'rgba(255,235,200,.14)'; g.fillRect(px, py, C, C); g.restore();
+    g.fillStyle = 'rgba(255,235,200,.14)'; g.fillRect(px, py, C, C); if (wall === 31) drawCracks(g, px, py, 2.6); g.restore();
   }
   function spriteFor(id, x, y, fl) {
     var key = fl && fl !== 1 ? id + '_' + fl : id;
@@ -237,7 +257,9 @@
     return sprites[key][Math.floor(hash(x, y, id) * 3)];
   }
   function previewSprite(id) {
-    if (M.isThin(id)) { var c = mk(C, C), g = c.getContext('2d'); drawThin(g, 0, 0, id, { n: false, e: true, s: false, w: true, q: [1, 1, 3, 3] }); return c; }
+    if (M.isThin(id) || id === 30 || id === 32) { var c = mk(C, C), g = c.getContext('2d'), inf = { n: false, e: true, s: false, w: true, q: [1, 1, 3, 3] };
+      if (id === 30) { g.drawImage(spriteFor(6, 0, 0), 0, 0, C, C); drawCracks(g, 0, 0, 4.5); } else if (id === 32) drawRubble(g, 0, 0, { q: [1, 1, 1, 1] }); else drawThin(g, 0, 0, id, inf);
+      return c; }
     spriteFor(id, 0, 0); return sprites[id][0];
   }
 
@@ -578,7 +600,7 @@
     var tile = mk(cols * res, rows * res), tg = tile.getContext('2d');
     for (y = 0; y < rows; y++) for (x = 0; x < cols; x++) {
       var t = s.terrain[y * cols + x], px = x * res, py = y * res, dgn = M.isDiag(t) ? t - M.DIAG0 : -1;
-      if (dgn >= 0) t = M.diagFloor(s, x, y); else if (t === 15 || t === 16) t = 6; else if (t === 17) t = 1;
+      if (dgn >= 0) t = M.diagFloor(s, x, y); else if (t === 15 || t === 16) t = 6; else if (t === 17) t = 1; else if (t === 30) t = 6; else if (t === 32) t = 26;
       var thin = M.isThin(t) ? M.thinInfo(s, x, y) : null; if (thin) t = thin.q[0] || thin.q[2] || 1;
       tg.fillStyle = KNOWN_COL[t] || KNOWN_COL[0]; tg.fillRect(px, py, res + 1, res + 1);
       if (dgn >= 0) {
@@ -664,12 +686,14 @@
     });
     function ghostDraw(gh, x, y, ii) {
       var gt = gh.T[ii]; if (!gt || (gh.fr && gh.fr[ii] === 0)) return;
-      if (M.isThin(gt)) drawThin(g, x, y, gt, M.thinInfo(gh.f, x, y)); else g.drawImage(spriteFor(gt, x, y, M.isDiag(gt) ? M.diagFloor(gh.f, x, y) : gt === 15 ? M.windowDir(gh.f, x, y) : 0), x * C - .25, y * C - .25, C + .5, C + .5);
+      if (gt === 30) { g.drawImage(spriteFor(6, x, y), x * C - .25, y * C - .25, C + .5, C + .5); drawCracks(g, x * C, y * C, 3.4); } else if (gt === 32) drawRubble(g, x, y, M.thinInfo(gh.f, x, y)); else if (M.isThin(gt)) drawThin(g, x, y, gt, M.thinInfo(gh.f, x, y)); else g.drawImage(spriteFor(gt, x, y, M.isDiag(gt) ? M.diagFloor(gh.f, x, y) : gt === 15 ? M.windowDir(gh.f, x, y) : 0), x * C - .25, y * C - .25, C + .5, C + .5);
       g.fillStyle = 'rgba(10,8,22,.58)'; g.fillRect(x * C - .25, y * C - .25, C + .5, C + .5);
     }
     for (y = y0; y <= y1; y++) for (x = x0; x <= x1; x++) {
       t = T[y * cols + x];
       if (!t) { for (gi = 0; gi < ghosts.length; gi++) if (!ghosts[gi].over) ghostDraw(ghosts[gi], x, y, y * cols + x); continue; }
+      if (t === 30) { g.drawImage(spriteFor(6, x, y), x * C - .25, y * C - .25, C + .5, C + .5); drawCracks(g, x * C, y * C, 3.4); continue; }
+      if (t === 32) { drawRubble(g, x, y, M.thinInfo(s, x, y)); continue; }
       if (M.isThin(t)) { drawThin(g, x, y, t, M.thinInfo(s, x, y), !!M.doorAt(s, x, y)); continue; }
       g.drawImage(spriteFor(t, x, y, M.isDiag(t) ? M.diagFloor(s, x, y) : t === 15 ? M.windowDir(s, x, y) : 0), x * C - .25, y * C - .25, C + .5, C + .5);
     }
@@ -681,7 +705,7 @@
       var px = x * C, py = y * C;
       for (var d = 0; d < 4; d++) {
         var nx = x + dirs[d][0], ny = y + dirs[d][1], nt = M.terrainAt(s, nx, ny), inb = M.inBounds(s, nx, ny);
-        if (t !== M.WALL && nt === M.WALL) {
+        if (t !== M.WALL && t !== 30 && (nt === M.WALL || nt === 30)) {
           var sh = C * .26, gr;
           if (d === 0) { gr = g.createLinearGradient(0, py, 0, py + sh); gr.addColorStop(0, 'rgba(25,16,6,.42)'); gr.addColorStop(1, 'rgba(25,16,6,0)'); g.fillStyle = gr; g.fillRect(px, py, C, sh); }
           else if (d === 2) { gr = g.createLinearGradient(0, py + C, 0, py + C - sh); gr.addColorStop(0, 'rgba(25,16,6,.42)'); gr.addColorStop(1, 'rgba(25,16,6,0)'); g.fillStyle = gr; g.fillRect(px, py + C - sh, C, sh); }

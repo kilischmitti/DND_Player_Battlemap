@@ -76,6 +76,7 @@ In der Kartenbibliothek: **Große Beispielkarte** (64 × 32). Sie zeigt alle Kac
 - **Statuen-Arten:** Rüstung, Drache, Steinstatue, Eisenstatue.
 - **Dekoration:** Kutsche, Karren, Schlitten, Boot, Zelt, Marktstand, Wegweiser, Ruine, Zaun, Kisten, Amboss, Kessel, Schneetanne, Busch, Baumstumpf, Kristalle, Pilze, Grabstein, Skelett. Objekte versperren keine Felder. Die Palette ist in Bereiche unterteilt.
 - **Dünne Wände (Stein, Höhle):** verbinden sich selbst, der Boden daneben bleibt sichtbar. Das ganze Feld ist gesperrt; eine Tür darauf öffnet es.
+- **Brüchige Wände (dick und dünn):** haben Risse. Im Kampf oder mit der Hand antippen, dann liegt dort begehbarer Schutt.
 - **Brücken:** Hängebrücke (kappbar), magische Brücke und Baumstamm (entstehen erst). Im Kampf oder mit der Hand antippen. Auch jeder platzierte Baum lässt sich antippen und als Brücke fällen (gerade, bis 8 Felder).
 - **Treppen und Brücken ändern:** Im Bauen-Modus mit der Hand antippen (Zielebene, Art, Drehung, Länge, Breite).
 - **Sichtweite:** In den Einstellungen "Automatisch aufdecken" einschalten. Scharf 6 m, schemenhaft 10 m, Erkunden 15 m im 180°-Bogen, Gezielte Linie 18 m (alle Werte änderbar). Blickrichtung, Erkunden und Linie im Menü der Spielerfigur.

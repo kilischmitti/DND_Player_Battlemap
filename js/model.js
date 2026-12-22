@@ -23,7 +23,8 @@
     { id: 21, key: 'sumpf', name: 'Sumpf' }, { id: 22, key: 'wueste', name: 'Wüste' }, { id: 23, key: 'rutschig', name: 'Rutschige Steine' },
     { id: 24, key: 'schwierig', name: 'Schwieriges Gelände' }, { id: 25, key: 'kletterwand', name: 'Kletterwand' },
     { id: 26, key: 'schotter', name: 'Schotterweg' }, { id: 27, key: 'abgrund', name: 'Abgrund' },
-    { id: 28, key: 'duennwand', name: 'Dünne Wand' }, { id: 29, key: 'duennhoehle', name: 'Dünne Höhlenwand' }
+    { id: 28, key: 'duennwand', name: 'Dünne Wand' }, { id: 29, key: 'duennhoehle', name: 'Dünne Höhlenwand' },
+    { id: 30, key: 'bruechig', name: 'Brüchige Wand' }, { id: 31, key: 'bruechig_duenn', name: 'Brüchige dünne Wand' }, { id: 32, key: 'schutt', name: 'Schutt' }
   ];
   /* Gelände mit erhöhten Bewegungskosten, in Gruppen, die je Karte abschaltbar sind */
   var SLOW = [
@@ -31,10 +32,11 @@
     { key: 'eis', name: 'Eis und rutschige Steine', ids: [20, 23] }, { key: 'klettern', name: 'Kletterwand', ids: [25] }, { key: 'schwierig', name: 'Schwieriges Gelände', ids: [24] }
   ];
   var ABYSS = 27;
-  var CLIFF = 8, MAXT = 29, DIAG0 = 11;
+  var CLIFF = 8, MAXT = 32, DIAG0 = 11;
   function isDiag(t) { return t >= 11 && t <= 14; }
-  function isThin(t) { return t === 28 || t === 29; }
-  function wallT(t) { return t === 6 || t === 8 || (t >= 11 && t <= 16) || isThin(t); } /* 15 Fenster, 16 Höhlenwand */ /* 11 bis 14: Schrägwand (Dreieck in einer Ecke), blockiert das ganze Feld */ /* Klippe blockiert wie eine Wand; Wald, Straße und Pfad sind begehbar */
+  function isThin(t) { return t === 28 || t === 29 || t === 31; }
+  function isBrittle(t) { return t === 30 || t === 31; }
+  function wallT(t) { return t === 6 || t === 8 || (t >= 11 && t <= 16) || isThin(t) || t === 30; } /* 15 Fenster, 16 Höhlenwand */ /* 11 bis 14: Schrägwand (Dreieck in einer Ecke), blockiert das ganze Feld */ /* Klippe blockiert wie eine Wand; Wald, Straße und Pfad sind begehbar */
   var WALL = 6;
 
   var OBJECTS = [
@@ -250,7 +252,7 @@
   /* ---------- Automatische Sicht ---------- */
   /* Blickdicht: Wände, Klippe, Schrägwand, Höhlenwand, Kletterwand und geschlossene Türen; Fenster und Objekte nicht */
   function opaque(s, x, y) { var t = terrainAt(s, x, y); if (isThin(t) && objectIndexAt(s, x, y) >= 0 && s.objects[objectIndexAt(s, x, y)].t === 'tuer') return blockCache(s).door[y * s.cols + x] === 1;
-    return t === 6 || t === 8 || t === 16 || t === 25 || isDiag(t) || isThin(t) || blockCache(s).door[y * s.cols + x] === 1; }
+    return t === 6 || t === 8 || t === 16 || t === 25 || t === 30 || isDiag(t) || isThin(t) || blockCache(s).door[y * s.cols + x] === 1; }
   function lineClear(s, x0, y0, x1, y1) {
     var tx = Math.floor(x1), ty = Math.floor(y1), sx = Math.floor(x0), sy = Math.floor(y0), n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / .2);
     for (var k = 1; k < n; k++) {
@@ -320,7 +322,7 @@
   /* Dünne Wand: wohin sie läuft (n, o, s, w) und welcher Boden in jeder der vier Ecken liegt. */
   function thinInfo(s, x, y) {
     function joins(dx, dy) { var t = terrainAt(s, x + dx, y + dy); if (wallT(t)) return true; var i = inBounds(s, x + dx, y + dy) ? objectIndexAt(s, x + dx, y + dy) : -1; return i >= 0 && s.objects[i].t === 'tuer'; }
-    function floor(dx, dy) { var t = inBounds(s, x + dx, y + dy) ? terrainAt(s, x + dx, y + dy) : 0; return t && !wallT(t) ? t : 0; }
+    function floor(dx, dy) { var t = inBounds(s, x + dx, y + dy) ? terrainAt(s, x + dx, y + dy) : 0; return t && !wallT(t) && t !== 32 ? t : 0; }
     var n = joins(0, -1), e = joins(1, 0), so = joins(0, 1), w = joins(-1, 0);
     var cnt = n + e + so + w;
     if (!cnt) { e = w = true; }
@@ -729,7 +731,7 @@
     CELL: CELL, TERRAIN: TERRAIN, WALL: WALL, CLIFF: CLIFF, OBJECTS: OBJECTS, CONDITIONS: CONDITIONS, TOKEN_COLORS: TOKEN_COLORS,
     uid: uid, clamp: clamp, newScene: newScene, serialize: serialize, deserialize: deserialize,
     switchLevel: switchLevel, addLevel: addLevel, removeLevel: removeLevel, stairsUnder: stairsUnder, takeStairs: takeStairs,
-    appendInit: appendInit, SLOW: SLOW, BRIDGES: BRIDGES, isSquare: isSquare, moveMult: moveMult, bridgeAt: bridgeAt, toggleBridge: toggleBridge, isThin: isThin, thinInfo: thinInfo, CATS: CATS, STATUES: STATUES, fellTree: fellTree, updateSight: updateSight, fogArr: fogArr,
+    appendInit: appendInit, SLOW: SLOW, BRIDGES: BRIDGES, isSquare: isSquare, moveMult: moveMult, bridgeAt: bridgeAt, toggleBridge: toggleBridge, isBrittle: isBrittle, isThin: isThin, thinInfo: thinInfo, CATS: CATS, STATUES: STATUES, fellTree: fellTree, updateSight: updateSight, fogArr: fogArr,
     idx: idx, inBounds: inBounds, terrainAt: terrainAt, isWall: isWall, doorAt: doorAt, diagFloor: diagFloor, isDiag: isDiag, wallT: wallT, fp: fp, windowDir: windowDir, toggleDoor: toggleDoor, DIAG0: DIAG0,
     setObject: setObject, removeObject: removeObject, objectIndexAt: objectIndexAt, setTerrain: setTerrain,
     floodFill: floodFill, fillRect: fillRect, resize: resize,
