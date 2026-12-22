@@ -95,11 +95,11 @@
     cols = clamp(Math.round(cols || 30), 5, 120); rows = clamp(Math.round(rows || 30), 5, 120);
     return {
       id: uid(), name: name || 'Neue Karte', cols: cols, rows: rows,
-      m: 1.5, diag: 2, grid: true, slowF: 2, slowOff: [], sight: { on: false, angle: 90, keep: 'known', n: 6, d: 10, r: 15, l: 18 }, lv: 0, levels: null, /* Ebenen: levels = [{ name, data }], data nur für inaktive Ebenen */
+      m: 1.5, diag: 2, grid: true, slowF: 2, slowOff: [], sight: { ver: 2, on: true, angle: 90, keep: 'open', n: 6, d: 10, r: 15, l: 18 }, lv: 0, levels: null, /* Ebenen: levels = [{ name, data }], data nur für inaktive Ebenen */
       terrain: new Uint8Array(cols * rows), objects: [], tokens: [],
       combat: { active: false, round: 1, turnId: null, start: null },
       counters: { player: 0, enemy: 0, npc: 0 }, starts: [], updated: Date.now(),
-      fog: { on: false, r: new Uint8Array(cols * rows), v: 0 }, /* r: 1 = aufgedeckt, 2 = schemenhaft (Gelände halbtransparent sichtbar, Gegner verborgen), 3 = bekannt (flache Graustufenkarte aus Erzählungen), 0 = verdeckt */
+      fog: { on: true, r: new Uint8Array(cols * rows), v: 0 }, /* r: 1 = aufgedeckt, 2 = schemenhaft (Gelände halbtransparent sichtbar, Gegner verborgen), 3 = bekannt (flache Graustufenkarte aus Erzählungen), 0 = verdeckt */
       bg: null /* Hintergrundbild: { imgId, w, h, x, y, s, op, on } */
     };
   }
@@ -144,7 +144,7 @@
     s.slowF = +d.slowF >= 1 ? Math.min(4, +d.slowF | 0) : 2;
     s.slowOff = Array.isArray(d.slowOff) ? d.slowOff.filter(function (k) { return SLOW.some(function (g) { return g.key === k; }); }) : [];
     if (d.sight) {
-      s.sight.on = !!d.sight.on; if (d.sight.keep === 'open') s.sight.keep = 'open';
+      if (d.sight.ver >= 2) { s.sight.on = !!d.sight.on; if (d.sight.keep === 'known') s.sight.keep = 'known'; }
       ['angle', 'n', 'd', 'r', 'l'].forEach(function (k) { if (+d.sight[k] > 0) s.sight[k] = +d.sight[k]; });
     }
     var str = String(d.terrain || '');
@@ -177,15 +177,16 @@
       var fs = String(d.fog.r || '');
       for (i = 0; i < s.fog.r.length; i++) s.fog.r[i] = fs.charCodeAt(i) === 49 ? 1 : fs.charCodeAt(i) === 50 ? 2 : fs.charCodeAt(i) === 51 ? 3 : 0;
       var sn = String(d.fog.seen || '');
-      if (sn) { s.fog.seen = new Uint8Array(s.fog.r.length); for (i = 0; i < s.fog.seen.length; i++) s.fog.seen[i] = sn.charCodeAt(i) === 49 ? 1 : 0; }
+      if (sn) { s.fog.seen = new Uint8Array(s.fog.r.length); for (i = 0; i < s.fog.seen.length; i++) s.fog.seen[i] = sn.charCodeAt(i) === 49 ? 1 : sn.charCodeAt(i) === 50 ? 2 : 0; }
     }
+    if (!(d.sight && d.sight.ver >= 2)) s.fog.on = true; /* ältere Karte: automatische Sicht ist jetzt Standard */
     var b = d.bg;
     if (b && typeof b.imgId === 'string' && b.w > 0 && b.h > 0 && b.s > 0) s.bg = { imgId: b.imgId, w: +b.w, h: +b.h, x: +b.x || 0, y: +b.y || 0, s: +b.s, op: clamp(+b.op >= 0 ? +b.op : 1, 0, 1), on: b.on !== false };
     if (Array.isArray(d.levels) && d.levels.length > 1) {
       s.levels = d.levels.slice(0, 8).map(function (l, i) {
         var nm = String((l && l.name) || ('Ebene ' + (i + 1))).slice(0, 24), data = null;
         if (l && l.data) {
-          var ts = deserialize({ name: nm, cols: cols, rows: rows, m: s.m, terrain: l.data.terrain, objects: l.data.objects, fog: l.data.fog, starts: l.data.starts, bg: l.data.bg });
+          var ts = deserialize({ sight: d.sight, name: nm, cols: cols, rows: rows, m: s.m, terrain: l.data.terrain, objects: l.data.objects, fog: l.data.fog, starts: l.data.starts, bg: l.data.bg });
           data = {}; LV_KEYS.forEach(function (k) { data[k] = ts[k]; });
         }
         return { name: nm, over: !!(l && l.over), data: data };
@@ -292,12 +293,19 @@
     if (!f.seen || f.seen.length !== N) f.seen = new Uint8Array(N);
     s.tokens.forEach(function (t) { if (t.kind === 'player' && !t.dead && (t.lv | 0) === (s.lv | 0)) visionOf(s, t, vis); });
     for (i = 0; i < N; i++) {
-      if (vis[i] === 1) f.seen[i] = 1;
+      if (vis[i] === 1) f.seen[i] = 1; else if (vis[i] === 2 && !f.seen[i]) f.seen[i] = 2; /* 1 scharf gesehen, 2 nur schemenhaft */
       var r = f.r[i];
-      eff[i] = (vis[i] === 1 || r === 1) ? 1 : (f.seen[i] && s.sight.keep === 'open') ? 1 : (vis[i] === 2 || r === 2) ? 2 : (f.seen[i] || r === 3) ? 3 : 0;
+      var open = s.sight.keep === 'open';
+      eff[i] = (vis[i] === 1 || r === 1 || (open && f.seen[i] === 1)) ? 1 : (vis[i] === 2 || r === 2 || (open && f.seen[i] === 2)) ? 2 : (f.seen[i] === 1 || r === 3) ? 3 : 0;
       if (!changed && eff[i] !== had[i]) changed = true;
     }
     if (changed) { f.eff = eff; f.v++; }
+  }
+  /* Sicht schalten; der Nebel wird dafür auf allen Ebenen eingeschaltet */
+  function setSight(s, on) {
+    s.sight.on = !!on; if (!on) return;
+    if (!s.fog.on) { s.fog.on = true; s.fog.v++; }
+    (s.levels || []).forEach(function (l) { if (l.data) l.data.fog.on = true; });
   }
   function fogArr(s) { return s.fog.eff || s.fog.r; }
   /* Bodenbelag unter einer Schrägwand: häufigster Belag der beiden Nachbarn auf der offenen Seite (sonst Stein). */
@@ -759,7 +767,7 @@
     CELL: CELL, TERRAIN: TERRAIN, WALL: WALL, CLIFF: CLIFF, OBJECTS: OBJECTS, CONDITIONS: CONDITIONS, TOKEN_COLORS: TOKEN_COLORS,
     uid: uid, clamp: clamp, newScene: newScene, serialize: serialize, deserialize: deserialize,
     switchLevel: switchLevel, addLevel: addLevel, removeLevel: removeLevel, stairsUnder: stairsUnder, takeStairs: takeStairs,
-    appendInit: appendInit, SLOW: SLOW, BRIDGES: BRIDGES, isSquare: isSquare, moveMult: moveMult, bridgeAt: bridgeAt, toggleBridge: toggleBridge, WEAPONS: WEAPONS, weaponOf: weaponOf, reachOf: reachOf, reachCells: reachCells, inReach: inReach, reachZone: reachZone, isBrittle: isBrittle, isThin: isThin, thinInfo: thinInfo, CATS: CATS, STATUES: STATUES, fellTree: fellTree, updateSight: updateSight, fogArr: fogArr,
+    appendInit: appendInit, SLOW: SLOW, BRIDGES: BRIDGES, isSquare: isSquare, moveMult: moveMult, bridgeAt: bridgeAt, toggleBridge: toggleBridge, setSight: setSight, WEAPONS: WEAPONS, weaponOf: weaponOf, reachOf: reachOf, reachCells: reachCells, inReach: inReach, reachZone: reachZone, isBrittle: isBrittle, isThin: isThin, thinInfo: thinInfo, CATS: CATS, STATUES: STATUES, fellTree: fellTree, updateSight: updateSight, fogArr: fogArr,
     idx: idx, inBounds: inBounds, terrainAt: terrainAt, isWall: isWall, doorAt: doorAt, diagFloor: diagFloor, isDiag: isDiag, wallT: wallT, fp: fp, windowDir: windowDir, toggleDoor: toggleDoor, DIAG0: DIAG0,
     setObject: setObject, removeObject: removeObject, objectIndexAt: objectIndexAt, setTerrain: setTerrain,
     floodFill: floodFill, fillRect: fillRect, resize: resize,

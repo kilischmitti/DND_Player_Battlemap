@@ -73,7 +73,7 @@
   }
   function syncSight(s) { if (sightSig(s) === S.sightSig) return; M.updateSight(s); S.sightSig = sightSig(s); }
   function toggleSight() {
-    var s = S.scene, sn = !s.sight.on; s.sight.on = sn; if (sn) s.fog.on = true;
+    var s = S.scene, sn = !s.sight.on; M.setSight(s, sn);
     touch(); applyChrome(); invalidate();
     toast(sn ? 'Automatische Sicht an: Spieler decken in Blickrichtung auf' : 'Automatische Sicht aus: Nebel nur von Hand');
   }
@@ -1277,7 +1277,7 @@
         s.name = name.value.trim() || s.name; s.m = Math.max(.5, +ft.value || 1.5); s.diag = diag; s.grid = grid.checked;
         s.slowF = slowF; s.slowOff = slowBoxes.filter(function (b) { return !b.box.checked; }).map(function (b) { return b.key; });
         s.sight.on = sOn.checked; s.sight.angle = angle; s.sight.keep = keep; ['n', 'd', 'r', 'l'].forEach(function (k) { s.sight[k] = M.clamp(+dist[k].value || s.sight[k], 1, 60); });
-        if (s.sight.on && !s.fog.on) s.fog.on = true;
+        M.setSight(s, s.sight.on);
         s.fog.v++;
         if (nc !== s.cols || nr !== s.rows) { M.resize(s, nc, nr); S.undo = []; S.redo = []; fit(); }
         touch(); applyChrome(); invalidate();
