@@ -125,6 +125,32 @@
     var sx = S.view.x, sy = S.view.y, sz = S.view.z, z = center ? Math.max(sz, .8) : sz, tx = (t.x + t.size / 2) * C - W / 2 / z, ty = (t.y + t.size / 2) * C - H / 2 / z;
     anim(380, function (p2) { var e = ease(p2); S.view.z = sz + (z - sz) * e; S.view.x = sx + (tx - sx) * e; S.view.y = sy + (ty - sy) * e; });
   }
+  async function gmPickLevel() {
+    if (S.busy || !(await confirmBox('Nur für den Spielleiter', 'Die Auswahl zeigt die Namen aller Ebenen. Spieler bitte wegschauen.', 'Ich bin der Spielleiter'))) return;
+    var s = S.scene, api, list = h('div', { class: 'gmlist' });
+    s.levels.forEach(function (l, i) { list.appendChild(h('button', { class: 'btn', 'data-lv': i, 'aria-pressed': String(i === s.lv), onclick: function () { api.close(); gotoLevel(i); fit(); } }, l.name)); });
+    api = modal('Ebene wechseln', list, [{ label: 'Abbrechen' }]);
+  }
+  async function gmPickFigure() {
+    if (S.busy || !(await confirmBox('Nur für den Spielleiter', 'Zum Bewegen öffnet sich die Spielleiter-Ansicht mit der ganzen Karte. Spieler bitte wegschauen. Nach dem Zug geht es zurück zur Spieleransicht.', 'Ich bin der Spielleiter'))) return;
+    var s = S.scene, api, list = h('div', { class: 'gmlist' });
+    s.tokens.filter(function (t) { return t.kind !== 'player' && !t.dead; }).forEach(function (t) {
+      list.appendChild(h('button', { class: 'btn', 'data-id': t.id, onclick: function () { api.close(); gmMove(t); } },
+        h('b', null, t.name), h('small', null, (t.kind === 'npc' ? 'NPC' : 'Gegner') + (s.levels ? ' · ' + s.levels[t.lv | 0].name : '') + (t.hidden ? ' · versteckt' : ''))));
+    });
+    api = modal('NPC oder Gegner bewegen', list, [{ label: 'Abbrechen' }]);
+  }
+  function gmMove(t) {
+    var back = { lv: S.scene.lv, view: { x: S.view.x, y: S.view.y, z: S.view.z } };
+    setPres(false); setMode('combat'); S.gmBack = back;
+    focusToken(t, true); startMove(t);
+  }
+  /* Nach dem Zug: zurück zur Spieleransicht, gleiche Ebene und gleicher Ausschnitt wie vorher */
+  function gmReturn() {
+    var back = S.gmBack; S.gmBack = null;
+    if (back.lv !== S.scene.lv) gotoLevel(back.lv);
+    setPres(true); S.view.x = back.view.x; S.view.y = back.view.y; S.view.z = back.view.z; invalidate();
+  }
   /* Spielerleiste am rechten Rand: antippen springt zur Figur, auch auf andere Ebenen (geteilte Gruppe) */
   function renderParty() {
     var old = $('party'); if (old) old.remove();
@@ -137,10 +163,9 @@
         onclick: function () { if (S.busy) return; closeMenu(); focusToken(t, true); S.sel = t.id; renderParty(); invalidate(); } },
         h('b', null, M.tokenLabel(t)), s.levels ? h('small', null, lv) : null));
     });
-    /* In der Spieleransicht fehlt die Ebenenleiste oben: hier die Ebenen direkt wählen */
-    if (S.pres && s.levels) s.levels.forEach(function (l, i) {
-      bar.appendChild(h('button', { class: 'pchip lvl', 'data-lv': i, 'aria-pressed': String(i === s.lv), onclick: function () { if (S.busy) return; gotoLevel(i); fit(); } }, h('small', null, l.name)));
-    });
+    /* Nur für den Spielleiter: erst Warnhinweis, dann Ebene wählen oder NPC/Gegner bewegen */
+    if (S.pres && s.levels) bar.appendChild(h('button', { class: 'pchip gm', id: 'gmLevel', onclick: gmPickLevel }, h('small', null, 'Ebene 🔒')));
+    if (S.pres && s.tokens.some(function (t) { return t.kind !== 'player' && !t.dead; })) bar.appendChild(h('button', { class: 'pchip gm', id: 'gmMove', onclick: gmPickFigure }, h('small', null, 'NPC / Gegner 🔒')));
     bar.appendChild(h('button', { class: 'pchip all', 'aria-label': 'Ganze Karte zeigen', onclick: function () { fit(); } }, h('small', null, 'Ganze Karte')));
     $('stage').appendChild(bar);
   }
@@ -418,7 +443,7 @@
   function setTool(t) { S.tool = t; S.rectPrev = null; renderToolbar(); renderPalette(); }
   /* Spieleransicht: Menüs weg, Nebel undurchsichtig, Gegner im Nebel unsichtbar. Läuft immer im Kampfmodus. */
   function setPres(on) {
-    cancelAction(); closeMenu(); cancelCalib();
+    cancelAction(); closeMenu(); cancelCalib(); S.gmBack = null;
     if (on) { if (S.mode === 'build') S.buildTool = S.tool; S.prevMode = S.mode; S.mode = 'combat'; S.tool = 'hand'; S.pres = true; S.panel = false; }
     else { S.pres = false; S.mode = S.prevMode || 'combat'; if (S.mode === 'build') S.tool = S.buildTool || 'brush'; else if (S.mode === 'explore') S.tool = 'reveal'; }
     S.sel = null; applyChrome(); fit(); invalidate();
@@ -718,8 +743,9 @@
     if (s.combat.active) t.moveLeft = Math.max(0, (t.moveLeft !== null ? t.moveLeft : t.speed) - cost);
     S.busy = false; touch(); renderPanel(); renderHud(); invalidate();
     var so = M.stairsUnder(s, t);
-    if (so && (await askStairs(t, so))) return;
-    if (S.mode === 'combat') openMenu(t);
+    var changed = !!so && (await askStairs(t, so));
+    if (S.gmBack) { gmReturn(); return; }
+    if (!changed && S.mode === 'combat') openMenu(t);
   }
   /* Treppe benutzen: nur diese Figur, alle Spieler oder bleiben. Gibt true zurück, wenn die Ebene gewechselt wurde. */
   function askStairs(t, o) {

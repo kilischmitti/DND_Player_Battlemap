@@ -252,3 +252,9 @@ input.num { width: 56px; text-align: center; padding: 0 4px; min-height: 40px; f
 #party { max-height: 80%; }
 .pchip.lvl { min-height: 40px; border-width: 1px; }
 .pchip.lvl[aria-pressed="true"] { background: #d2a95f; border-color: #d2a95f; color: #1c1409; }
+
+.pchip.gm { min-height: 44px; border-width: 1px; }
+.gmlist { display: flex; flex-direction: column; gap: 8px; max-height: 55vh; overflow-y: auto; }
+.gmlist .btn { flex-direction: column; gap: 2px; min-height: 48px; flex-shrink: 0; }
+.gmlist .btn[aria-pressed="true"] { border-color: #d2a95f; }
+.gmlist small { opacity: .75; font-size: 12px; }

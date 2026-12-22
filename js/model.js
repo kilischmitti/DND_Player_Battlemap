@@ -662,11 +662,11 @@
   }
   function fogAll(s, v) { s.fog.r.fill(v); if (!v && s.fog.seen) s.fog.seen.fill(0); s.fog.v++; }
   function fogRevealed(s, x, y) { return inBounds(s, x, y) && fogArr(s)[idx(s, x, y)] === 1; }
-  /* Gegner im Nebel sind für die Spieler unsichtbar; Spielerfiguren sieht man immer. */
+  /* Gegner und NPCs im Nebel sind für die Spieler unsichtbar; Spielerfiguren sieht man immer. */
   function tokenVisible(s, t) {
     if (t.kind === 'player') return true;
     if (t.hidden) return false;
-    if ((t.lv | 0) !== (s.lv | 0) || t.kind === 'npc' || !s.fog.on) return true;
+    if ((t.lv | 0) !== (s.lv | 0) || !s.fog.on) return true;
     for (var j = 0; j < t.size; j++) for (var i = 0; i < t.size; i++) if (fogRevealed(s, t.x + i, t.y + j)) return true;
     return false;
   }

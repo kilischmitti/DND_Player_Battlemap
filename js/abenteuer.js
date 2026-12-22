@@ -122,7 +122,7 @@
     R(10, 6, 10, 9, 15); R(19, 6, 19, 9, 15); R(13, 3, 16, 3, 15);
     O('treppe', 16, 5, 2, 3, 1, 1);
     list([['feuer', 13, 6], ['kristall', 14, 5], ['altar', 12, 8], ['kisten', 17, 10]]);
-    fig('npc', 'Wärter Hinnerk (gefesselt)', 'Hi', 11, 9, { speed: 0 });
+    fig('npc', 'Wärter Hinnerk (gefesselt)', 'Hi', 11, 9, { speed: 6 });
     fig('enemy', 'Frosthexe Ysolde', 'Ys', 13, 8, { initMod: 2, weapon: 'speer' });
     fig('enemy', 'Eisgolem', 'EG', 15, 8, { size: 2, speed: 4.5, hidden: true, weapon: 'faust' });
 
