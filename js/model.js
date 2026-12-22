@@ -557,9 +557,11 @@
   function weaponOf(t) { return WEAPONS.filter(function (w) { return w.key === t.weapon; })[0] || WEAPONS[0]; }
   function reachOf(t) { return t.reach > 0 ? t.reach : weaponOf(t).reach; }
   function reachCells(s, t) { return Math.max(1, Math.round(reachOf(t) / s.m)); }
-  /* Trifft der Nahkampf? Abstand nach der Diagonal-Regel der Karte, keine Wand dazwischen. */
+  /* Im Nahkampf zählt ein schräges Feld wie ein gerades (Hausregel), unabhängig von der Bewegungsregel */
+  function meleeDistance(a, b) { return Math.max(a.x - (b.x + b.size - 1), b.x - (a.x + a.size - 1), a.y - (b.y + b.size - 1), b.y - (a.y + a.size - 1), 0); }
+  /* Trifft der Nahkampf? Keine Wand dazwischen. */
   function inReach(s, a, b) {
-    if ((a.lv | 0) !== (b.lv | 0) || distance(s, a, b) > reachCells(s, a)) return false;
+    if ((a.lv | 0) !== (b.lv | 0) || meleeDistance(a, b) > reachCells(s, a)) return false;
     var ax = a.x + a.size / 2, ay = a.y + a.size / 2;
     for (var j = 0; j < b.size; j++) for (var i = 0; i < b.size; i++) if (lineClear(s, ax, ay, b.x + i + .5, b.y + j + .5)) return true;
     return false;
@@ -767,7 +769,7 @@
     CELL: CELL, TERRAIN: TERRAIN, WALL: WALL, CLIFF: CLIFF, OBJECTS: OBJECTS, CONDITIONS: CONDITIONS, TOKEN_COLORS: TOKEN_COLORS,
     uid: uid, clamp: clamp, newScene: newScene, serialize: serialize, deserialize: deserialize,
     switchLevel: switchLevel, addLevel: addLevel, removeLevel: removeLevel, stairsUnder: stairsUnder, takeStairs: takeStairs,
-    appendInit: appendInit, SLOW: SLOW, BRIDGES: BRIDGES, isSquare: isSquare, moveMult: moveMult, bridgeAt: bridgeAt, toggleBridge: toggleBridge, setSight: setSight, WEAPONS: WEAPONS, weaponOf: weaponOf, reachOf: reachOf, reachCells: reachCells, inReach: inReach, reachZone: reachZone, isBrittle: isBrittle, isThin: isThin, thinInfo: thinInfo, CATS: CATS, STATUES: STATUES, fellTree: fellTree, updateSight: updateSight, fogArr: fogArr,
+    appendInit: appendInit, SLOW: SLOW, BRIDGES: BRIDGES, isSquare: isSquare, moveMult: moveMult, bridgeAt: bridgeAt, toggleBridge: toggleBridge, meleeDistance: meleeDistance, setSight: setSight, WEAPONS: WEAPONS, weaponOf: weaponOf, reachOf: reachOf, reachCells: reachCells, inReach: inReach, reachZone: reachZone, isBrittle: isBrittle, isThin: isThin, thinInfo: thinInfo, CATS: CATS, STATUES: STATUES, fellTree: fellTree, updateSight: updateSight, fogArr: fogArr,
     idx: idx, inBounds: inBounds, terrainAt: terrainAt, isWall: isWall, doorAt: doorAt, diagFloor: diagFloor, isDiag: isDiag, wallT: wallT, fp: fp, windowDir: windowDir, toggleDoor: toggleDoor, DIAG0: DIAG0,
     setObject: setObject, removeObject: removeObject, objectIndexAt: objectIndexAt, setTerrain: setTerrain,
     floodFill: floodFill, fillRect: fillRect, resize: resize,

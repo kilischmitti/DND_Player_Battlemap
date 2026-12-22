@@ -237,3 +237,6 @@ input.num { width: 56px; text-align: center; padding: 0 4px; min-height: 40px; f
 
 .wsel { font: inherit; color: inherit; background: rgba(12,16,28,.7); border: 1px solid rgba(160,175,210,.3); border-radius: 12px; padding: 9px 12px; min-height: 44px; max-width: 100%; }
 .wsel option { color: #111; background: #fff; }
+
+#pvFlip { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 78px; height: 78px; padding: 0; border: 2px solid #d2a95f; border-radius: 20px; background: rgba(28,34,54,.92); color: #f2d27a; font-family: var(--num); font-weight: 700; font-size: 15px; }
+#pvFlip[aria-pressed="true"] { background: #d2a95f; color: #1c1409; }

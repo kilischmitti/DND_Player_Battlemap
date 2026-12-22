@@ -27,6 +27,7 @@
     return e;
   }
   var ICONS = {
+    spiegel: 'M3 12.5h18M8 8v8a4 4 0 0 0 8 0V4M12.5 7.5 16 4l3.5 3.5',
     target: 'M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
     brush: 'M4 20l1-4L16.5 4.5a2.1 2.1 0 013 3L8 19z M14.5 6.5l3 3', fill: 'M6 10l6-6 7 7-6 6a2 2 0 01-2.8 0L6 12.8a2 2 0 010-2.8z M5 20h5 M19 14c1 1.4 1.6 2.4 1.6 3.4a1.6 1.6 0 01-3.2 0c0-1 .6-2 1.6-3.4z',
     eraser: 'M5 16l8-9 6 6-6 7H8z M6 20h14 M9 11l6 6', rect: 'M4 6h16v12H4z M4 6l3 3 M20 6l-3 3', object: 'M12 3l8 4.5v9L12 21l-8-4.5v-9z M12 12l8-4.5 M12 12v9 M12 12L4 7.5',
@@ -98,7 +99,7 @@
     invalidate();
   }
   function fit() {
-    var s = S.scene, padL = S.pres ? 30 : 100, padT = 30, padB = S.pres ? 80 : 130;
+    var s = S.scene, padL = S.pres ? 110 : 100, padT = 30, padB = S.pres ? 80 : 130;
     var z = Math.min((W - padL - 30) / (s.cols * C), (H - padT - padB) / (s.rows * C));
     S.view.z = M.clamp(z, .12, 1.6);
     var mx = (W + padL - 30) / 2, my = (H + padT - padB) / 2; if (S.flip) { mx = W - mx; my = H - my; }
@@ -292,14 +293,16 @@
   /* Spieleransicht: kleine, blasse Bedienleiste unten links (Kampf, Entdecken, Karten, Nebelwerkzeuge). */
   function renderFogFab() {
     var old = $('pvTools'); if (old) old.remove();
+    var oldFlip = $('pvFlip'); if (oldFlip) oldFlip.remove();
     if (!S.pres || !S.scene) return;
     var s = S.scene, bar = h('div', { id: 'pvTools' }), ex = S.mode === 'explore';
+    /* Drehen für die Gegenseite: groß, Mitte links */
+    $('app').appendChild(h('button', { class: 'btn', id: 'pvFlip', 'aria-label': 'Ansicht um 180° drehen', 'aria-pressed': String(S.flip), onclick: toggleFlip }, icon('spiegel', 38), h('span', null, '180°')));
     function btn(id, ic, label, pressed, fn) { return h('button', { class: 'btn icon-only', id: id, title: label, 'aria-label': label, 'aria-pressed': String(!!pressed), onclick: fn }, icon(ic, 20)); }
     bar.appendChild(btn('pvCombat', 'swords', 'Kampf', !ex, function () { pvSetMode('combat'); }));
     bar.appendChild(btn('pvExplore', 'eye', 'Entdecken', ex, function () { pvSetMode('explore'); }));
     bar.appendChild(btn('pvMaps', 'map', 'Karte laden', false, openPickScene));
     bar.appendChild(btn('pvSight', 'target', 'Automatische Sicht', S.scene.sight.on, toggleSight));
-    bar.appendChild(h('button', { class: 'btn icon-only flipbtn', id: 'pvFlip', 'aria-label': 'Ansicht um 180° drehen', 'aria-pressed': String(S.flip), onclick: toggleFlip }, '180°'));
     if (ex) {
       bar.appendChild(h('i', { class: 'pvsep' }));
       if (!s.fog.on) bar.appendChild(btn('pvFogOn', 'eyeoff', 'Nebel aktivieren', false, function () { s.fog.on = true; s.fog.v++; touch(); renderFogFab(); invalidate(); }));
@@ -769,7 +772,7 @@
     var s = S.scene, att = M.tokenById(s, S.action.tokId), tgt = M.tokenAt(s, cell.x, cell.y);
     if (tgt && S.pres && !M.tokenVisible(s, tgt)) tgt = null;
     if (!tgt || tgt.dead || tgt.id === att.id) { toast('Ziel antippen: eine andere, lebende Figur'); return; }
-    var d = M.distance(s, att, tgt), style = S.atkStyle;
+    var style = S.atkStyle, d = style === 'melee' ? M.meleeDistance(att, tgt) : M.distance(s, att, tgt);
     if (style === 'melee' && !M.inReach(s, att, tgt)) { toast('Außer Reichweite: ' + M.weaponOf(att).name + ' reicht ' + fmtM(M.reachOf(att)) + ' m'); return; }
     S.busy = true;
     var body = h('div', { class: 'ask' }, h('p', { class: 'big' }, 'Wurf geschafft?'), h('p', { class: 'muted' }, 'Entfernung: ' + fmtDist(d)));
