@@ -137,6 +137,10 @@
         onclick: function () { if (S.busy) return; closeMenu(); focusToken(t, true); S.sel = t.id; renderParty(); invalidate(); } },
         h('b', null, M.tokenLabel(t)), s.levels ? h('small', null, lv) : null));
     });
+    /* In der Spieleransicht fehlt die Ebenenleiste oben: hier die Ebenen direkt wählen */
+    if (S.pres && s.levels) s.levels.forEach(function (l, i) {
+      bar.appendChild(h('button', { class: 'pchip lvl', 'data-lv': i, 'aria-pressed': String(i === s.lv), onclick: function () { if (S.busy) return; gotoLevel(i); fit(); } }, h('small', null, l.name)));
+    });
     bar.appendChild(h('button', { class: 'pchip all', 'aria-label': 'Ganze Karte zeigen', onclick: function () { fit(); } }, h('small', null, 'Ganze Karte')));
     $('stage').appendChild(bar);
   }
@@ -697,8 +701,16 @@
     var s = S.scene, t = S.reach.tok, tg = a.target, cost = S.reach.res.cost[M.idx(s, tg.x, tg.y)], path = M.pathTo(S.reach.res, tg.x, tg.y);
     S.busy = true; S.reach = null; S.path = null; S.pathLabel = ''; S.action = null; renderHud();
     var pts = [[t.x, t.y]].concat(path), total = pts.length - 1, f = S.fx[t.id] = { px: t.x, py: t.y, hop: 0 };
+    var x0 = t.x, y0 = t.y, reached = -1;
+    /* Spieler decken schon unterwegs auf, mit Blick in Laufrichtung */
+    function look(k) {
+      var from = pts[k], to = pts[k + 1];
+      t.face = Math.round(Math.atan2(to[1] - from[1], to[0] - from[0]) * 180 / Math.PI); t.look = 'normal';
+      t.x = from[0]; t.y = from[1]; M.updateSight(s); t.x = to[0]; t.y = to[1]; M.updateSight(s); t.x = x0; t.y = y0;
+    }
     await anim(Math.max(260, total * 150), function (p) {
       var q = ease(p) * total, i = Math.min(total - 1, Math.floor(q)), u = q - i;
+      if (t.kind === 'player') while (reached < i) look(++reached);
       f.px = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * u; f.py = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u; f.hop = Math.abs(Math.sin(q * Math.PI)) * 7;
     });
     t.x = tg.x; t.y = tg.y; delete S.fx[t.id];

@@ -248,3 +248,7 @@ input.num { width: 56px; text-align: center; padding: 0 4px; min-height: 40px; f
 .pchip.away { border-style: dashed; }
 .pchip.dead { opacity: .45; }
 .pchip.all { border-width: 1px; min-height: 40px; }
+
+#party { max-height: 80%; }
+.pchip.lvl { min-height: 40px; border-width: 1px; }
+.pchip.lvl[aria-pressed="true"] { background: #d2a95f; border-color: #d2a95f; color: #1c1409; }

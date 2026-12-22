@@ -62,7 +62,7 @@ Karten und Figuren liegen in IndexedDB des Browsers. Über **Karte-Name → Kart
 - **Abgedunkelte Nachbarebenen:** Auf leeren Feldern der aktiven Ebene scheint das Gelände der anderen Ebenen abgedunkelt durch (z. B. das Erdgeschoss, wenn man oben ist). Im Ebenen-Dialog (Stift) markierst du eine Ebene als „Liegt über den anderen“ (Felsvorsprung): Solange sie nicht aktiv ist, liegt sie abgedunkelt über der aktiven Ebene; nach dem Wechsel ist stattdessen die untere abgedunkelt. Ist bei der abgedunkelten Ebene der Nebel an, erscheinen nur deren aufgedeckte Felder.
 
 ## Geteilte Gruppe
-Rechts am Rand steht für jeden Spieler ein Knopf, mit dem Namen der Ebene darunter. Antippen springt zur Figur und wechselt bei Bedarf die Ebene (gestrichelter Rand = andere Ebene). **Ganze Karte** zoomt wieder heraus. Im Kampf wechselt die Ansicht auch von selbst zur Ebene der Figur, die am Zug ist.
+Rechts am Rand steht für jeden Spieler ein Knopf, mit dem Namen der Ebene darunter. Antippen springt zur Figur und wechselt bei Bedarf die Ebene (gestrichelter Rand = andere Ebene). **Ganze Karte** zoomt wieder heraus. In der Spieleransicht stehen darunter auch die Ebenen zum direkten Wechseln, etwa um einen Gegner oder NPC zu bewegen. Beim Bewegen decken Spieler entlang des Wegs in Laufrichtung auf. Im Kampf wechselt die Ansicht auch von selbst zur Ebene der Figur, die am Zug ist.
 
 ## Testabenteuer
 In der Kartenbibliothek: **Testabenteuer** ("Das erloschene Leuchtfeuer", 64 × 44). Schneeküste mit Meer, Dorf mit Schenke und Keller, Schlucht mit drei Übergängen, Wald, Moor, Friedhof, Höhle und Leuchtturm mit zwei Obergeschossen, offene und versteckte Gegner. Ablauf für den Spielleiter: [ABENTEUER.md](ABENTEUER.md) (enthält Spoiler).
