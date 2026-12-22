@@ -904,8 +904,8 @@
     ], { sticky: true, onClose: function () { if (!chosen) { S.busy = false; invalidate(); } } });
   }
 
-  function floatText(x, y, text, color) {
-    return effect(1400, function (gx, p) {
+  function floatText(x, y, text, color, dur) {
+    return effect(dur || 1400, function (gx, p) {
       gx.save(); gx.globalAlpha = p < .15 ? p / .15 : 1 - Math.max(0, (p - .6) / .4);
       gx.font = '800 34px "Iowan Old Style",Georgia,serif'; gx.textAlign = 'center'; gx.lineWidth = 7; gx.strokeStyle = 'rgba(25,16,6,.85)'; gx.lineJoin = 'round';
       var yy = y - 20 - p * 46; gx.strokeText(text, x, yy); gx.fillStyle = color; gx.fillText(text, x, yy); gx.restore();
@@ -922,58 +922,123 @@
       gx.fillStyle = col; gx.globalAlpha = (1 - p) * .35; gx.beginPath(); gx.arc(x, y, r * .8, 0, 7); gx.fill(); gx.restore();
     });
   }
-  /* Nahkampf-Effekt je Waffe: von (x0,y0) zum Ziel (x1,y1), Richtung (ux,uy) */
-  function weaponFx(kind, x0, y0, x1, y1, ux, uy, hit) {
-    var w = M.WEAPONS.filter(function (k) { return k.key === kind; })[0] || M.weaponOf({}), key = kind; kind = w.fx;
-    var back = Math.atan2(-uy, -ux), ang = Math.atan2(uy, ux), len = Math.hypot(x1 - x0, y1 - y0);
+  /* Nahkampfwaffe entlang der x-Achse: Hand bei 0, Spitze bei L. w skaliert die Dicke. */
+  function drawWeapon(g, key, L, w) {
+    var u = C * w, ink = '#2c2319';
+    function shape(fill, pts, lw) { g.beginPath(); g.moveTo(pts[0], pts[1]); for (var i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]); g.closePath(); g.fillStyle = fill; g.fill(); g.strokeStyle = ink; g.lineWidth = lw || 2; g.stroke(); }
+    function line(x0, y0, x1, y1, col, lw) { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
+    function dot(x, y, r, col) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = col; g.fill(); g.strokeStyle = ink; g.lineWidth = 2; g.stroke(); }
+    function shaft(x0, x1, t) { line(x0, 0, x1, 0, ink, t * u + 4); line(x0, 0, x1, 0, '#8b5a2b', t * u); line(x0, -t * u * .2, x1, -t * u * .2, '#c08a50', 1.5); }
+    /* Klinge mit Parierstange, umwickeltem Griff und Knauf */
+    function blade(bw, guard, grip, curve) {
+      var x0 = grip, h = bw * u / 2, c = curve * u;
+      line(0, 0, x0, 0, ink, u * .1 + 4); line(0, 0, x0, 0, '#6b3f24', u * .1);
+      for (var x = grip * .2; x < x0 - 3; x += u * .07) line(x, -u * .05, x + u * .04, u * .05, '#b9833f', 1.6);
+      dot(-u * .03, 0, u * .075, '#d9b04a');
+      g.beginPath(); g.moveTo(x0, -h); g.quadraticCurveTo(x0 + (L - x0) * .6, -h - c, L, -c * 1.6); g.quadraticCurveTo(x0 + (L - x0) * .6, h - c * .4, x0, h); g.closePath();
+      var gr = g.createLinearGradient(0, -h, 0, h); gr.addColorStop(0, '#ffffff'); gr.addColorStop(.48, '#d5dde3'); gr.addColorStop(.52, '#8f9ca6'); gr.addColorStop(1, '#c3ccd3');
+      g.fillStyle = gr; g.fill(); g.strokeStyle = ink; g.lineWidth = 2; g.stroke();
+      if (!c) line(x0 + u * .08, 0, x0 + (L - x0) * .7, 0, '#6f7d88', Math.max(1.5, h * .22));
+      var gh = guard * u / 2;
+      if (gh) { shape('#d9b04a', [x0 - u * .04, -gh, x0 + u * .05, -gh * .8, x0 + u * .05, gh * .8, x0 - u * .04, gh]); dot(x0 - u * .005, -gh, u * .04, '#d9b04a'); dot(x0 - u * .005, gh, u * .04, '#d9b04a'); dot(x0, 0, u * .045, '#b03a2e'); }
+    }
+    function axeHead(x, hh, dbl) {
+      (dbl ? [-1, 1] : [1]).forEach /* Schneide zeigt in Schlagrichtung */(function (m) {
+        g.beginPath(); g.moveTo(x - u * .1, m * u * .05); g.quadraticCurveTo(x - u * .12, m * hh * .8, x - u * .24, m * hh); g.quadraticCurveTo(x + u * .06, m * hh * 1.25, x + u * .24, m * hh * .8); g.quadraticCurveTo(x + u * .1, m * hh * .5, x + u * .1, m * u * .05); g.closePath();
+        g.fillStyle = '#b9c3cb'; g.fill(); g.strokeStyle = ink; g.lineWidth = 2; g.stroke();
+        g.beginPath(); g.moveTo(x - u * .2, m * hh * .94); g.quadraticCurveTo(x + u * .06, m * hh * 1.14, x + u * .21, m * hh * .76); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke();
+      });
+    }
+    function hammerHead(x, a, b, spike) {
+      shape('#8a949c', [x - a * u, -b * u, x + a * u, -b * u, x + a * u, b * u, x - a * u, b * u]); line(x - a * u + 3, -b * u + 4, x + a * u - 3, -b * u + 4, '#cfd8de', 2);
+      line(x - a * u * .2, -b * u, x - a * u * .2, b * u, '#5d666d', 3); if (spike) shape('#dfe6ea', [x + a * u, -u * .06, L + u * .1, 0, x + a * u, u * .06]);
+    }
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    switch (key) {
+      case 'kurzschwert': blade(.16, .3, u * .2, 0); break;
+      case 'rapier': blade(.07, .26, u * .22, 0); g.beginPath(); g.arc(u * .22, 0, u * .14, 1.7, 4.6); g.strokeStyle = '#d9b04a'; g.lineWidth = 3.5; g.stroke(); break;
+      case 'krummsaebel': blade(.17, .28, u * .22, .14); break;
+      case 'zweihandschwert': blade(.2, .5, u * .34, 0); break;
+      case 'dolch': blade(.13, .24, u * .18, 0); break;
+      case 'sichel': shaft(0, L * .55, .09); g.beginPath(); g.moveTo(L * .55, 0); g.bezierCurveTo(L * 1.1, u * .05, L * 1.15, -u * .55, L * .6, -u * .5); g.bezierCurveTo(L * .92, -u * .38, L * .92, -u * .14, L * .55, -u * .09); g.closePath(); g.fillStyle = '#c3ccd3'; g.fill(); g.strokeStyle = ink; g.lineWidth = 2; g.stroke(); break;
+      case 'axt': shaft(0, L, .1); axeHead(L - u * .2, u * .42); break;
+      case 'beil': shaft(0, L, .09); axeHead(L - u * .15, u * .3); break;
+      case 'zweihandaxt': shaft(-u * .1, L, .12); axeHead(L - u * .22, u * .42, true); break;
+      case 'hellebarde': shaft(0, L - u * .2, .1); axeHead(L - u * .42, u * .38); shape('#dfe6ea', [L - u * .26, -u * .08, L + u * .14, 0, L - u * .26, u * .08]); shape('#9aa5ae', [L - u * .48, u * .05, L - u * .4, u * .26, L - u * .32, u * .05]); break;
+      case 'glefe': shaft(0, L - u * .5, .1); g.beginPath(); g.moveTo(L - u * .52, -u * .06); g.quadraticCurveTo(L - u * .1, -u * .3, L + u * .12, -u * .14); g.quadraticCurveTo(L - u * .08, u * .12, L - u * .52, u * .08); g.closePath(); g.fillStyle = '#d5dde3'; g.fill(); g.strokeStyle = ink; g.lineWidth = 2; g.stroke(); break;
+      case 'kriegspicke': shaft(0, L, .1); shape('#8a949c', [L - u * .24, -u * .08, L - u * .06, -u * .08, L - u * .06, u * .1, L - u * .24, u * .1]); shape('#dfe6ea', [L - u * .22, -u * .08, L - u * .02, -u * .46, L - u * .08, -u * .08]); break;
+      case 'hammer': shaft(0, L - u * .1, .1); hammerHead(L - u * .12, .11, .24, true); break;
+      case 'leichterhammer': shaft(0, L - u * .06, .09); hammerHead(L - u * .08, .08, .17); break;
+      case 'zweihandhammer': shaft(-u * .1, L - u * .14, .13); hammerHead(L - u * .16, .18, .34); break;
+      case 'knueppel': case 'zweihandknueppel': var t = key === 'knueppel' ? .13 : .2; shape('#7a5230', [0, -u * .05, L - u * .1, -u * t, L + u * .04, -u * t * .6, L + u * .04, u * t * .6, L - u * .1, u * t, 0, u * .05]); line(u * .2, 0, L - u * .2, -u * .03, '#a8774a', 2); dot(L - u * .18, u * .04, u * .035, '#4d321c'); break;
+      case 'streitkolben': shaft(0, L - u * .12, .1); for (var i = 0; i < 6; i++) { var a = i * 1.047; shape('#b9c3cb', [L - u * .12 + Math.cos(a - .35) * u * .12, Math.sin(a - .35) * u * .12, L - u * .12 + Math.cos(a) * u * .27, Math.sin(a) * u * .27, L - u * .12 + Math.cos(a + .35) * u * .12, Math.sin(a + .35) * u * .12]); } dot(L - u * .12, 0, u * .14, '#8a949c'); break;
+      case 'morgenstern': case 'flegel':
+        var hx = L - u * .1, hy = key === 'flegel' ? u * .2 : 0;
+        shaft(0, L * .55, .1); g.setLineDash([u * .07, u * .05]); line(L * .55, 0, hx, hy, ink, 6); line(L * .55, 0, hx, hy, '#cfd8de', 2.5); g.setLineDash([]);
+        for (var j = 0; j < 8; j++) { var q = j * .785; shape('#dfe6ea', [hx + Math.cos(q - .3) * u * .13, hy + Math.sin(q - .3) * u * .13, hx + Math.cos(q) * u * .26, hy + Math.sin(q) * u * .26, hx + Math.cos(q + .3) * u * .13, hy + Math.sin(q + .3) * u * .13], 1.5); }
+        dot(hx, hy, u * .15, '#5d666d'); break;
+      case 'kampfstab': shaft(-u * .25, L, .11); line(-u * .25, 0, -u * .08, 0, '#5d666d', u * .13); line(L - u * .17, 0, L, 0, '#5d666d', u * .13); break;
+      case 'dreizack': shaft(0, L - u * .32, .09); line(L - u * .32, -u * .2, L - u * .32, u * .2, ink, 7); [-.2, 0, .2].forEach(function (o) { line(L - u * .32, u * o, L - u * .08, u * o, ink, 7); line(L - u * .32, u * o, L - u * .08, u * o, '#c3ccd3', 3.5); shape('#dfe6ea', [L - u * .12, u * (o - .07), L + u * .06, u * o, L - u * .12, u * (o + .07)], 1.5); }); break;
+      case 'lanze': shaft(0, L - u * .3, .16); shape('#a33333', [L - u * .42, 0, L - u * .8, -u * .32, L - u * .68, 0]); dot(u * .3, 0, u * .16, '#8a949c'); shape('#e8edf0', [L - u * .36, -u * .13, L + u * .1, 0, L - u * .36, u * .13]); break;
+      default: /* Speer, Pike, Wurfspeer */
+        if (key === 'schwert' || !/^(speer|pike|wurfspeer)$/.test(key)) { blade(.17, .38, u * .24, 0); break; }
+        shaft(0, L - u * .2, key === 'pike' ? .11 : .09); line(L - u * .34, 0, L - u * .24, 0, '#a33333', u * .14); shape('#e8edf0', [L - u * .26, 0, L - u * .14, -u * .11, L + u * .1, 0, L - u * .14, u * .11]);
+    }
+  }
+  var MELEE_MS = 1000, MELEE_HIT = 520; /* Dauer und Zeitpunkt des Einschlags */
+  /* Nahkampf-Effekt je Waffe: Die Waffe geht vom Angreifer (ax,ay + Ausfallschritt fa) zum Ziel (x1,y1). */
+  function weaponFx(key, ax, ay, fa, x1, y1, ux, uy, hit) {
+    var w = M.WEAPONS.filter(function (k) { return k.key === key; })[0] || M.weaponOf({}), kind = w.fx;
+    var ang = Math.atan2(uy, ux);
     /* herausgezoomt dicker und größer, damit man es am Tisch erkennt */
     var zk = M.clamp(.9 / S.view.z, 1, 2.6), sz = M.clamp(zk, 1, 1.7);
-    return effect(1300, function (gx, raw) {
-      var q = Math.min(1, raw / .65); /* Bewegung, danach kurz stehen und ausblenden */
-      var i;
-      function stroke(col, w) { gx.strokeStyle = col; gx.lineWidth = w * zk; gx.stroke(); }
-      function arc(cx, cy, r, from, span, w) {
-        var head = from + span * q, tail = span > 0 ? Math.max(from, head - 1.4) : Math.min(from, head + 1.4);
-        gx.beginPath(); gx.arc(cx, cy, r, tail, head, span < 0); stroke('rgba(255,240,190,.45)', w * 2.8); stroke('#fffaf0', w);
+    return effect(MELEE_MS, function (gx, raw) {
+      var q = Math.min(1, raw / (MELEE_HIT / MELEE_MS)); /* Waffe ist genau beim Treffer am Ziel */
+      var after = Math.max(0, Math.min(1, (raw * MELEE_MS - MELEE_HIT) / 300)); /* Einschlag, erst ab dem Treffer */
+      var x0 = ax + (fa.ox || 0), y0 = ay + (fa.oy || 0), len = Math.hypot(x1 - x0, y1 - y0), i;
+      var hand = C * .3, long = w.group === 'Langwaffen';
+      /* Waffenlänge: reicht vom Angreifer bis ins Ziel, bleibt aber waffentypisch */
+      var L = long ? Math.max(C, len - hand) : M.clamp(len - hand + C * .35, C * 1.05, C * 1.5) * (/dolch|beil|leichterhammer/.test(key) ? .75 : (/zweihand/.test(key) ? 1.2 : 1));
+      function stroke(col, lw) { gx.strokeStyle = col; gx.lineWidth = lw * zk; gx.stroke(); }
+      function held(a, dist) { gx.save(); gx.translate(x0, y0); gx.rotate(a); gx.translate(dist, 0); drawWeapon(gx, key, L, sz); gx.restore(); }
+      /* Schwung von links nach rechts, endet auf dem Ziel; dahinter eine Lichtspur an der Spitze */
+      function swing(from, to, ease) {
+        var a = from + (to - from) * ease, r = hand + L * .92;
+        gx.beginPath(); gx.arc(x0, y0, r, Math.max(from, a - 1.3), a); stroke('rgba(255,240,190,.4)', 20); stroke('#fffaf0', 4);
+        held(a, hand);
       }
-      gx.save(); gx.lineCap = 'round'; gx.lineJoin = 'round'; gx.globalAlpha = (hit ? 1 : .75) * (raw < .75 ? 1 : Math.max(0, 1 - (raw - .75) / .25));
-      if (kind === 'stoss') { /* Stoß mit Schaft */
-        var k = Math.min(1, q * 1.3), reach = len * k, big = key === 'lanze';
+      function impact(col) { if (!after || after >= 1) return; for (var n = 0; n < 7; n++) { var b = n * .9 + .4, r0 = C * .18 * sz, r1 = C * (.25 + after * .35) * sz; gx.beginPath(); gx.moveTo(x1 + Math.cos(b) * r0, y1 + Math.sin(b) * r0); gx.lineTo(x1 + Math.cos(b) * r1, y1 + Math.sin(b) * r1); stroke(col, 3); } }
+      gx.save(); gx.lineCap = 'round'; gx.lineJoin = 'round'; gx.globalAlpha = (hit ? 1 : .75) * (raw < .72 ? 1 : Math.max(0, 1 - (raw - .72) / .28));
+      if (kind === 'stoss') {
+        var k = q * q, reach = hand + (len - hand) * k, start = Math.max(C * .1, reach - L);
         gx.translate(x0, y0); gx.rotate(ang);
-        gx.beginPath(); gx.moveTo(C * .2, 0); gx.lineTo(Math.max(C * .2, reach - C * .25), 0); stroke('#2c2319', big ? 14 : 8); stroke(big ? '#b9833f' : '#8b5a2b', big ? 9 : 4);
-        gx.fillStyle = '#e8edf0'; gx.strokeStyle = '#2c2319'; gx.lineWidth = 2.5; gx.beginPath(); gx.moveTo(reach + C * .12, 0); gx.lineTo(reach - C * (big ? .34 : .24), -C * (big ? .13 : .1)); gx.lineTo(reach - C * (big ? .34 : .24), C * (big ? .13 : .1)); gx.closePath(); gx.fill(); gx.stroke();
-        if (big) { gx.fillStyle = '#a33333'; gx.beginPath(); gx.moveTo(reach - C * .45, 0); gx.lineTo(reach - C * .75, -C * .24); gx.lineTo(reach - C * .66, 0); gx.closePath(); gx.fill(); }
-        for (i = -1; i <= 1; i += 2) { gx.beginPath(); gx.moveTo(reach * .25, i * C * .2); gx.lineTo(reach * .7, i * C * .2); stroke('rgba(255,250,240,.7)', 3); }
+        for (i = -1; i <= 1; i += 2) { gx.beginPath(); gx.moveTo(reach * .3, i * C * .24 * sz); gx.lineTo(reach * .75, i * C * .24 * sz); stroke('rgba(255,250,240,.7)', 3); }
+        gx.translate(start, 0); drawWeapon(gx, key, L, sz);
       } else if (kind === 'peitsche') {
         var tip = Math.min(1, q * 1.2);
-        gx.translate(x0, y0); gx.rotate(ang); gx.beginPath(); gx.moveTo(C * .2, 0);
-        for (i = 1; i <= 24; i++) { var u = i / 24 * tip; gx.lineTo(C * .2 + (len - C * .2) * u, Math.sin(u * 11 - q * 9) * C * .3 * (1 - u) * (1.2 - q)); }
-        stroke('#2c2319', 8); stroke('#a9743f', 4);
-        if (q > .66) { gx.translate(len, 0); for (i = 0; i < 6; i++) { gx.beginPath(); gx.moveTo(Math.cos(i) * C * .1, Math.sin(i) * C * .1); gx.lineTo(Math.cos(i) * C * .34, Math.sin(i) * C * .34); stroke('#fffaf0', 3); } }
-      } else if (kind === 'schwung') { /* weiter Schwung um den Angreifer */
-        arc(x0, y0, len, ang - 1.2, 2.4, 9);
-        var ha = ang - 1.2 + 2.4 * q; gx.translate(x0, y0); gx.rotate(ha); gx.beginPath(); gx.moveTo(C * .2, 0); gx.lineTo(len, 0); stroke('#2c2319', 8); stroke('#8b5a2b', 4);
-        gx.fillStyle = '#c9d0d6'; gx.strokeStyle = '#2c2319'; gx.lineWidth = 2.5; gx.beginPath(); gx.moveTo(len - C * .25, 0); gx.quadraticCurveTo(len, C * .42, len + C * .12, 0); gx.closePath(); gx.fill(); gx.stroke();
-      } else if (kind === 'spalt') { /* Spalthieb von oben */
-        gx.translate(x1, y1); gx.scale(sz, sz); gx.translate(-x1, -y1);
-        var drop = q * q; gx.beginPath(); gx.moveTo(x1 - C * .35, y1 - C * .75); gx.quadraticCurveTo(x1 + C * .35, y1 - C * .4, x1 - C * .35 + C * .6 * drop, y1 - C * .75 + C * 1.2 * drop);
-        stroke('rgba(255,240,190,.45)', 26); stroke('#fffaf0', 10);
-        if (q > .6) { gx.beginPath(); gx.moveTo(x1 - C * .4, y1 + C * .42); gx.lineTo(x1 - C * .05, y1 + C * .3); gx.lineTo(x1 + C * .1, y1 + C * .46); gx.lineTo(x1 + C * .45, y1 + C * .34); stroke('#2c2319', 4); }
-      } else if (kind === 'wucht') { /* Wuchtschlag mit Druckwelle */
-        gx.translate(x1, y1); gx.scale(sz, sz); gx.translate(-x1, -y1);
-        for (i = 0; i < 2; i++) { var r = C * (.2 + Math.max(0, q - i * .18) * .85); gx.beginPath(); gx.arc(x1, y1, r, 0, 7); stroke(i ? 'rgba(120,90,50,.6)' : '#fff1c4', 10 * (1 - q) + 2); }
-        for (i = 0; i < 8; i++) { var a = i * .785, rr = C * (.3 + q * .6); gx.fillStyle = '#7a6a52'; gx.beginPath(); gx.arc(x1 + Math.cos(a) * rr, y1 + Math.sin(a) * rr, 5 * (1 - q) + 1, 0, 7); gx.fill(); }
+        gx.translate(x0, y0); gx.rotate(ang);
+        gx.beginPath(); gx.moveTo(C * .15, 0); gx.lineTo(C * .42, 0); stroke('#2c2319', 11); stroke('#6b3f24', 7);
+        gx.beginPath(); gx.moveTo(C * .42, 0);
+        for (i = 1; i <= 24; i++) { var u = i / 24 * tip; gx.lineTo(C * .42 + (len - C * .42) * u, Math.sin(u * 11 - q * 9) * C * .3 * (1 - u) * (1.2 - q)); }
+        stroke('#2c2319', 7); stroke('#a9743f', 3.5);
+        if (after) { gx.translate(len, 0); for (i = 0; i < 6; i++) { gx.beginPath(); gx.moveTo(Math.cos(i) * C * .1, Math.sin(i) * C * .1); gx.lineTo(Math.cos(i) * C * .34, Math.sin(i) * C * .34); stroke('#fffaf0', 3); } }
+      } else if (kind === 'schwung') {
+        swing(ang - 1.6, ang, q); impact('#fffaf0');
+      } else if (kind === 'spalt') {
+        swing(ang - 1.9, ang, q * q);
+        if (after) { gx.beginPath(); gx.moveTo(x1 - C * .4, y1 + C * .3); gx.lineTo(x1 - C * .05, y1 + C * .12); gx.lineTo(x1 + C * .08, y1 + C * .34); gx.lineTo(x1 + C * .45, y1 + C * .2); stroke('#2c2319', 4); }
+      } else if (kind === 'wucht') {
+        swing(ang - 1.9, ang, q * q);
+        if (after && after < 1) for (i = 0; i < 2; i++) { var d = after, rr = C * (.2 + Math.max(0, d - i * .3) * .8) * sz; gx.beginPath(); gx.arc(x1, y1, rr, 0, 7); stroke(i ? 'rgba(120,90,50,.6)' : '#fff1c4', 8 * (1 - d) + 2); }
       } else if (kind === 'dolch') { /* zwei schnelle Stiche */
-        gx.translate(x1, y1); gx.scale(sz, sz); gx.translate(-x1, -y1);
-        gx.translate(x1, y1); gx.rotate(ang);
-        [-1, 1].forEach(function (m, n) { var k2 = Math.max(0, Math.min(1, q * 2.4 - n * .8)); if (!k2) return; gx.beginPath(); gx.moveTo(-C * .6, m * C * .18); gx.lineTo(-C * .6 + C * .8 * k2, m * C * .08); stroke('rgba(255,240,190,.45)', 14); stroke('#fffaf0', 5); });
-      } else if (kind === 'faust') { /* drei Krallenspuren */
-        gx.translate(x1, y1); gx.scale(sz, sz); gx.translate(-x1, -y1);
-        gx.translate(x1, y1); gx.rotate(ang);
+        var n = q < .5 ? 0 : 1, p2 = Math.sin(Math.min(1, q * 2 - n) * Math.PI * (n ? .5 : 1)), off = (n ? 1 : -1) * .17;
+        var full = Math.max(C * .15, len - L);
+        held(ang + off, C * .15 + (full - C * .15) * p2); impact('#fffaf0');
+      } else if (kind === 'faust') { /* drei Krallenspuren am Ziel */
+        gx.translate(x1, y1); gx.scale(sz, sz); gx.rotate(ang);
         for (i = -1; i <= 1; i++) { var e = Math.min(1, q * 1.7); gx.beginPath(); gx.moveTo(-C * .3, i * C * .22 - C * .15); gx.quadraticCurveTo(0, i * C * .22, -C * .3 + C * .6 * e, i * C * .22 - C * .15 + C * .3 * e); stroke('rgba(255,200,170,.5)', 11); stroke('#fffaf0', 4); }
-      } else { /* Hieb, mit sichtbarer Klinge */
-        arc(x1, y1, C * .6 * sz, back - 1.3, 2.6, 8);
-        var sa = back - 1.3 + 2.6 * q; gx.translate(x1, y1); gx.rotate(sa); gx.beginPath(); gx.moveTo(C * .12, 0); gx.lineTo(C * .7 * sz, 0); stroke('#2c2319', 9); stroke('#dfe6ea', 5);
+      } else { /* Hieb mit Klinge */
+        swing(ang - 1.7, ang + .15, q * q * (3 - 2 * q)); impact('#fffaf0');
       }
       gx.restore();
     });
@@ -1026,14 +1091,17 @@
     if (style === 'melee') {
       var wk = M.weaponOf(att).key;
       var fa = S.fx[att.id] = S.fx[att.id] || {}, amt = Math.max(0, Math.min(len - C * (att.size + tgt.size) * .5 - 6, C * .75)), spawned = false, jobs = [];
-      await anim(720, function (p) {
-        var k = Math.sin(Math.min(1, p) * Math.PI); fa.ox = ux * amt * k; fa.oy = uy * amt * k; fa.scale = 1 + k * .1;
-        if (!spawned && p > .35) {
+      /* Waffe, Ausfallschritt und Trefferwirkung laufen auf derselben Uhr */
+      var side = hit ? 0 : 1, dodged = false;
+      jobs.push(weaponFx(wk, ax, ay, fa, tx + nx * side * C * .55, ty + ny * side * C * .55, ux, uy, hit));
+      await anim(MELEE_MS, function (p) {
+        var t = p * MELEE_MS, k = t < MELEE_HIT ? Math.sin(t / MELEE_HIT * Math.PI / 2) : t < 700 ? 1 : Math.cos((t - 700) / (MELEE_MS - 700) * Math.PI / 2);
+        fa.ox = ux * amt * k; fa.oy = uy * amt * k; fa.scale = 1 + k * .1;
+        if (!hit && !dodged && t >= MELEE_HIT - 200) { dodged = true; jobs.push(dodge(tgt, nx, ny)); }
+        if (!spawned && t >= MELEE_HIT) {
           spawned = true;
-          var side = hit ? 0 : 1, cx = tx + nx * side * C * .55, cy = ty + ny * side * C * .55;
-          jobs.push(weaponFx(wk, ax + fa.ox, ay + fa.oy, cx, cy, ux, uy, hit));
-          if (hit) { jobs.push(burst(tx, ty, col, false)); jobs.push(shake(tgt, 360, 7)); jobs.push(floatText(tx, ty - C * .4, 'Treffer', '#ffd98a')); }
-          else { jobs.push(dodge(tgt, nx, ny)); jobs.push(floatText(tx, ty - C * .4, 'Verfehlt', '#d9d3bf')); }
+          if (hit) { jobs.push(burst(tx, ty, col, false)); jobs.push(shake(tgt, 400, 7)); jobs.push(floatText(tx, ty - C * .4, 'Treffer', '#ffd98a', 1100)); }
+          else jobs.push(floatText(tx, ty - C * .4, 'Verfehlt', '#d9d3bf', 1100));
         }
       });
       fa.ox = fa.oy = 0; fa.scale = 1; if (!Object.keys(fa).some(function (k) { return k !== 'ox' && k !== 'oy' && k !== 'scale'; })) delete S.fx[att.id];
