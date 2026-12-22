@@ -745,6 +745,14 @@
     });
   }
 
+  /* bis zu n gleichmäßig verteilte Punkte in der Fläche (nur für die Optik) */
+  function areaPoints(a, n) {
+    var reach = (a.shape === 'sphere' ? a.r : a.shape === 'cube' ? a.side : a.len + a.w), all = [], out = [], x, y, i;
+    for (y = a.oy - reach; y <= a.oy + reach; y += .5) for (x = a.ox - reach; x <= a.ox + reach; x += .5) if (pointInArea(a, x, y)) all.push([x, y]);
+    for (i = 0; i < n && all.length; i++) out.push(all[Math.floor(((i * .618 + .31) % 1) * all.length)]);
+    return out;
+  }
+
   /* ---------- Ebenen ---------- */
   function blankData(s) {
     return { terrain: new Uint8Array(s.cols * s.rows), objects: [], fog: { on: s.fog.on, r: new Uint8Array(s.cols * s.rows), v: 0 }, starts: [], bg: null };
@@ -821,7 +829,7 @@
     livingOverlap: livingOverlap, canStandStatic: canStandStatic, reachable: reachable, canStopAt: canStopAt, pathTo: pathTo,
     toggleStart: toggleStart, findSpot: findSpot, placeOnStarts: placeOnStarts, carryParty: carryParty,
     fogSet: fogSet, fogRect: fogRect, fogAll: fogAll, fogRevealed: fogRevealed, tokenVisible: tokenVisible,
-    areaSpec: areaSpec, pointInArea: pointInArea, areaHits: areaHits,
+    areaSpec: areaSpec, pointInArea: pointInArea, areaHits: areaHits, areaPoints: areaPoints,
     distance: distance, rollInit: rollInit, initOrder: initOrder, startCombat: startCombat, endCombat: endCombat, resetCombat: resetCombat, nextTurn: nextTurn
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.RFModel = api;

@@ -94,3 +94,7 @@ In der Kartenbibliothek: **Testabenteuer** ("Das erloschene Leuchtfeuer", 64 × 
 - **Automatische Sicht schalten:** in der Spieleransicht unten links, oder unter Entdecken. Auch in den Karteneinstellungen.
 - **Nahkampfwaffen:** Waffe und Reichweite beim Einfügen, unter Bearbeiten und beim Angriff wählbar. Die erreichbaren Felder werden rot angezeigt, außerhalb kann man nicht angreifen. Schräge Felder zählen im Nahkampf wie gerade, Wände blockieren.
 - **Unsichtbare Gegner:** Werden sie entdeckt, rücken sie ans Ende der Reihenfolge. Greifen sie selbst an, behalten sie ihren Platz.
+
+## Zauberanimationen
+
+Jeder Effekt (Feuer, Eis, Blitz, Säure, Arkan) hat einen Wirkkreis beim Zaubernden, einen eigenen Flug und einen eigenen Einschlag, auch bei Flächenzaubern. Das ist reine Optik und ändert keine Regeln.

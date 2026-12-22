@@ -1083,6 +1083,23 @@
       shaft(-C * .3, C * .16, 6); gx.fillStyle = '#7d848a'; gx.strokeStyle = '#2c2319'; gx.lineWidth = 2.5; gx.beginPath(); gx.rect(C * .1, -C * .2, C * .2, C * .4); gx.fill(); gx.stroke();
     }
   }
+  function spellScale() { return M.clamp(.9 / S.view.z, 1, 1.9); }
+  /* Einzelzauber: Wirkkreis, Flug, Einschlag. Trefferwirkung beginnt mit dem Einschlag. */
+  async function spellAttack(att, tgt, hit, ax, ay, tx, ty, ux, uy, nx, ny) {
+    var kind = S.spell.fx, k = spellScale(), jobs = [];
+    var ex = hit ? tx : tx + nx * C * .75 + ux * C * 2.2, ey = hit ? ty : ty + ny * C * .75 + uy * C * 2.2;
+    var sx = ax + ux * C * .4, sy = ay + uy * C * .4;
+    var dur = M.clamp(Math.hypot(ex - sx, ey - sy) / (C * 9) * 1000, kind === 'lightning' ? 420 : 560, kind === 'lightning' ? 600 : 1100);
+    jobs.push(effect(650, function (gx, p) { RFSpell.cast(gx, kind, ax, ay, p, k); }));
+    await anim(430, function () { });
+    if (!hit) jobs.push(anim(dur * .6, function () { }).then(function () { return dodge(tgt, nx, ny); }));
+    await effect(dur, function (gx, p) { RFSpell.flight(gx, kind, sx, sy, ex, ey, kind === 'lightning' || kind === 'arcane' ? p : p * p * .4 + p * .6, k, !hit); });
+    if (hit) {
+      jobs.push(effect(950, function (gx, p) { RFSpell.impact(gx, kind, tx, ty, p, k); })); jobs.push(shake(tgt, 520, 9));
+      jobs.push(floatText(tx, ty - C * .55, 'Treffer', '#ffd98a', 1100));
+    } else jobs.push(floatText(tx, ty - C * .4, 'Verfehlt', '#d9d3bf', 1100));
+    await Promise.all(jobs);
+  }
   /* Angriffsanimation. style: melee | ranged | spell. hit: true = Treffer, false = geht vorbei. */
   async function playAttack(att, tgt, style, hit) {
     var ax = (att.x + att.size / 2) * C, ay = (att.y + att.size / 2) * C, tx = (tgt.x + tgt.size / 2) * C, ty = (tgt.y + tgt.size / 2) * C;
@@ -1107,6 +1124,7 @@
       fa.ox = fa.oy = 0; fa.scale = 1; if (!Object.keys(fa).some(function (k) { return k !== 'ox' && k !== 'oy' && k !== 'scale'; })) delete S.fx[att.id];
       await Promise.all(jobs); return;
     }
+    if (style === 'spell') { await spellAttack(att, tgt, hit, ax, ay, tx, ty, ux, uy, nx, ny); return; }
     /* Geschoss */
     var sx = ax + ux * C * .35, sy = ay + uy * C * .35, ex, ey;
     if (hit) { ex = tx - ux * C * .2; ey = ty - uy * C * .2; } else { ex = tx + nx * C * .62 + ux * C * 2.4; ey = ty + ny * C * .62 + uy * C * 2.4; }
@@ -1119,15 +1137,9 @@
       if (!hit) { /* leicht gebogene Bahn am Ziel vorbei */ x += nx * Math.sin(q * Math.PI) * C * .15; y += ny * Math.sin(q * Math.PI) * C * .15; }
       trail.push([x, y]); if (trail.length > 14) trail.shift();
       gx.save(); gx.globalAlpha = (hit || p < .75) ? 1 : (1 - (p - .75) / .25);
-      if (style === 'ranged') { drawShot(gx, M.rangedOf(att).fx, x, y, a, p, trail, sx, sy); gx.restore(); return; }
-      {
-        trail.forEach(function (pt, i) { var f = i / trail.length; gx.fillStyle = 'rgba(' + ef.rgb + ',' + (f * .5).toFixed(2) + ')'; gx.beginPath(); gx.arc(pt[0], pt[1], C * .2 * f, 0, 7); gx.fill(); });
-        var gr = gx.createRadialGradient(x, y, 0, x, y, C * .42); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.35, 'rgba(' + ef.rgb + ',.95)'); gr.addColorStop(1, 'rgba(' + ef.rgb + ',0)');
-        gx.fillStyle = gr; gx.beginPath(); gx.arc(x, y, C * .42, 0, 7); gx.fill();
-      }
-      gx.restore();
+      drawShot(gx, M.rangedOf(att).fx, x, y, a, p, trail, sx, sy); gx.restore();
     });
-    if (hit) { jobs2.push(burst(tx, ty, col, style === 'spell')); jobs2.push(shake(tgt, 380, 7)); jobs2.push(floatText(tx, ty - C * .4, 'Treffer', '#ffd98a')); }
+    if (hit) { jobs2.push(burst(tx, ty, col, false)); jobs2.push(shake(tgt, 380, 7)); jobs2.push(floatText(tx, ty - C * .4, 'Treffer', '#ffd98a')); }
     else jobs2.push(floatText(tx, ty - C * .4, 'Verfehlt', '#d9d3bf'));
     await Promise.all(jobs2);
   }
@@ -1202,10 +1214,18 @@
     var s = S.scene, att = M.tokenById(s, S.action.tokId), spec = S.area.spec, kind = S.area.kind, sp = S.spell;
     var hits = M.areaHits(s, spec, (sp.shape === 'cone' || sp.shape === 'line') ? att.id : null);
     S.busy = true; S.aim = null; S.area = null; S.areaHits = null; S.action = null; renderHud();
-    var main = effect(1150, function (gx, p) { R.drawAreaFx(gx, spec, kind, p); });
-    await anim(380, function () { });
-    hits.forEach(function (k) { shake(k, 460, 8); });
-    await main;
+    var k0 = spellScale(), ax = (att.x + att.size / 2) * C, ay = (att.y + att.size / 2) * C, ox = spec.ox * C, oy = spec.oy * C;
+    var circle = effect(650, function (gx, p) { RFSpell.cast(gx, kind, ax, ay, p, k0); });
+    await anim(430, function () { });
+    /* Kugel und Würfel: erst fliegt der Zauber zum Mittelpunkt */
+    if ((spec.shape === 'sphere' || spec.shape === 'cube') && Math.hypot(ox - ax, oy - ay) > C) await effect(kind === 'lightning' ? 420 : 620, function (gx, p) { RFSpell.flight(gx, kind, ax, ay, ox, oy, p, k0, false); });
+    var spots = M.areaPoints(spec, 7).map(function (q) { return [q[0] * C, q[1] * C]; });
+    var main = effect(1600, function (gx, p) { R.drawAreaFx(gx, spec, kind, p); RFSpell.burstArea(gx, kind, spots, p, k0); });
+    /* Kegel und Linie beginnen beim Zaubernden: dort kein großer Einschlag */
+    var first = (spec.shape === 'sphere' || spec.shape === 'cube') ? effect(950, function (gx, p) { RFSpell.impact(gx, kind, ox, oy, p, k0 * 1.25); }) : null;
+    await anim(250, function () { });
+    hits.forEach(function (k) { shake(k, 620, 9); });
+    await Promise.all([circle, main, first]);
     S.busy = false; invalidate();
     await hitDialog(att, hits);
     S.sel = att.id; if (S.mode === 'combat') openMenu(att);
