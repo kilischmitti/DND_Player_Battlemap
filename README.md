@@ -97,4 +97,4 @@ In der Kartenbibliothek: **Testabenteuer** ("Das erloschene Leuchtfeuer", 64 × 
 
 ## Zauberanimationen
 
-Jeder Effekt (Feuer, Eis, Blitz, Säure, Arkan) hat einen Wirkkreis beim Zaubernden, einen eigenen Flug und einen eigenen Einschlag, auch bei Flächenzaubern. Das ist reine Optik und ändert keine Regeln.
+Jede Schadensart (Feuer, Kälte, Blitz, Säure, Energie, Gift, Gleißend, Nekrotisch, Psychisch, Schall) hat einen Wirkkreis beim Zaubernden, einen eigenen Flug und einen eigenen Einschlag, auch bei Flächenzaubern. Flächenformen: Kugel, Kegel, Linie, Würfel, Zylinder und Ausströmung (SRD 5.2.1). Die Höhe des Zylinders wird nicht berücksichtigt. Das ist reine Optik und ändert keine Regeln.

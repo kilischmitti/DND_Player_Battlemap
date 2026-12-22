@@ -489,15 +489,21 @@
   /* ---------- Zauberflächen und Effekte ---------- */
   var EFFECTS = {
     fire: { name: 'Feuer', col: '#f0883a', glow: '#ffd27a', rgb: '240,136,58' },
-    ice: { name: 'Eis', col: '#8fd8f2', glow: '#e8f8ff', rgb: '143,216,242' },
+    ice: { name: 'Kälte', col: '#8fd8f2', glow: '#e8f8ff', rgb: '143,216,242' },
     lightning: { name: 'Blitz', col: '#b9c8ff', glow: '#ffffff', rgb: '185,200,255' },
     acid: { name: 'Säure', col: '#9bd14e', glow: '#e3ff9a', rgb: '155,209,78' },
-    arcane: { name: 'Arkan', col: '#a77be8', glow: '#f0dcff', rgb: '167,123,232' }
+    arcane: { name: 'Energie', col: '#a77be8', glow: '#f0dcff', rgb: '167,123,232' },
+    poison: { name: 'Gift', col: '#2fae84', glow: '#a8f5d8', rgb: '47,174,132' },
+    radiant: { name: 'Gleißend', col: '#f0c23a', glow: '#fff8d8', rgb: '240,194,58' },
+    necrotic: { name: 'Nekrotisch', col: '#4d3a5e', glow: '#a6e06a', rgb: '60,44,74' },
+    psychic: { name: 'Psychisch', col: '#e055b0', glow: '#ffd0ee', rgb: '224,85,176' },
+    thunder: { name: 'Schall', col: '#3f7f9a', glow: '#e8fbff', rgb: '63,127,154' }
   };
+  function isRound(shape) { return shape === 'sphere' || shape === 'cylinder' || shape === 'emanation'; }
   function areaPath(g, a, grow) {
     grow = grow === undefined ? 1 : grow; g.beginPath();
     var ox = a.ox * C, oy = a.oy * C;
-    if (a.shape === 'sphere') { g.arc(ox, oy, Math.max(.01, a.r * C * grow), 0, 7); return; }
+    if (isRound(a.shape)) { g.arc(ox, oy, Math.max(.01, a.r * C * grow), 0, 7); return; }
     if (a.shape === 'cube') { var h = a.side * C * (.45 + .55 * grow) / 2; g.rect(ox - h, oy - h, h * 2, h * 2); return; }
     var ux = Math.cos(a.ang), uy = Math.sin(a.ang), nx = -uy, ny = ux, L = a.len * C * grow;
     if (a.shape === 'cone') { g.moveTo(ox, oy); g.lineTo(ox + ux * L + nx * L / 2, oy + uy * L + ny * L / 2); g.lineTo(ox + ux * L - nx * L / 2, oy + uy * L - ny * L / 2); g.closePath(); return; }
@@ -505,7 +511,7 @@
     g.moveTo(ox + nx * w, oy + ny * w); g.lineTo(ox + nx * w + ux * L, oy + ny * w + uy * L); g.lineTo(ox - nx * w + ux * L, oy - ny * w + uy * L); g.lineTo(ox - nx * w, oy - ny * w); g.closePath();
   }
   function areaBounds(a) {
-    var ox = a.ox * C, oy = a.oy * C, r = a.shape === 'sphere' ? a.r * C : a.shape === 'cube' ? a.side * C * .75 : a.len * C + a.w * C;
+    var ox = a.ox * C, oy = a.oy * C, r = isRound(a.shape) ? a.r * C : a.shape === 'cube' ? a.side * C * .75 : a.len * C + a.w * C;
     return { x0: ox - r, y0: oy - r, x1: ox + r, y1: oy + r, cx: ox, cy: oy, r: r };
   }
   function rnd(i, k) { return hash(i, k, 77); }
@@ -516,6 +522,16 @@
     g.save(); areaPath(g, a, 1); g.fillStyle = 'rgba(' + e.rgb + ',' + (.2 + pulse * .08).toFixed(2) + ')'; g.fill();
     g.strokeStyle = e.col; g.lineWidth = 4; g.setLineDash([14, 9]); g.lineDashOffset = -time / 50; g.stroke(); g.setLineDash([]);
     g.fillStyle = e.col; g.strokeStyle = '#1c1409'; g.lineWidth = 3; g.beginPath(); g.arc(a.ox * C, a.oy * C, 8, 0, 7); g.fill(); g.stroke(); g.restore();
+  }
+  /* Front bei Anteil f (0..1): Kreis, Quadrat, Bogen ab der Kegelspitze oder Querbalken entlang der Linie */
+  function shapeFront(g, a, f, width, outer, inner) {
+    var ox = a.ox * C, oy = a.oy * C;
+    g.beginPath();
+    if (isRound(a.shape)) g.arc(ox, oy, a.r * C * f, 0, 7);
+    else if (a.shape === 'cube') { var h = a.side * C * f / 2; g.rect(ox - h, oy - h, h * 2, h * 2); }
+    else if (a.shape === 'cone') g.arc(ox, oy, a.len * C * f * 1.08, a.ang - .6, a.ang + .6);
+    else { var ux = Math.cos(a.ang), uy = Math.sin(a.ang), d = a.len * C * f, hw = a.w * C / 2; g.moveTo(ox + ux * d - uy * hw, oy + uy * d + ux * hw); g.lineTo(ox + ux * (d + 14), oy + uy * (d + 14)); g.lineTo(ox + ux * d + uy * hw, oy + uy * d - ux * hw); }
+    g.strokeStyle = outer; g.lineWidth = width; g.stroke(); g.strokeStyle = inner; g.lineWidth = width * .35; g.stroke();
   }
   /* Animation beim Wirken, p = 0..1. */
   function drawAreaFx(g, a, kind, p) {
@@ -549,6 +565,34 @@
         x = b.x0 + rnd(i, 1) * w; y = b.y1 - ((p * .7 + rnd(i, 2)) % 1) * hgt; var rr = 4 + rnd(i, 3) * 12 * (.6 + .4 * Math.sin(t + i));
         g.fillStyle = 'rgba(190,240,90,.5)'; g.strokeStyle = 'rgba(235,255,170,.95)'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, rr, 0, 7); g.fill(); g.stroke();
       }
+    } else if (kind === 'poison') {
+      g.fillStyle = 'rgba(30,110,85,.45)'; g.fillRect(b.x0, b.y0, w, hgt);
+      for (i = 0; i < 44; i++) { x = b.x0 + rnd(i, 1) * w + Math.sin(t + i) * 14; y = b.y0 + rnd(i, 2) * hgt - p * 24; var pr = 16 + rnd(i, 3) * 26; g.fillStyle = i % 3 ? 'rgba(47,174,132,.45)' : 'rgba(120,90,150,.38)'; g.beginPath(); g.arc(x, y, pr * (.7 + p * .5), 0, 7); g.fill(); }
+      g.fillStyle = '#d8fff0'; for (i = 0; i < 30; i++) { x = b.x0 + rnd(i, 4) * w; y = b.y1 - ((p * .6 + rnd(i, 5)) % 1) * hgt; g.beginPath(); g.arc(x, y, 2 + rnd(i, 6) * 3, 0, 7); g.fill(); }
+    } else if (kind === 'radiant') {
+      gr = g.createRadialGradient(b.cx, b.cy, 0, b.cx, b.cy, b.r); gr.addColorStop(0, 'rgba(255,255,240,.95)'); gr.addColorStop(.5, 'rgba(255,222,110,.7)'); gr.addColorStop(1, 'rgba(230,170,30,.5)');
+      g.fillStyle = gr; g.fillRect(b.x0, b.y0, w, hgt);
+      for (i = 0; i < 16; i++) { var ra = i / 16 * 6.283 + p * .8; g.fillStyle = 'rgba(255,255,255,.38)'; g.beginPath(); g.moveTo(b.cx, b.cy); g.lineTo(b.cx + Math.cos(ra - .06) * b.r * 1.5, b.cy + Math.sin(ra - .06) * b.r * 1.5); g.lineTo(b.cx + Math.cos(ra + .06) * b.r * 1.5, b.cy + Math.sin(ra + .06) * b.r * 1.5); g.fill(); }
+      g.fillStyle = '#fff'; for (i = 0; i < 30; i++) { x = b.x0 + rnd(i, 1) * w; y = b.y1 - ((p * .8 + rnd(i, 2)) % 1) * hgt; star(g, x, y, 4 + rnd(i, 3) * 8); }
+    } else if (kind === 'necrotic') {
+      g.fillStyle = 'rgba(22,14,30,.62)'; g.fillRect(b.x0, b.y0, w, hgt);
+      for (i = 0; i < 34; i++) {
+        x = b.x0 + rnd(i, 1) * w; y = b.y0 + rnd(i, 2) * hgt; var na = rnd(i, 3) * 6.28 + p * 3;
+        g.strokeStyle = i % 3 ? 'rgba(10,6,16,.9)' : 'rgba(150,220,90,.75)'; g.lineWidth = i % 3 ? 7 : 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + Math.cos(na) * 34, y + Math.sin(na) * 34, x + Math.cos(na + 1.8) * 46, y + Math.sin(na + 1.8) * 46, x + Math.cos(na + 1) * 62 * p, y + Math.sin(na + 1) * 62 * p - 18 * p); g.stroke();
+      }
+    } else if (kind === 'psychic') {
+      g.fillStyle = 'rgba(224,85,176,.3)'; g.fillRect(b.x0, b.y0, w, hgt);
+      for (i = 0; i < 20; i++) {
+        x = b.x0 + rnd(i, 1) * w; y = b.y0 + rnd(i, 2) * hgt; var sr = 14 + rnd(i, 3) * 20;
+        g.strokeStyle = i % 2 ? 'rgba(255,215,240,.95)' : 'rgba(150,40,160,.85)'; g.lineWidth = 3; g.beginPath();
+        for (var s = 0; s <= 40; s++) { var sa = s / 40 * 12.6 + t * (i % 2 ? 1 : -1), rad = sr * s / 40; if (s) g.lineTo(x + Math.cos(sa) * rad, y + Math.sin(sa) * rad); else g.moveTo(x, y); }
+        g.stroke();
+      }
+    } else if (kind === 'thunder') {
+      g.fillStyle = 'rgba(120,190,215,.22)'; g.fillRect(b.x0, b.y0, w, hgt);
+      for (i = 0; i < 5; i++) { var tf = p * 2.2 - i * .2; if (tf > 0 && tf < 1.15) shapeFront(g, a, tf, 26 * (1 - tf * .5), 'rgba(63,127,154,.75)', 'rgba(232,251,255,.95)'); }
+      g.strokeStyle = 'rgba(30,50,62,.75)'; g.lineWidth = 3;
+      for (i = 0; i < 22; i++) { x = b.x0 + rnd(i, 1) * w; y = b.y0 + rnd(i, 2) * hgt; var j = (Math.floor(p * 30) % 2 ? 1 : -1) * 5; g.beginPath(); g.moveTo(x - 12, y); g.lineTo(x - 4, y - 7 + j); g.lineTo(x + 4, y + 7 - j); g.lineTo(x + 12, y); g.stroke(); }
     } else { /* arcane */
       gr = g.createRadialGradient(b.cx, b.cy, 0, b.cx, b.cy, b.r); gr.addColorStop(0, 'rgba(235,215,255,.85)'); gr.addColorStop(1, 'rgba(120,70,210,.55)');
       g.fillStyle = gr; g.fillRect(b.x0, b.y0, w, hgt);
@@ -557,6 +601,8 @@
       g.setLineDash([]); g.fillStyle = '#fff';
       for (i = 0; i < 26; i++) { x = b.x0 + rnd(i, 1) * w; y = b.y0 + rnd(i, 2) * hgt; star(g, x, y, (4 + rnd(i, 3) * 9) * (.5 + .5 * Math.sin(t * 2 + i))); }
     }
+    /* Wellenfront in der Form der Fläche: zeigt, wie sich der Zauber ausbreitet */
+    if (kind !== 'thunder') [0, .22].forEach(function (d) { var f = p * 2 - d; if (f > 0 && f < 1.1) shapeFront(g, a, f, 16, 'rgba(' + e.rgb + ',.8)', e.glow); });
     g.restore();
     g.save(); g.globalAlpha = fade; areaPath(g, a, grow); g.strokeStyle = e.glow; g.lineWidth = 5; g.stroke(); g.strokeStyle = e.col; g.lineWidth = 2.5; g.stroke(); g.restore();
   }

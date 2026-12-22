@@ -7,7 +7,7 @@
     scene: null, mode: 'build', tool: 'brush', terrain: 1, brush: 1, objType: 'tuer', objRot: 0, objSize: 1, objW: 1, eraseMode: 'both', diagRot: 0, objTo: null, brVar: 'haenge', tokWeapon: 'schwert', stVar: 'ruestung', objCat: 'bau', flip: (function () { try { return localStorage.getItem('kr-flip') === '1'; } catch (e) { return false; } })(), tokKind: 'player', tokColor: null,
     rectBorder: false, sel: null, action: null, reach: null, path: null, pathLabel: '', view: { x: 0, y: 0, z: 1 }, pres: false, panel: false,
     penSeen: false, undo: [], redo: [], fx: {}, effects: [], anims: [], hover: null, rectPrev: null, atkStyle: 'melee', busy: false, menuTok: null,
-    buildTool: 'brush', prevMode: 'build', pvTool: 'reveal', spell: { shape: 'single', sizes: { sphere: 6, cone: 4.5, line: 9, cube: 4.5 }, width: 1.5, fx: 'fire' },
+    buildTool: 'brush', prevMode: 'build', pvTool: 'reveal', spell: { shape: 'single', sizes: { sphere: 6, cone: 4.5, line: 9, cube: 4.5, cylinder: 3, emanation: 4.5 }, width: 1.5, fx: 'fire' },
     aim: null, area: null, pvFog: null, calib: null, bgImg: null, bgImgId: null
   };
   var W = 800, H = 600, DPR = 1, raf = 0, saveTimer = 0, spaceDown = false;
@@ -247,6 +247,12 @@
     });
   }
   function field(label, input, hint) { return h(input && input.className === 'seg' ? 'div' : 'label', { class: 'field' }, h('span', { class: 'lbl' }, label), input, hint ? h('span', { class: 'hint' }, hint) : null); }
+  /* Auswahlliste für lange Listen, hält das Angriffsfenster niedrig */
+  function pick(id, options, value, onpick) {
+    var el = h('select', { class: 'wsel', id: id, onchange: function (e) { onpick(e.target.value); } });
+    options.forEach(function (o) { el.appendChild(h('option', { value: o.v }, o.l)); });
+    el.value = value; return el;
+  }
   function seg(options, value, onpick) {
     var wrap = h('div', { class: 'seg' });
     options.forEach(function (o) {
@@ -872,7 +878,7 @@
     fill(); modal('Waffen der Spieler', body, [{ label: 'Fertig', kind: 'primary' }]);
   }
   function startAttack(t) {
-    closeMenu(); S.action = { type: 'attack', tokId: t.id }; S.sel = t.id; renderHud(); invalidate();
+    closeMenu(); S.action = { type: 'attack', tokId: t.id }; S.sel = t.id; renderHud(); invalidate(); autoAim();
   }
   function onAttackTap(cell) {
     var s = S.scene, att = M.tokenById(s, S.action.tokId), tgt = M.tokenAt(s, cell.x, cell.y);
@@ -1198,12 +1204,16 @@
       h('span', { class: 'ftbox' }, inp, h('span', null, 'm')),
       h('button', { class: 'btn icon-only', 'aria-label': label + ' erhöhen', onclick: function () { apply(get() + 1.5); } }, icon('plus', 20)));
   }
+  /* Flächen, die beim Zaubernden beginnen: er selbst zählt nicht als getroffen */
+  function selfShape(sh) { return sh === 'cone' || sh === 'line' || sh === 'emanation'; }
+  /* Die Ausströmung braucht kein Zielfeld */
+  function autoAim() { if (aimActive() && S.spell.shape === 'emanation') { var t = M.tokenById(S.scene, S.action.tokId); S.aim = { x: t.x + t.size / 2, y: t.y + t.size / 2 }; updateArea(); } }
   function setAimFromScreen(sx, sy) { var w = toWorld(sx, sy); S.aim = { x: w.x / C, y: w.y / C }; updateArea(); }
   function updateArea() {
     if (!aimActive() || !S.aim) return;
     var s = S.scene, t = M.tokenById(s, S.action.tokId), sp = S.spell, ft = s.m;
     var spec = M.areaSpec(sp.shape, t, S.aim, sp.sizes[sp.shape] / ft, sp.width / ft, S.area && S.area.spec.ang);
-    var hits = M.areaHits(s, spec, (sp.shape === 'cone' || sp.shape === 'line') ? t.id : null).filter(function (k) { return !(S.pres && !M.tokenVisible(s, k)); });
+    var hits = M.areaHits(s, spec, selfShape(sp.shape) ? t.id : null).filter(function (k) { return !(S.pres && !M.tokenVisible(s, k)); });
     S.area = { spec: spec, kind: sp.fx }; S.areaHits = hits.map(function (k) { return k.id; });
     var hint = $('areaHint'); if (hint) hint.textContent = hits.length ? 'Betroffen (' + hits.length + '): ' + hits.map(dname).join(', ') : 'Keine Figur in der Fläche.';
     var cb = $('castBtn'); if (cb) cb.disabled = false;
@@ -1212,17 +1222,19 @@
   async function castArea() {
     if (!aimActive() || !S.aim || S.busy) return;
     var s = S.scene, att = M.tokenById(s, S.action.tokId), spec = S.area.spec, kind = S.area.kind, sp = S.spell;
-    var hits = M.areaHits(s, spec, (sp.shape === 'cone' || sp.shape === 'line') ? att.id : null);
+    var hits = M.areaHits(s, spec, selfShape(sp.shape) ? att.id : null);
     S.busy = true; S.aim = null; S.area = null; S.areaHits = null; S.action = null; renderHud();
     var k0 = spellScale(), ax = (att.x + att.size / 2) * C, ay = (att.y + att.size / 2) * C, ox = spec.ox * C, oy = spec.oy * C;
     var circle = effect(650, function (gx, p) { RFSpell.cast(gx, kind, ax, ay, p, k0); });
     await anim(430, function () { });
+    /* Zylinder: der Zauber kommt von oben auf den Mittelpunkt */
+    if (spec.shape === 'cylinder') await effect(520, function (gx, p) { RFSpell.flight(gx, kind, ox, oy - C * 4.5, ox, oy, p, k0 * 1.2, false); });
     /* Kugel und Würfel: erst fliegt der Zauber zum Mittelpunkt */
     if ((spec.shape === 'sphere' || spec.shape === 'cube') && Math.hypot(ox - ax, oy - ay) > C) await effect(kind === 'lightning' ? 420 : 620, function (gx, p) { RFSpell.flight(gx, kind, ax, ay, ox, oy, p, k0, false); });
     var spots = M.areaPoints(spec, 7).map(function (q) { return [q[0] * C, q[1] * C]; });
     var main = effect(1600, function (gx, p) { R.drawAreaFx(gx, spec, kind, p); RFSpell.burstArea(gx, kind, spots, p, k0); });
     /* Kegel und Linie beginnen beim Zaubernden: dort kein großer Einschlag */
-    var first = (spec.shape === 'sphere' || spec.shape === 'cube') ? effect(950, function (gx, p) { RFSpell.impact(gx, kind, ox, oy, p, k0 * 1.25); }) : null;
+    var first = (spec.shape === 'sphere' || spec.shape === 'cube' || spec.shape === 'cylinder') ? effect(950, function (gx, p) { RFSpell.impact(gx, kind, ox, oy, p, k0 * 1.25); }) : null;
     await anim(250, function () { });
     hits.forEach(function (k) { shake(k, 620, 9); });
     await Promise.all([circle, main, first]);
@@ -1348,7 +1360,7 @@
         var sp = S.spell, area = aimActive(), isSpell = S.atkStyle === 'spell';
         var card = h('div', { class: 'hud-card' },
           h('div', { class: 'hud-t' }, icon('sword', 22), h('b', null, dname(t)), area ? ' wirkt eine Fläche' : ' greift an: Ziel antippen'),
-          seg([{ v: 'melee', l: 'Nahkampf' }, { v: 'ranged', l: 'Fernkampf' }, { v: 'spell', l: 'Zauber' }], S.atkStyle, function (v) { S.atkStyle = v; S.aim = null; S.area = null; S.areaHits = null; renderHud(); invalidate(); }));
+          seg([{ v: 'melee', l: 'Nahkampf' }, { v: 'ranged', l: 'Fernkampf' }, { v: 'spell', l: 'Zauber' }], S.atkStyle, function (v) { S.atkStyle = v; S.aim = null; S.area = null; S.areaHits = null; renderHud(); autoAim(); invalidate(); }));
         if (S.atkStyle === 'melee') {
           card.appendChild(h('div', { class: 'hud-row' }, h('span', { class: 'lbl' }, 'Waffe'), weaponSelect(t.weapon, 'atkWeapon', function (v) { t.weapon = v; t.reach = M.weaponOf(t).reach; touch(); renderHud(); invalidate(); })));
           card.appendChild(h('div', { class: 'stepper' }, h('span', { class: 'lbl' }, 'Reichweite'),
@@ -1363,14 +1375,14 @@
           card.appendChild(h('div', { class: 'hud-sub' }, 'Rot: Grundreichweite. Gelb: Angriff mit Nachteil.'));
         }
         if (isSpell) {
-          card.appendChild(h('div', { class: 'hud-row' }, h('span', { class: 'lbl' }, 'Form'), seg([{ v: 'single', l: 'Einzelziel' }, { v: 'sphere', l: 'Kugel' }, { v: 'cone', l: 'Kegel' }, { v: 'line', l: 'Linie' }, { v: 'cube', l: 'Würfel' }], sp.shape, function (v) { sp.shape = v; S.aim = null; S.area = null; S.areaHits = null; renderHud(); invalidate(); })));
-          card.appendChild(h('div', { class: 'hud-row' }, h('span', { class: 'lbl' }, 'Effekt'), seg(Object.keys(R.EFFECTS).map(function (k) { return { v: k, l: R.EFFECTS[k].name }; }), sp.fx, function (v) { sp.fx = v; if (S.area) S.area.kind = v; invalidate(); })));
+          card.appendChild(h('div', { class: 'hud-row' }, h('span', { class: 'lbl' }, 'Form'), pick('spellShape', [{ v: 'single', l: 'Einzelziel' }, { v: 'sphere', l: 'Kugel' }, { v: 'cone', l: 'Kegel' }, { v: 'line', l: 'Linie' }, { v: 'cube', l: 'Würfel' }, { v: 'cylinder', l: 'Zylinder' }, { v: 'emanation', l: 'Ausströmung' }], sp.shape, function (v) { sp.shape = v; S.aim = null; S.area = null; S.areaHits = null; renderHud(); autoAim(); invalidate(); })));
+          card.appendChild(h('div', { class: 'hud-row' }, h('span', { class: 'lbl' }, 'Effekt'), pick('spellFx', Object.keys(R.EFFECTS).map(function (k) { return { v: k, l: R.EFFECTS[k].name }; }), sp.fx, function (v) { sp.fx = v; if (S.area) S.area.kind = v; invalidate(); })));
         }
         if (area) {
-          var lab = { sphere: 'Radius', cone: 'Länge', line: 'Länge', cube: 'Kantenlänge' }[sp.shape];
+          var lab = { sphere: 'Radius', cone: 'Länge', line: 'Länge', cube: 'Kantenlänge', cylinder: 'Radius', emanation: 'Distanz' }[sp.shape];
           card.appendChild(ftStepper(lab, function () { return sp.sizes[sp.shape]; }, function (v) { sp.sizes[sp.shape] = v; updateArea(); }, 1.5, 90, 'spellSize'));
           if (sp.shape === 'line') card.appendChild(ftStepper('Breite', function () { return sp.width; }, function (v) { sp.width = v; updateArea(); }, 1.5, 30, 'spellWidth'));
-          card.appendChild(h('div', { class: 'hud-sub', id: 'areaHint' }, 'Karte antippen oder ziehen, um die Fläche auszurichten.'));
+          card.appendChild(h('div', { class: 'hud-sub', id: 'areaHint' }, sp.shape === 'emanation' ? 'Geht von der Figur aus. Die Figur selbst zählt nicht als getroffen.' : 'Karte antippen oder ziehen, um die Fläche auszurichten.'));
           card.appendChild(h('div', { class: 'hud-btns' }, h('button', { class: 'btn primary', id: 'castBtn', disabled: !S.aim, onclick: castArea }, icon('check', 20), 'Wirken'), h('button', { class: 'btn', id: 'actCancel', onclick: cancelAction }, 'Abbrechen')));
         } else card.appendChild(h('div', { class: 'hud-btns' }, h('button', { class: 'btn', id: 'actCancel', onclick: cancelAction }, 'Abbrechen')));
         hud.appendChild(card);

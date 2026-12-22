@@ -715,11 +715,12 @@
   }
 
   /* ---------- Zauberflächen (Koordinaten in Feldern, Feld (0,0) = [0,1)×[0,1)) ---------- */
-  /* shape: sphere | cone | line | cube. Kegel und Linie gehen vom Rand der Figur aus in Richtung Zielpunkt,
+  /* shape: sphere | cone | line | cube | cylinder | emanation (Ausströmung: von der Figur aus). Kegel und Linie gehen vom Rand der Figur aus in Richtung Zielpunkt,
      kugel und Würfel sind um den Zielpunkt zentriert (auf halbe Felder gerastet). */
   function areaSpec(shape, caster, aim, sizeCells, widthCells, prevAng) {
     var cx = caster.x + caster.size / 2, cy = caster.y + caster.size / 2, a = { shape: shape };
-    if (shape === 'sphere') { a.ox = Math.round(aim.x * 2) / 2; a.oy = Math.round(aim.y * 2) / 2; a.r = sizeCells; }
+    if (shape === 'sphere' || shape === 'cylinder') { a.ox = Math.round(aim.x * 2) / 2; a.oy = Math.round(aim.y * 2) / 2; a.r = sizeCells; }
+    else if (shape === 'emanation') { a.ox = cx; a.oy = cy; a.r = sizeCells + caster.size / 2; }
     else if (shape === 'cube') { a.ox = Math.round(aim.x * 2) / 2; a.oy = Math.round(aim.y * 2) / 2; a.side = sizeCells; }
     else {
       var dx = aim.x - cx, dy = aim.y - cy, ang = Math.hypot(dx, dy) < 0.25 ? (prevAng || 0) : Math.atan2(dy, dx);
@@ -728,9 +729,10 @@
     }
     return a;
   }
+  function isRound(shape) { return shape === 'sphere' || shape === 'cylinder' || shape === 'emanation'; }
   function pointInArea(a, px, py) {
     var dx = px - a.ox, dy = py - a.oy;
-    if (a.shape === 'sphere') return dx * dx + dy * dy <= a.r * a.r + 1e-9;
+    if (isRound(a.shape)) return dx * dx + dy * dy <= a.r * a.r + 1e-9;
     if (a.shape === 'cube') return Math.abs(dx) <= a.side / 2 + 1e-9 && Math.abs(dy) <= a.side / 2 + 1e-9;
     var ux = Math.cos(a.ang), uy = Math.sin(a.ang), along = dx * ux + dy * uy, perp = -dx * uy + dy * ux;
     if (along < -1e-9 || along > a.len + 1e-9) return false;
@@ -747,7 +749,7 @@
 
   /* bis zu n gleichmäßig verteilte Punkte in der Fläche (nur für die Optik) */
   function areaPoints(a, n) {
-    var reach = (a.shape === 'sphere' ? a.r : a.shape === 'cube' ? a.side : a.len + a.w), all = [], out = [], x, y, i;
+    var reach = (isRound(a.shape) ? a.r : a.shape === 'cube' ? a.side : a.len + a.w), all = [], out = [], x, y, i;
     for (y = a.oy - reach; y <= a.oy + reach; y += .5) for (x = a.ox - reach; x <= a.ox + reach; x += .5) if (pointInArea(a, x, y)) all.push([x, y]);
     for (i = 0; i < n && all.length; i++) out.push(all[Math.floor(((i * .618 + .31) % 1) * all.length)]);
     return out;
