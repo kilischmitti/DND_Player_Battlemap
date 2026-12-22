@@ -58,7 +58,7 @@
     var t = $('toast'); t.textContent = msg; t.classList.add('on');
     clearTimeout(toast.t); toast.t = setTimeout(function () { t.classList.remove('on'); }, 2300);
   }
-  function dname(t) { return S.pres && S.scene && !M.tokenVisible(S.scene, t) ? 'Verborgener Gegner' : t.name; }
+  function dname(t) { return t.kind !== 'vehicle' && S.pres && S.scene && !M.tokenVisible(S.scene, t) ? 'Verborgener Gegner' : t.name; }
   function toWorld(sx, sy) { return { x: sx / S.view.z + S.view.x, y: sy / S.view.z + S.view.y }; }
   function fmtM(v) { return String(Math.round(v * 100) / 100).replace('.', ','); }
   function meters(cells) { return fmtM(cells * S.scene.m); }
@@ -207,12 +207,12 @@
       playerView: S.pres, fogAlpha: !sc.fog.on ? 0 : S.pres ? 1 : S.mode === 'explore' ? .55 : S.mode === 'combat' ? .4 : 0,
       bgImg: S.bgImg, calib: S.calib ? S.calib.pts : null, area: area, showStarts: S.mode === 'build' && !S.pres
     });
-    if (S.anims.length || S.reach || zone || rzone || targets || sc.combat.active || S.rectPrev || S.aim) invalidate();
+    if (M.burning(sc) || S.anims.length || S.reach || zone || rzone || targets || sc.combat.active || S.rectPrev || S.aim) invalidate();
   }
 
   /* ---------- Rückgängig ---------- */
-  function snapshot() { return { terrain: new Uint8Array(S.scene.terrain), objects: S.scene.objects.map(function (o) { return { x: o.x, y: o.y, t: o.t, r: o.r, z: o.z || 1, w: o.w || 1, v: o.v, up: o.up, closed: !!o.closed }; }), fog: new Uint8Array(S.scene.fog.r), cols: S.scene.cols, rows: S.scene.rows }; }
-  function restore(snap) { if (snap.fog) { S.scene.fog.r = new Uint8Array(snap.fog); S.scene.fog.v++; } S.scene.terrain = new Uint8Array(snap.terrain); S.scene.objects = snap.objects.map(function (o) { return { x: o.x, y: o.y, t: o.t, r: o.r, z: o.z || 1, w: o.w || 1, v: o.v, up: o.up, closed: !!o.closed }; }); }
+  function snapshot() { return { terrain: new Uint8Array(S.scene.terrain), objects: JSON.parse(JSON.stringify(S.scene.objects)), marks: JSON.parse(JSON.stringify(S.scene.marks || [])), fog: new Uint8Array(S.scene.fog.r), cols: S.scene.cols, rows: S.scene.rows }; }
+  function restore(snap) { if (snap.fog) { S.scene.fog.r = new Uint8Array(snap.fog); S.scene.fog.v++; } S.scene.terrain = new Uint8Array(snap.terrain); S.scene.objects = JSON.parse(JSON.stringify(snap.objects)); S.scene.marks = JSON.parse(JSON.stringify(snap.marks || [])); M.syncRiders(S.scene); }
   function pushUndo(snap) { S.undo.push(snap); if (S.undo.length > 60) S.undo.shift(); S.redo = []; renderHeader(); }
   function undo() {
     var sn = S.undo.pop(); if (!sn || sn.cols !== S.scene.cols || sn.rows !== S.scene.rows) { renderHeader(); return; }
@@ -682,8 +682,11 @@
   function openMenu(t) {
     closeMenu(); S.menuTok = t.id; S.sel = t.id;
     var m = $('menu'), items = [];
+    var ride = t.veh ? M.vehicleById(S.scene, t.veh) : null;
     if (!t.dead) {
-      items.push(['move', 'Bewegen', function () { startMove(t); }]);
+      items.push(['move', ride ? M.VEHICLES[ride.t].name + ' bewegen' : 'Bewegen', function () { startMove(t); }]);
+      if (ride) items.push(['move', 'Aussteigen', function () { getOff(t); }]);
+      else M.vehiclesNear(S.scene, t).forEach(function (v) { items.push(['move', 'Einsteigen: ' + M.VEHICLES[v.t].name, function () { getOn(t, v); }]); });
       if (t.kind === 'player' && S.scene.sight.on) {
         items.push(['eye', 'Blickrichtung', function () { startFace(t, 'face'); }]);
         items.push(['rotate', t.look === 'around' ? 'Erkunden beenden' : 'Erkunden (' + fmtM(S.scene.sight.r) + ' m, 180°)', function () { if (t.look !== 'around') { startFace(t, 'around'); return; } closeMenu(); t.look = 'normal'; touch(); invalidate(); }]);
@@ -705,16 +708,77 @@
     invalidate();
   }
 
+  /* ---------- Gefährte ---------- */
+  function getOn(t, v) { closeMenu(); M.board(S.scene, t, v); M.updateSight(S.scene); touch(); renderPanel(); renderHud(); invalidate(); toast(dname(t) + ' ist eingestiegen'); }
+  function getOff(t) {
+    closeMenu();
+    if (!M.leave(S.scene, t)) { toast('Kein freies Feld neben dem Gefährt'); return; }
+    M.updateSight(S.scene); touch(); renderPanel(); renderHud(); invalidate();
+  }
+  function vehicleMenu(v) {
+    closeMenu();
+    var s = S.scene, name = M.VEHICLES[v.t].name, m = $('menu'), items = [['move', name + ' bewegen', function () { startVehicle(v); }]];
+    M.ridersOf(s, v).forEach(function (t) { items.push(['move', 'Aussteigen: ' + dname(t), function () { getOff(t); }]); });
+    s.tokens.forEach(function (t) { if (!t.veh && !t.dead && (t.lv | 0) === (s.lv | 0) && M.vehiclesNear(s, t).indexOf(v) >= 0 && (!S.pres || M.tokenVisible(s, t))) items.push(['move', 'Einsteigen: ' + dname(t), function () { getOn(t, v); }]); });
+    S.menuTok = 'veh'; m.className = 'on';
+    m.appendChild(h('div', { class: 'menu-title' }, name + ' (' + M.VEHICLES[v.t].rule + ')'));
+    items.forEach(function (it) { m.appendChild(h('button', { class: 'mi', 'data-act': it[0], onclick: function (e) { e.stopPropagation(); it[2](); } }, icon(it[0], 22), it[1])); });
+    var z = v.z || 1, pa = toScreen(v.x * C, (v.y + z / 2) * C), pb = toScreen((v.x + z) * C, (v.y + z / 2) * C), r = m.getBoundingClientRect(), sr = stage.getBoundingClientRect();
+    var left = Math.max(pa.x, pb.x) + 14, top = pa.y - r.height / 2;
+    if (left + r.width > sr.width - 8) left = Math.min(pa.x, pb.x) - r.width - 14;
+    m.style.left = M.clamp(left, 8, sr.width - r.width - 8) + 'px'; m.style.top = M.clamp(top, 8, sr.height - r.height - 8) + 'px';
+    invalidate();
+  }
+  function startVehicle(v) {
+    closeMenu();
+    if (!v.id) v.id = Math.random().toString(36).slice(2, 10);
+    S.action = { type: 'move', tokId: 'veh', veh: v, range: v.speed || 6, target: null }; S.sel = null;
+    recomputeReach(); renderHud();
+  }
+  async function confirmVehicle() {
+    var a = S.action, s = S.scene, v = a.veh, tg = a.target, path = M.pathTo(S.reach.res, tg.x, tg.y);
+    var riders = M.ridersOf(s, v), pts = [[v.x, v.y]].concat(path), total = pts.length - 1, x0 = v.x, y0 = v.y;
+    v.speed = a.range;
+    S.busy = true; S.reach = null; S.path = null; S.pathLabel = ''; S.action = null; renderHud();
+    var f = S.fx['obj:' + v.id] = { px: x0, py: y0 }, offs = riders.map(function (t) { return [t.x - x0, t.y - y0]; }), seen = 0;
+    riders.forEach(function (t, i) { S.fx[t.id] = { px: t.x, py: t.y }; });
+    await anim(Math.max(260, total * 150), function (p) {
+      var q = ease(p) * total, i = Math.min(total - 1, Math.floor(q)), u = q - i;
+      f.px = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * u; f.py = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u;
+      riders.forEach(function (t, n) { S.fx[t.id].px = f.px + offs[n][0]; S.fx[t.id].py = f.py + offs[n][1]; });
+      /* Spieler an Bord decken unterwegs auf, mit Blick in Fahrtrichtung */
+      while (seen <= i) {
+        var dir = Math.round(Math.atan2(pts[seen + 1][1] - pts[seen][1], pts[seen + 1][0] - pts[seen][0]) * 180 / Math.PI);
+        v.x = pts[seen + 1][0]; v.y = pts[seen + 1][1]; riders.forEach(function (t) { t.face = dir; t.look = 'normal'; }); M.seat(s, v); M.updateSight(s); v.x = x0; v.y = y0; seen++;
+      }
+    });
+    delete S.fx['obj:' + v.id]; riders.forEach(function (t) { delete S.fx[t.id]; });
+    v.x = tg.x; v.y = tg.y; s.dv = (s.dv | 0) + 1; M.seat(s, v); M.updateSight(s);
+    S.busy = false; touch(); renderPanel(); renderHud(); invalidate();
+    if (S.gmBack) gmReturn();
+  }
+
+  /* ---------- Spuren von Zaubern ---------- */
+  function worldChanged() { M.updateSight(S.scene); S.scene.fog.v++; touch(); renderPanel(); renderHud(); invalidate(); }
+  function leaveTraces(kind, cells) {
+    var s = S.scene, snap = snapshot(), res = M.applySpell(s, kind, cells, Date.now());
+    pushUndo(snap); worldChanged();
+    if (res.broken) toast(res.broken + (res.broken === 1 ? ' Sache zerstört' : ' Sachen zerstört'));
+    else if (res.burning) toast('Es brennt');
+  }
+  function tickWorld() { if (S.scene && !S.busy && M.burning(S.scene) && M.tickMarks(S.scene, Date.now())) worldChanged(); }
+
   /* ---------- Aktionen: Bewegen und Angriff ---------- */
   function cancelAction() { S.aim = null; S.area = null; S.areaHits = null; S.action = null; S.reach = null; S.path = null; S.pathLabel = ''; renderHud(); invalidate(); }
   function startMove(t) {
+    if (t.veh) { var v = M.vehicleById(S.scene, t.veh); if (v) { startVehicle(v); return; } }
     closeMenu(); var s = S.scene;
     var range = s.combat.active && t.moveLeft !== null ? t.moveLeft : t.speed;
     S.action = { type: 'move', tokId: t.id, range: range, target: null }; S.sel = t.id;
     recomputeReach(); renderHud();
   }
   function recomputeReach() {
-    var a = S.action, t = M.tokenById(S.scene, a.tokId);
+    var a = S.action, t = a.veh ? M.vehicleToken(a.veh) : M.tokenById(S.scene, a.tokId);
     S.reach = { res: M.reachable(S.scene, t, a.range), tok: t }; S.path = null; S.pathLabel = ''; a.target = null; invalidate();
   }
   function moveTarget(cell) { var t = S.reach.tok, o = Math.floor((t.size - 1) / 2); return { x: cell.x - o, y: cell.y - o }; }
@@ -732,6 +796,7 @@
   }
   async function confirmMove() {
     var a = S.action; if (!a || !a.target || S.busy) return;
+    if (a.veh) { confirmVehicle(); return; }
     var s = S.scene, t = S.reach.tok, tg = a.target, cost = S.reach.res.cost[M.idx(s, tg.x, tg.y)], path = M.pathTo(S.reach.res, tg.x, tg.y);
     S.busy = true; S.reach = null; S.path = null; S.pathLabel = ''; S.action = null; renderHud();
     var pts = [[t.x, t.y]].concat(path), total = pts.length - 1, f = S.fx[t.id] = { px: t.x, py: t.y, hop: 0 };
@@ -1103,6 +1168,8 @@
     if (hit) {
       jobs.push(effect(950, function (gx, p) { RFSpell.impact(gx, kind, tx, ty, p, k); })); jobs.push(shake(tgt, 520, 9));
       jobs.push(floatText(tx, ty - C * .55, 'Treffer', '#ffd98a', 1100));
+      var foot = []; for (var j = 0; j < tgt.size; j++) for (var i = 0; i < tgt.size; i++) foot.push([tgt.x + i, tgt.y + j]);
+      leaveTraces(kind, foot);
     } else jobs.push(floatText(tx, ty - C * .4, 'Verfehlt', '#d9d3bf', 1100));
     await Promise.all(jobs);
   }
@@ -1190,6 +1257,7 @@
     if (S.busy) return;
     cancelAction(); closeMenu();
     var r = M.nextTurn(S.scene); if (!r) return;
+    tickWorld();
     S.sel = r.token.id; touch(); renderPanel(); renderHud(); focusToken(r.token); invalidate();
     if (r.newRound) toast('Runde ' + S.scene.combat.round);
   }
@@ -1222,7 +1290,7 @@
   async function castArea() {
     if (!aimActive() || !S.aim || S.busy) return;
     var s = S.scene, att = M.tokenById(s, S.action.tokId), spec = S.area.spec, kind = S.area.kind, sp = S.spell;
-    var hits = M.areaHits(s, spec, selfShape(sp.shape) ? att.id : null);
+    var hits = M.areaHits(s, spec, selfShape(sp.shape) ? att.id : null), cells = M.areaCells(s, spec, att);
     S.busy = true; S.aim = null; S.area = null; S.areaHits = null; S.action = null; renderHud();
     var k0 = spellScale(), ax = (att.x + att.size / 2) * C, ay = (att.y + att.size / 2) * C, ox = spec.ox * C, oy = spec.oy * C;
     var circle = effect(650, function (gx, p) { RFSpell.cast(gx, kind, ax, ay, p, k0); });
@@ -1238,6 +1306,7 @@
     await anim(250, function () { });
     hits.forEach(function (k) { shake(k, 620, 9); });
     await Promise.all([circle, main, first]);
+    leaveTraces(kind, cells);
     S.busy = false; invalidate();
     await hitDialog(att, hits);
     S.sel = att.id; if (S.mode === 'combat') openMenu(att);
@@ -1322,7 +1391,7 @@
     hud.className = '';
     var a = S.action;
     if (a) {
-      var t = M.tokenById(s, a.tokId);
+      var t = a.veh ? M.vehicleToken(a.veh) : M.tokenById(s, a.tokId);
       if (a.type === 'spawn') {
         var ini = h('input', { type: 'number', min: -10, max: 60, placeholder: a.auto ? 'auto' : 'leer', id: 'spawnInit', disabled: !!a.auto, value: a.init === null ? '' : a.init, onchange: function (e) { a.init = e.target.value === '' ? null : +e.target.value; } });
         hud.appendChild(h('div', { class: 'hud-card' },
@@ -1534,6 +1603,8 @@
       h('h3', null, 'Schwieriges Gelände'),
       field('Bewegungskosten', seg([{ v: 1, l: 'normal' }, { v: 2, l: 'doppelt' }, { v: 3, l: 'dreifach' }], slowF, function (v) { slowF = v; })),
       h('div', { class: 'checks' }, slowBoxes.map(function (b) { return h('label', { class: 'check' }, b.box, b.name); })),
+      h('h3', null, 'Zauberspuren'),
+      h('button', { type: 'button', class: 'btn', id: 's-clear', onclick: function (e) { var sn = snapshot(); M.clearMarks(s); pushUndo(sn); touch(); invalidate(); e.target.textContent = 'Spuren gelöscht'; } }, 'Spuren und Feuer löschen (alle Ebenen)'),
       h('h3', null, 'Sichtweite'),
       h('label', { class: 'check' }, sOn, 'Automatisch aufdecken (Blickrichtung der Spieler, schaltet den Nebel ein)'),
       h('div', { class: 'grid2' }, field('Blickwinkel', seg([{ v: 60, l: '60°' }, { v: 90, l: '90°' }, { v: 120, l: '120°' }, { v: 180, l: '180°' }], angle, function (v) { angle = v; })), field('Schon Gesehenes', seg([{ v: 'known', l: 'graue Karte' }, { v: 'open', l: 'bleibt offen' }], keep, function (v) { keep = v; }))),
@@ -1688,6 +1759,7 @@
       if (S.action && S.action.type === 'attack') { onAttackTap(cell); return; }
       var t = M.tokenAt(s, cell.x, cell.y);
       if (t && S.pres && !M.tokenVisible(s, t)) t = null;
+      if (!t) { var oi = M.objectIndexAt(s, cell.x, cell.y); if (oi >= 0 && M.isVehicle(s.objects[oi])) { vehicleMenu(s.objects[oi]); return; } }
       if (!t && (tryDoor(cell) || tryBridge(cell) || tryTree(cell) || tryWall(cell))) { invalidate(); return; }
       if (t) { openMenu(t); } else { S.sel = null; }
       invalidate(); return;
@@ -1737,6 +1809,7 @@
     S.scene = d ? M.deserialize(d) : M.newScene('Neue Karte', 30, 30);
     if (S.scene.combat.active) S.mode = 'combat';
     syncBgImage(); applyChrome(); fit(); invalidate();
+    setInterval(tickWorld, 1000);
     if (fresh) { await saveNow(); toast('Willkommen bei Kriegsrat: Pinsel wählen und loslegen'); }
     if (await Store.isMemoryOnly()) toast('Speicher nicht verfügbar: Änderungen gehen beim Schließen verloren');
     if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(function () { /* offline-Cache optional */ });

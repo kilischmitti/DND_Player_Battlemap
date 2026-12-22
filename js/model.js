@@ -100,14 +100,14 @@
       m: 1.5, diag: 2, grid: true, slowF: 2, slowOff: [], sight: { ver: 2, on: true, angle: 90, keep: 'open', n: 6, d: 10, r: 15, l: 18 }, lv: 0, levels: null, /* Ebenen: levels = [{ name, data }], data nur für inaktive Ebenen */
       terrain: new Uint8Array(cols * rows), objects: [], tokens: [],
       combat: { active: false, round: 1, turnId: null, start: null },
-      counters: { player: 0, enemy: 0, npc: 0 }, starts: [], updated: Date.now(),
+      counters: { player: 0, enemy: 0, npc: 0 }, starts: [], marks: [], updated: Date.now(),
       fog: { on: true, r: new Uint8Array(cols * rows), v: 0 }, /* r: 1 = aufgedeckt, 2 = schemenhaft (Gelände halbtransparent sichtbar, Gegner verborgen), 3 = bekannt (flache Graustufenkarte aus Erzählungen), 0 = verdeckt */
       bg: null /* Hintergrundbild: { imgId, w, h, x, y, s, op, on } */
     };
   }
 
   /* Speicherformat: Gelände als Ziffernfolge, alles andere als einfache Objekte. */
-  var LV_KEYS = ['terrain', 'objects', 'fog', 'starts', 'bg'];
+  var LV_KEYS = ['terrain', 'objects', 'fog', 'starts', 'bg', 'marks'];
   function serialize(s) {
     var out = serializeOne(s);
     if (s.levels) {
@@ -126,10 +126,10 @@
     return {
       id: s.id, name: s.name, cols: s.cols, rows: s.rows, m: s.m, diag: s.diag, grid: s.grid,
       terrain: Array.prototype.map.call(s.terrain, function (v) { return v.toString(36); }).join(''), /* Basis 36: Ziffern und Buchstaben */
-      objects: s.objects.map(function (o) { var q = { x: o.x, y: o.y, t: o.t, r: o.r || 0, z: o.z || 1 }; if (o.closed) q.closed = true; if (o.t === 'treppe' && (o.w || 1) > 1) q.w = o.w; if (o.t === 'treppe' && typeof o.to === 'number' && o.to >= 0) q.to = o.to; if (o.v) q.v = o.v; if (o.t === 'bruecke') { q.up = !!o.up; if ((o.w || 1) > 1) q.w = o.w; } return q; }),
+      objects: s.objects.map(function (o) { var q = { x: o.x, y: o.y, t: o.t, r: o.r || 0, z: o.z || 1 }; if (o.id) q.id = o.id; if (o.burn) q.burn = { r: o.burn.r, t: o.burn.t }; if (o.speed) q.speed = o.speed; if (o.closed) q.closed = true; if (o.t === 'treppe' && (o.w || 1) > 1) q.w = o.w; if (o.t === 'treppe' && typeof o.to === 'number' && o.to >= 0) q.to = o.to; if (o.v) q.v = o.v; if (o.t === 'bruecke') { q.up = !!o.up; if ((o.w || 1) > 1) q.w = o.w; } return q; }),
       tokens: s.tokens.map(function (t) { return JSON.parse(JSON.stringify(t)); }),
       combat: { active: !!s.combat.active, round: s.combat.round, turnId: s.combat.turnId, start: s.combat.start },
-      counters: { player: s.counters.player, enemy: s.counters.enemy, npc: s.counters.npc | 0 }, starts: s.starts.map(function (p) { return { x: p.x, y: p.y }; }), updated: s.updated,
+      counters: { player: s.counters.player, enemy: s.counters.enemy, npc: s.counters.npc | 0 }, starts: s.starts.map(function (p) { return { x: p.x, y: p.y }; }), updated: s.updated, marks: JSON.parse(JSON.stringify(s.marks || [])),
       fog: { on: !!s.fog.on, r: Array.prototype.join.call(s.fog.r, ''), seen: s.fog.seen ? Array.prototype.join.call(s.fog.seen, '') : '' },
       slowF: s.slowF, slowOff: s.slowOff.slice(), sight: JSON.parse(JSON.stringify(s.sight)),
       bg: s.bg ? { imgId: s.bg.imgId, w: s.bg.w, h: s.bg.h, x: s.bg.x, y: s.bg.y, s: s.bg.s, op: s.bg.op, on: s.bg.on !== false } : null
@@ -156,7 +156,7 @@
     }
     s.objects = (d.objects || []).filter(function (o) {
       return o && o.x >= 0 && o.y >= 0 && o.x < cols && o.y < rows && OBJECTS.some(function (k) { return k.key === o.t; });
-    }).map(function (o) { return { x: o.x | 0, y: o.y | 0, t: o.t, r: (o.r | 0) & 3, z: sizeFor(o.t, o.z), w: isLong(o.t) ? clamp(o.w | 0 || 1, 1, 2) : 1, v: variantOf(o.t, o.v), up: o.t === 'bruecke' && !!o.up, to: (o.t === 'treppe' && typeof o.to === 'number' && o.to >= 0) ? o.to | 0 : null, closed: o.t === 'tuer' && !!o.closed }; });
+    }).map(function (o) { return { x: o.x | 0, y: o.y | 0, t: o.t, r: (o.r | 0) & 3, z: sizeFor(o.t, o.z), w: isLong(o.t) ? clamp(o.w | 0 || 1, 1, 2) : 1, v: variantOf(o.t, o.v), up: o.t === 'bruecke' && !!o.up, to: (o.t === 'treppe' && typeof o.to === 'number' && o.to >= 0) ? o.to | 0 : null, closed: o.t === 'tuer' && !!o.closed, id: typeof o.id === 'string' ? o.id : undefined, burn: o.burn ? { r: o.burn.r === null || o.burn.r === undefined ? null : +o.burn.r, t: +o.burn.t || 0 } : undefined, speed: o.speed ? clamp(o.speed | 0, 1, 60) : undefined }; });
     s.tokens = (d.tokens || []).map(function (t) {
       return {
         id: t.id || uid(), lv: t.lv | 0, kind: t.kind === 'enemy' ? 'enemy' : t.kind === 'npc' ? 'npc' : 'player', hidden: !!t.hidden, name: String(t.name || 'Figur'),
@@ -166,6 +166,7 @@
         dead: !!t.dead, conds: (t.conds || []).map(function (c) { return { k: String(c.k), r: c.r === null || c.r === undefined ? null : +c.r }; }),
         moveLeft: t.moveLeft === null || t.moveLeft === undefined ? null : +t.moveLeft,
         face: isFinite(t.face) && t.face !== null ? +t.face : 90, look: t.look === 'around' || t.look === 'line' ? t.look : 'normal',
+        veh: typeof t.veh === 'string' ? t.veh : undefined,
         weapon: WEAPONS.some(function (w) { return w.key === t.weapon; }) ? t.weapon : 'schwert', reach: t.reach > 0 ? +t.reach : 0,
         rweapon: RANGED.some(function (w) { return w.key === t.rweapon; }) ? t.rweapon : 'kurzbogen', rrange: t.rrange > 0 ? +t.rrange : 0, rmax: t.rmax > 0 ? +t.rmax : 0
       };
@@ -175,6 +176,7 @@
     s.counters = { player: (d.counters && d.counters.player) | 0, enemy: (d.counters && d.counters.enemy) | 0, npc: (d.counters && d.counters.npc) | 0 };
     s.starts = (d.starts || []).filter(function (p) { return p && p.x >= 0 && p.y >= 0 && p.x < cols && p.y < rows; }).map(function (p) { return { x: p.x | 0, y: p.y | 0 }; });
     s.updated = d.updated || Date.now();
+    s.marks = (d.marks || []).filter(function (m) { return m && m.x >= 0 && m.y >= 0 && m.x < cols && m.y < rows && typeof m.k === 'string'; }).map(function (m) { var q = { x: m.x | 0, y: m.y | 0, k: m.k }; if (m.k === 'brand') { q.r = m.r === null || m.r === undefined ? null : +m.r; q.t = +m.t || 0; } return q; });
     if (d.fog) {
       s.fog.on = !!d.fog.on;
       var fs = String(d.fog.r || '');
@@ -189,7 +191,7 @@
       s.levels = d.levels.slice(0, 8).map(function (l, i) {
         var nm = String((l && l.name) || ('Ebene ' + (i + 1))).slice(0, 24), data = null;
         if (l && l.data) {
-          var ts = deserialize({ sight: d.sight, name: nm, cols: cols, rows: rows, m: s.m, terrain: l.data.terrain, objects: l.data.objects, fog: l.data.fog, starts: l.data.starts, bg: l.data.bg });
+          var ts = deserialize({ sight: d.sight, name: nm, cols: cols, rows: rows, m: s.m, terrain: l.data.terrain, objects: l.data.objects, fog: l.data.fog, starts: l.data.starts, bg: l.data.bg, marks: l.data.marks });
           data = {}; LV_KEYS.forEach(function (k) { data[k] = ts[k]; });
         }
         return { name: nm, over: !!(l && l.over), data: data };
@@ -378,7 +380,7 @@
     if (!inBounds(s, x, y)) return false;
     var i = idx(s, x, y);
     if (s.terrain[i] === t) return false;
-    s.terrain[i] = t; return true;
+    s.terrain[i] = t; if (s.marks && s.marks.length) s.marks = s.marks.filter(function (m) { return m.x !== x || m.y !== y; }); return true;
   }
 
   /* Füllen: 4er-Nachbarschaft, ersetzt das zusammenhängende Gelände gleicher Art. */
@@ -421,6 +423,7 @@
     s.terrain = t; s.cols = cols; s.rows = rows;
     s.objects = s.objects.filter(function (o) { var f = fp(o); return o.x + f.w <= cols && o.y + f.h <= rows; });
     s.tokens.forEach(function (k) { k.x = clamp(k.x, 0, cols - k.size); k.y = clamp(k.y, 0, rows - k.size); });
+    s.marks = (s.marks || []).filter(function (m) { return m.x < cols && m.y < rows; });
   }
 
   /* ---------- Figuren ---------- */
@@ -509,6 +512,7 @@
     var N = s.cols * s.rows, cost = new Int16Array(N).fill(-1), prev = new Int32Array(N).fill(-1);
     var buckets = [], maxC = Math.max(0, Math.floor(range)), start = idx(s, tok.x, tok.y);
     cost[start] = 0; buckets[0] = [start];
+    function passable(x, y) { return tok.veh ? vehicleFits(s, tok.veh, x, y) : canStandStatic(s, x, y, tok.size); }
     var dirs = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 0], [1, -1, 0], [-1, 1, 0], [-1, -1, 0]];
     for (var c = 0; c <= maxC; c++) {
       var b = buckets[c]; if (!b) continue;
@@ -518,10 +522,10 @@
         for (var d = 0; d < 8; d++) {
           var dx = dirs[d][0], dy = dirs[d][1];
           var nx = cx + dx, ny = cy + dy;
-          if (!canStandStatic(s, nx, ny, tok.size)) continue;
-          var nc = c + (dirs[d][2] ? 1 : s.diag) * moveMult(s, nx, ny, tok.size);
+          if (!passable(nx, ny)) continue;
+          var nc = c + (dirs[d][2] ? 1 : s.diag) * (tok.veh ? 1 : moveMult(s, nx, ny, tok.size));
           if (nc > maxC) continue;
-          if (!dirs[d][2] && (!canStandStatic(s, cx + dx, cy, tok.size) || !canStandStatic(s, cx, cy + dy, tok.size))) continue;
+          if (!dirs[d][2] && (!passable(cx + dx, cy) || !passable(cx, cy + dy))) continue;
           var ni = idx(s, nx, ny);
           if (cost[ni] === -1 || nc < cost[ni]) { cost[ni] = nc; prev[ni] = cur; (buckets[nc] = buckets[nc] || []).push(ni); }
         }
@@ -533,6 +537,7 @@
   function canStopAt(s, tok, res, x, y) {
     if (!inBounds(s, x, y)) return false;
     var i = idx(s, x, y);
+    if (tok.veh) return res.cost[i] > 0 && !s.tokens.some(function (t) { return !t.dead && (t.lv | 0) === (s.lv | 0) && (!tok.veh.id || t.veh !== tok.veh.id) && x < t.x + t.size && x + tok.size > t.x && y < t.y + t.size && y + tok.size > t.y; });
     return res.cost[i] > 0 && !livingOverlap(s, x, y, tok.size, tok.id);
   }
 
@@ -755,9 +760,120 @@
     return out;
   }
 
+  /* ---------- Spuren von Zaubern ----------
+     Feuer: brennt nur auf brennbarem Untergrund bzw. an brennbaren Objekten, geht aus, breitet sich nicht aus.
+     Schall: zerstört Fenster, brüchige Wände und zerbrechliche Objekte. Alles andere ist reine Optik. */
+  var BURN_ROUNDS = 3, BURN_MS = 60000;
+  var BURNABLE_GROUND = [2, 3, 7]; /* Holz, Gras, Wald */
+  var BURNABLE = ['tuer', 'tisch', 'fass', 'truhe', 'baum', 'tanne', 'busch', 'stumpf', 'bett', 'regal', 'gemaelde', 'kutsche', 'karren', 'schlitten', 'boot', 'zelt', 'marktstand', 'wegweiser', 'zaun', 'kisten', 'holzstapel', 'hackklotz', 'heuballen', 'saecke', 'bank', 'stuhl', 'schrank', 'waffenstaender', 'netz', 'sarg', 'leiter'];
+  var FRAGILE = ['tuer', 'tisch', 'fass', 'truhe', 'bett', 'regal', 'spiegel', 'gemaelde', 'laterne', 'kristall', 'kutsche', 'karren', 'schlitten', 'boot', 'zelt', 'marktstand', 'wegweiser', 'zaun', 'kisten', 'bank', 'stuhl', 'schrank', 'waffenstaender', 'sarg', 'leiter'];
+  var TRACE = { ice: 'frost', lightning: 'blitz', acid: 'saeure', poison: 'gift', radiant: 'glanz', necrotic: 'nekro', arcane: 'energie' }; /* Psychisch hinterlässt nichts */
+  function areaCells(s, a, caster) {
+    var out = [], x, y, reach = (isRound(a.shape) ? a.r : a.shape === 'cube' ? a.side : a.len + a.w) + 1;
+    for (y = Math.floor(a.oy - reach); y <= a.oy + reach; y++) for (x = Math.floor(a.ox - reach); x <= a.ox + reach; x++) {
+      if (!inBounds(s, x, y) || !pointInArea(a, x + .5, y + .5)) continue;
+      if (caster && (a.shape === 'emanation' || a.shape === 'cone' || a.shape === 'line') && covers(caster, x, y)) continue;
+      if (lineClear(s, a.ox, a.oy, x + .5, y + .5)) out.push([x, y]);
+    }
+    return out;
+  }
+  function putMark(s, x, y, k, burn) {
+    s.marks = s.marks.filter(function (m) { return !(m.x === x && m.y === y && (m.k === k || (k === 'brand' && m.k === 'russ'))); });
+    var m = { x: x, y: y, k: k }; if (burn) { m.r = burn.r; m.t = burn.t; }
+    s.marks.push(m);
+  }
+  function applySpell(s, kind, cells, now) {
+    var res = { burning: 0, broken: 0 }, burn = { r: s.combat.active ? s.combat.round + BURN_ROUNDS : null, t: now + BURN_MS };
+    cells.forEach(function (c) {
+      var x = c[0], y = c[1], t = terrainAt(s, x, y), i = objectIndexAt(s, x, y), o = i >= 0 ? s.objects[i] : null;
+      if (kind === 'thunder') {
+        if (t === 15 || isBrittle(t)) { s.terrain[idx(s, x, y)] = 32; putMark(s, x, y, 'truemmer'); res.broken++; s.dv = (s.dv | 0) + 1; return; }
+        if (o && FRAGILE.indexOf(o.t) >= 0) { var f = fp(o); s.objects.splice(i, 1); for (var j = 0; j < f.h; j++) for (var k = 0; k < f.w; k++) putMark(s, o.x + k, o.y + j, 'truemmer'); res.broken++; s.dv = (s.dv | 0) + 1; return; }
+        if (!wallT(t) && t !== 4 && (x * 7 + y * 3) % 3 === 0) putMark(s, x, y, 'riss');
+        return;
+      }
+      if (kind === 'fire') {
+        if (o && BURNABLE.indexOf(o.t) >= 0) { if (!o.burn) res.burning++; o.burn = { r: burn.r, t: burn.t }; }
+        if (wallT(t) || t === 4) return;
+        var lit = BURNABLE_GROUND.indexOf(t) >= 0; if (lit) res.burning++;
+        putMark(s, x, y, lit ? 'brand' : 'russ', lit ? burn : null); return;
+      }
+      if (TRACE[kind] && !wallT(t) && t !== 4) putMark(s, x, y, TRACE[kind]);
+    });
+    syncRiders(s);
+    return res;
+  }
+  /* Feuer geht aus: im Kampf nach Runden, sonst nach Zeit. Verbrannte Objekte werden zu Ruß. */
+  function burnedOut(s, b, now) { return s.combat.active && b.r !== null && b.r !== undefined ? s.combat.round >= b.r || b.r - s.combat.round > BURN_ROUNDS : now >= b.t; }
+  function tickLevel(s, d, now) {
+    var changed = false;
+    (d.marks || []).forEach(function (m) { if (m.k === 'brand' && burnedOut(s, m, now)) { m.k = 'russ'; delete m.r; delete m.t; changed = true; } });
+    for (var i = d.objects.length - 1; i >= 0; i--) {
+      var o = d.objects[i]; if (!o.burn || !burnedOut(s, o.burn, now)) continue;
+      var f = fp(o); d.objects.splice(i, 1); changed = true; s.dv = (s.dv | 0) + 1;
+      for (var j = 0; j < f.h; j++) for (var k = 0; k < f.w; k++) if (!d.marks.some(function (m) { return m.x === o.x + k && m.y === o.y + j && m.k === 'russ'; })) d.marks.push({ x: o.x + k, y: o.y + j, k: 'russ' });
+    }
+    return changed;
+  }
+  function tickMarks(s, now) {
+    var changed = tickLevel(s, s, now);
+    if (s.levels) s.levels.forEach(function (l, i) { if (i !== s.lv && l.data && tickLevel(s, l.data, now)) changed = true; });
+    if (changed) syncRiders(s);
+    return changed;
+  }
+  function burning(s) { return (s.marks || []).some(function (m) { return m.k === 'brand'; }) || s.objects.some(function (o) { return o.burn; }); }
+  function clearMarks(s) {
+    function wipe(d) { d.marks = []; d.objects.forEach(function (o) { delete o.burn; }); }
+    wipe(s); if (s.levels) s.levels.forEach(function (l, i) { if (i !== s.lv && l.data) wipe(l.data); });
+  }
+
+  /* ---------- Gefährte: Boot, Schlitten, Kutsche ---------- */
+  var VEHICLES = {
+    boot: { name: 'Boot', ground: [4], rule: 'nur auf Wasser' },
+    schlitten: { name: 'Schlitten', ground: [18, 19, 10], rule: 'nur auf Schnee und Pfaden', bridge: true },
+    kutsche: { name: 'Kutsche', ground: [0, 1, 2, 3, 5, 9, 10, 17, 26], rule: 'nur auf festem Untergrund und Wiese', bridge: true }
+  };
+  function isVehicle(o) { return !!(o && VEHICLES[o.t]); }
+  function vehicleById(s, id) { for (var i = 0; i < s.objects.length; i++) if (s.objects[i].id === id && isVehicle(s.objects[i])) return s.objects[i]; return null; }
+  /* Stellvertreter-Figur, damit Wegsuche und Bewegungsanzeige wie bei Figuren funktionieren */
+  function vehicleToken(o) { return { id: 'veh', kind: 'vehicle', veh: o, name: VEHICLES[o.t].name, x: o.x, y: o.y, size: o.z || 1, speed: o.speed || 6, lv: 0 }; }
+  function vehicleFits(s, o, x, y) {
+    var v = VEHICLES[o.t], z = o.z || 1, br = blockCache(s).br;
+    for (var j = 0; j < z; j++) for (var i = 0; i < z; i++) {
+      var cx = x + i, cy = y + j; if (!inBounds(s, cx, cy) || isWall(s, cx, cy)) return false;
+      if (v.bridge && br[cy * s.cols + cx]) continue;
+      if (v.ground.indexOf(terrainAt(s, cx, cy)) < 0) return false;
+      var oi = objectIndexAt(s, cx, cy); if (oi >= 0 && s.objects[oi] !== o) return false;
+    }
+    return true;
+  }
+  function ridersOf(s, o) { return o.id ? s.tokens.filter(function (t) { return t.veh === o.id && (t.lv | 0) === (s.lv | 0); }) : []; }
+  function nextTo(t, o) { var z = o.z || 1; return t.x <= o.x + z && t.x + t.size >= o.x && t.y <= o.y + z && t.y + t.size >= o.y; }
+  function vehiclesNear(s, t) { return s.objects.filter(function (o) { return isVehicle(o) && nextTo(t, o); }); }
+  function seat(s, o) { var z = o.z || 1; ridersOf(s, o).forEach(function (t, i) { t.x = Math.min(s.cols - t.size, o.x + i % z); t.y = Math.min(s.rows - t.size, o.y + Math.floor(i / z) % z); }); }
+  function board(s, t, o) { if (!o.id) o.id = uid(); t.veh = o.id; seat(s, o); }
+  function leave(s, t) {
+    var o = vehicleById(s, t.veh); if (!o) { delete t.veh; return true; }
+    var z = o.z || 1, best = null, x, y;
+    for (y = o.y - t.size; y <= o.y + z; y++) for (x = o.x - t.size; x <= o.x + z; x++) {
+      if (x + t.size > o.x && x < o.x + z && y + t.size > o.y && y < o.y + z) continue;
+      if (x < 0 || y < 0 || !canStandStatic(s, x, y, t.size) || livingOverlap(s, x, y, t.size, t.id)) continue;
+      var score = (terrainAt(s, x, y) === 4 ? 100 : 0) + Math.abs(x - t.x) + Math.abs(y - t.y);
+      if (!best || score < best.score) best = { x: x, y: y, score: score };
+    }
+    if (!best) return false;
+    delete t.veh; t.x = best.x; t.y = best.y; return true;
+  }
+  function syncRiders(s) {
+    s.tokens.forEach(function (t) {
+      if (!t.veh || (t.lv | 0) !== (s.lv | 0)) return;
+      if (!vehicleById(s, t.veh)) delete t.veh;
+    });
+  }
+
   /* ---------- Ebenen ---------- */
   function blankData(s) {
-    return { terrain: new Uint8Array(s.cols * s.rows), objects: [], fog: { on: s.fog.on, r: new Uint8Array(s.cols * s.rows), v: 0 }, starts: [], bg: null };
+    return { terrain: new Uint8Array(s.cols * s.rows), objects: [], fog: { on: s.fog.on, r: new Uint8Array(s.cols * s.rows), v: 0 }, starts: [], bg: null, marks: [] };
   }
   function switchLevel(s, i) {
     if (!s.levels || i === s.lv || i < 0 || i >= s.levels.length) return false;
@@ -832,6 +948,8 @@
     toggleStart: toggleStart, findSpot: findSpot, placeOnStarts: placeOnStarts, carryParty: carryParty,
     fogSet: fogSet, fogRect: fogRect, fogAll: fogAll, fogRevealed: fogRevealed, tokenVisible: tokenVisible,
     areaSpec: areaSpec, pointInArea: pointInArea, areaHits: areaHits, areaPoints: areaPoints,
+    areaCells: areaCells, applySpell: applySpell, tickMarks: tickMarks, burning: burning, clearMarks: clearMarks, BURN_ROUNDS: BURN_ROUNDS,
+    VEHICLES: VEHICLES, isVehicle: isVehicle, vehicleById: vehicleById, vehicleToken: vehicleToken, vehicleFits: vehicleFits, ridersOf: ridersOf, vehiclesNear: vehiclesNear, seat: seat, board: board, leave: leave, syncRiders: syncRiders,
     distance: distance, rollInit: rollInit, initOrder: initOrder, startCombat: startCombat, endCombat: endCombat, resetCombat: resetCombat, nextTurn: nextTurn
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.RFModel = api;

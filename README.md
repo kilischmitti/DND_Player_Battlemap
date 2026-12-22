@@ -98,3 +98,11 @@ In der Kartenbibliothek: **Testabenteuer** ("Das erloschene Leuchtfeuer", 64 × 
 ## Zauberanimationen
 
 Jede Schadensart (Feuer, Kälte, Blitz, Säure, Energie, Gift, Gleißend, Nekrotisch, Psychisch, Schall) hat einen Wirkkreis beim Zaubernden, einen eigenen Flug und einen eigenen Einschlag, auch bei Flächenzaubern. Flächenformen: Kugel, Kegel, Linie, Würfel, Zylinder und Ausströmung (SRD 5.2.1). Die Höhe des Zylinders wird nicht berücksichtigt. Das ist reine Optik und ändert keine Regeln.
+
+## Gefährte
+
+Boot, Schlitten und Kutsche (Objekte unter „Lager und Wege“) lassen sich im Kampf-Modus antippen: bewegen, ein- und aussteigen. Boot nur auf Wasser, Schlitten nur auf Schnee und Pfaden, Kutsche auf festem Untergrund und Wiese (Brücken gehen für Kutsche und Schlitten). Die Weite ist wie bei Figuren im Bewegungsfenster einstellbar.
+
+## Spuren von Zaubern
+
+Feuer brennt auf Holz, Gras, Wald und an brennbaren Objekten, geht nach 3 Kampfrunden (außerhalb eines Kampfes nach 60 Sekunden) aus und breitet sich nicht aus. Schall zerstört Fenster, brüchige Wände und zerbrechliche Objekte. Die übrigen Arten hinterlassen nur sichtbare Spuren (Psychisch keine). Löschen: Einstellungen der Karte oder Rückgängig im Bauen-Modus.
