@@ -497,7 +497,7 @@
     radiant: { name: 'Gleißend', col: '#f0c23a', glow: '#fff8d8', rgb: '240,194,58' },
     necrotic: { name: 'Nekrotisch', col: '#4d3a5e', glow: '#a6e06a', rgb: '60,44,74' },
     psychic: { name: 'Psychisch', col: '#e055b0', glow: '#ffd0ee', rgb: '224,85,176' },
-    thunder: { name: 'Schall', col: '#3f7f9a', glow: '#e8fbff', rgb: '63,127,154' }
+    thunder: { name: 'Schall (Thunder)', col: '#3f7f9a', glow: '#e8fbff', rgb: '63,127,154' }
   };
   function isRound(shape) { return shape === 'sphere' || shape === 'cylinder' || shape === 'emanation'; }
   function areaPath(g, a, grow) {
@@ -579,6 +579,11 @@
       for (i = 0; i < 34; i++) {
         x = b.x0 + rnd(i, 1) * w; y = b.y0 + rnd(i, 2) * hgt; var na = rnd(i, 3) * 6.28 + p * 3;
         g.strokeStyle = i % 3 ? 'rgba(10,6,16,.9)' : 'rgba(150,220,90,.75)'; g.lineWidth = i % 3 ? 7 : 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + Math.cos(na) * 34, y + Math.sin(na) * 34, x + Math.cos(na + 1.8) * 46, y + Math.sin(na + 1.8) * 46, x + Math.cos(na + 1) * 62 * p, y + Math.sin(na + 1) * 62 * p - 18 * p); g.stroke();
+      }
+      /* Knochen und Schädel steigen aus dem Boden */
+      for (i = 0; i < 16; i++) {
+        x = b.x0 + rnd(i, 7) * w; y = b.y0 + rnd(i, 8) * hgt - p * 30; var ba = rnd(i, 9) * 6.28 + p * (i % 2 ? 2 : -2);
+        if (i % 4 === 0) root.RFSpell.skull(g, x, y, 13 + rnd(i, 10) * 7); else root.RFSpell.bone(g, x, y, ba, 26 + rnd(i, 10) * 18);
       }
     } else if (kind === 'psychic') {
       g.fillStyle = 'rgba(224,85,176,.3)'; g.fillRect(b.x0, b.y0, w, hgt);

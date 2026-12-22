@@ -34,6 +34,26 @@
     return pts;
   }
 
+  /* Knochen der Länge len, um (x,y), Winkel a */
+  function bone(g, x, y, a, len) {
+    var h = len / 2, r = len * .13;
+    g.save(); g.translate(x, y); g.rotate(a); g.lineCap = 'round';
+    [['#1a1220', 4], ['#e9e0c6', 0]].forEach(function (s) {
+      g.strokeStyle = s[0]; g.lineWidth = len * .15 + s[1]; g.beginPath(); g.moveTo(-h, 0); g.lineTo(h, 0); g.stroke();
+      [[-h, -r], [-h, r], [h, -r], [h, r]].forEach(function (q) { disc(g, q[0], q[1] * .85, r + s[1] / 2, s[0]); });
+    });
+    g.restore();
+  }
+  function skull(g, x, y, r) {
+    g.save();
+    disc(g, x, y, r + 2.5, '#1a1220'); g.fillStyle = '#1a1220'; g.fillRect(x - r * .62 - 2.5, y + r * .4, r * 1.24 + 5, r * .85 + 2.5);
+    disc(g, x, y, r, '#e9e0c6'); g.fillStyle = '#e9e0c6'; g.fillRect(x - r * .62, y + r * .4, r * 1.24, r * .85);
+    disc(g, x - r * .38, y + r * .08, r * .27, '#1a1220'); disc(g, x + r * .38, y + r * .08, r * .27, '#1a1220'); disc(g, x - r * .38, y + r * .08, r * .1, '#8fd05a'); disc(g, x + r * .38, y + r * .08, r * .1, '#8fd05a');
+    poly(g, [[x, y + r * .34], [x - r * .14, y + r * .62], [x + r * .14, y + r * .62]], '#1a1220');
+    g.strokeStyle = '#1a1220'; g.lineWidth = Math.max(1.5, r * .1); g.beginPath(); [-.3, 0, .3].forEach(function (o) { g.moveTo(x + r * o, y + r * .85); g.lineTo(x + r * o, y + r * 1.25); }); g.stroke();
+    g.restore();
+  }
+
   /* Wirkkreis unter dem Zaubernden, p = 0..1 */
   function cast(g, kind, x, y, p, k) {
     var c = pal(kind), a = cl(p * 4) * (1 - cl((p - .8) / .2)), r = C * (.45 + .35 * cl(p * 2)) * k, i, spin = p * 3.2;
@@ -94,7 +114,8 @@
         for (var j = 0; j <= 26; j++) { var f = p * j / 26, wv = Math.sin(f * 16 - p * 14 + s * 2.1) * C * .3 * k * Math.sin(f / Math.max(.01, p) * Math.PI * .9); var px = sx + dx * f + nx * wv, py = sy + dy * f + ny * wv; if (j) g.lineTo(px, py); else g.moveTo(px, py); }
         g.strokeStyle = 'rgba(12,7,18,.85)'; g.lineWidth = 9 * k; g.stroke(); g.strokeStyle = s ? c.col : c.mid; g.lineWidth = 3 * k; g.stroke();
       });
-      glow(g, x, y, C * .7 * k, c.rgb, .9); disc(g, x, y, C * .22 * k, c.dark); ring(g, x, y, C * .22 * k, c.mid, 3 * k);
+      for (i = 1; i <= 4; i++) { var fb = p - i * .09; if (fb < 0) continue; var ob = (i % 2 ? 1 : -1) * C * .34 * k; bone(g, sx + dx * fb + nx * ob, sy + dy * fb + ny * ob, p * 11 + i * 1.7, C * .34 * k); }
+      glow(g, x, y, C * .7 * k, c.rgb, .9); skull(g, x, y, C * .22 * k);
     } else if (kind === 'psychic') { /* Gedankenwellen */
       [-1, 1].forEach(function (m) {
         g.beginPath(); for (var j = 0; j <= 40; j++) { var f = p * j / 40, wv = m * Math.sin(f * L / C * 4 - p * 22) * C * .24 * k; var px = sx + dx * f + nx * wv, py = sy + dy * f + ny * wv; if (j) g.lineTo(px, py); else g.moveTo(px, py); }
@@ -159,6 +180,8 @@
         g.strokeStyle = 'rgba(12,7,18,.92)'; g.lineWidth = 8 * k; g.stroke(); g.strokeStyle = c.mid; g.lineWidth = 2 * k; g.stroke();
       }
       for (i = 0; i < 14; i++) { var fn = (p * 1.5 + rnd(i, 1)) % 1; a = rnd(i, 2) * T; d = C * (1.1 - fn) * k; disc(g, x + Math.cos(a) * d, y + Math.sin(a) * d, (2 + 3 * fn) * k, c.hi); }
+      for (i = 0; i < 7; i++) { a = i / 7 * T + .4; d = C * e * (.65 + rnd(i, 3) * .55) * k; bone(g, x + Math.cos(a) * d, y + Math.sin(a) * d + p * p * C * .45, a + p * 7, C * (.34 + rnd(i, 4) * .14) * k); }
+      skull(g, x, y - C * .35 * e * k, C * .3 * k * (.6 + .4 * e));
     } else if (kind === 'psychic') {
       for (i = 0; i < 4; i++) { var rp = (p * 1.7 + i * .25) % 1; g.beginPath(); for (var j = 0; j <= 48; j++) { a = j / 48 * T; d = C * (.25 + rp * 1.05) * k * (1 + .12 * Math.sin(a * 7 + p * 24)); if (j) g.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); else g.moveTo(x + d * (1 + 0), y); } g.strokeStyle = i % 2 ? c.mid : c.dark; g.lineWidth = 6 * k * (1 - rp) + 1; g.stroke(); }
       g.beginPath(); for (i = 0; i <= 60; i++) { a = i / 60 * 4 * Math.PI - p * 12; d = C * .7 * i / 60 * e * k; var ox2 = x + Math.cos(a) * d, oy2 = y - C * .55 * k + Math.sin(a) * d * .5; if (i) g.lineTo(ox2, oy2); else g.moveTo(ox2, oy2); }
@@ -176,8 +199,9 @@
 
   /* Zusatz zu Flächenzaubern: Einschläge verteilt über die Fläche */
   function burstArea(g, kind, pts, p, k) {
+    if (kind === 'necrotic') k *= .75;
     if (kind === 'thunder') return; /* Schall: nur die Wellenfronten, sonst wird es unruhig */
     pts.forEach(function (pt, i) { var q = (p - rnd(i, 8) * .45) / .55; if (q > 0 && q < 1) impact(g, kind, pt[0], pt[1], q, k * .55); });
   }
-  root.RFSpell = { cast: cast, flight: flight, impact: impact, burstArea: burstArea };
+  root.RFSpell = { bone: bone, skull: skull, cast: cast, flight: flight, impact: impact, burstArea: burstArea };
 })(window);
