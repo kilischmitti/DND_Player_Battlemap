@@ -117,13 +117,29 @@
     S.flip = !S.flip; try { localStorage.setItem('kr-flip', S.flip ? '1' : '0'); } catch (e) { /* egal */ }
     closeMenu(); resize(); fit(); renderViewBtns(); renderFogFab(); invalidate();
   }
-  function focusToken(t) {
+  /* Zur Figur springen, bei Bedarf samt Ebene. center: immer mittig setzen und nah genug heranzoomen. */
+  function focusToken(t, center) {
+    if (S.scene.levels && (t.lv | 0) !== (S.scene.lv | 0)) { gotoLevel(t.lv | 0); center = true; }
     var p = toScreen((t.x + t.size / 2) * C, (t.y + t.size / 2) * C);
-    if (p.x > 60 && p.x < W - 60 && p.y > 80 && p.y < H - 140) return;
-    var sx = S.view.x, sy = S.view.y, tx = (t.x + t.size / 2) * C - W / 2 / S.view.z, ty = (t.y + t.size / 2) * C - H / 2 / S.view.z;
-    anim(380, function (p2) { var e = ease(p2); S.view.x = sx + (tx - sx) * e; S.view.y = sy + (ty - sy) * e; });
+    if (!center && p.x > 60 && p.x < W - 60 && p.y > 80 && p.y < H - 140) return;
+    var sx = S.view.x, sy = S.view.y, sz = S.view.z, z = center ? Math.max(sz, .8) : sz, tx = (t.x + t.size / 2) * C - W / 2 / z, ty = (t.y + t.size / 2) * C - H / 2 / z;
+    anim(380, function (p2) { var e = ease(p2); S.view.z = sz + (z - sz) * e; S.view.x = sx + (tx - sx) * e; S.view.y = sy + (ty - sy) * e; });
   }
-
+  /* Spielerleiste am rechten Rand: antippen springt zur Figur, auch auf andere Ebenen (geteilte Gruppe) */
+  function renderParty() {
+    var old = $('party'); if (old) old.remove();
+    var s = S.scene; if (!s) return;
+    var players = s.tokens.filter(function (t) { return t.kind === 'player'; }); if (!players.length) return;
+    var bar = h('div', { id: 'party' });
+    players.forEach(function (t) {
+      var here = (t.lv | 0) === (s.lv | 0), lv = s.levels ? s.levels[t.lv | 0].name : '';
+      bar.appendChild(h('button', { class: 'pchip' + (here ? '' : ' away') + (t.dead ? ' dead' : ''), 'data-id': t.id, style: '--c:' + t.color, 'aria-label': 'Zu ' + t.name + (lv ? ', ' + lv : ''),
+        onclick: function () { if (S.busy) return; closeMenu(); focusToken(t, true); S.sel = t.id; renderParty(); invalidate(); } },
+        h('b', null, M.tokenLabel(t)), s.levels ? h('small', null, lv) : null));
+    });
+    bar.appendChild(h('button', { class: 'pchip all', 'aria-label': 'Ganze Karte zeigen', onclick: function () { fit(); } }, h('small', null, 'Ganze Karte')));
+    $('stage').appendChild(bar);
+  }
   /* ---------- Zeichenschleife und Animationen ---------- */
   function invalidate() { if (!raf) raf = requestAnimationFrame(frame); }
   function anim(dur, fn) {
@@ -293,6 +309,7 @@
   /* Spieleransicht: kleine, blasse Bedienleiste unten links (Kampf, Entdecken, Karten, Nebelwerkzeuge). */
   function renderFogFab() {
     var old = $('pvTools'); if (old) old.remove();
+    renderParty();
     var oldFlip = $('pvFlip'); if (oldFlip) oldFlip.remove();
     if (!S.pres || !S.scene) return;
     var s = S.scene, bar = h('div', { id: 'pvTools' }), ex = S.mode === 'explore';
@@ -1059,6 +1076,7 @@
   }
 
   function renderHud() {
+    renderParty();
     var hud = $('hud'); hud.innerHTML = ''; var s = S.scene; if (!s) return;
     if (S.mode !== 'combat') { hud.className = 'off'; return; }
     hud.className = '';
