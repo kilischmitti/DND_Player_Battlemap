@@ -565,7 +565,7 @@
   var fogCache = {};
   function fogCanvas(s) {
     var c = fogCache[s.id];
-    if (c && c.v === s.fog.v && c.cols === s.cols && c.rows === s.rows) return c.canvas;
+    if (c && c.v === s.fog.v && c.arr === M.fogArr(s) && c.cols === s.cols && c.rows === s.rows) return c.canvas;
     var cols = s.cols, rows = s.rows, res = Math.max(4, Math.min(16, Math.floor(2048 / (Math.max(cols, rows) + 2))));
     var mw = cols + 2, mh = rows + 2, m = mk(mw, mh), mg = m.getContext('2d'), id = mg.createImageData(mw, mh), x, y;
     for (y = 0; y < mh; y++) for (x = 0; x < mw; x++) {
@@ -581,7 +581,7 @@
       var bx = r() * f.width, by = r() * f.height, br = (3 + r() * 6) * res, gr = fg.createRadialGradient(bx, by, 0, bx, by, br);
       gr.addColorStop(0, 'rgba(70,92,130,.20)'); gr.addColorStop(1, 'rgba(70,92,130,0)'); fg.fillStyle = gr; fg.fillRect(bx - br, by - br, br * 2, br * 2);
     }
-    fogCache[s.id] = { v: s.fog.v, cols: cols, rows: rows, canvas: f };
+    fogCache[s.id] = { v: s.fog.v, arr: M.fogArr(s), cols: cols, rows: rows, canvas: f };
     return f;
   }
   /* Kartenwissen: flache Graustufenkarte (nur Gelände und Mauern) für Felder der Stufe 3. */
@@ -595,7 +595,7 @@
     for (i = 0; i < s.terrain.length; i++) sum = (sum * 31 + s.terrain[i] + 1) | 0;
     s.objects.forEach(function (ob) { sum = (sum * 31 + ob.x * 131 + ob.y * 7 + ob.t.length) | 0; });
     var key = s.fog.v + ':' + sum + ':' + s.objects.length, c = knownCache[s.id];
-    if (c && c.key === key && c.cols === cols && c.rows === rows) return c.canvas;
+    if (c && c.key === key && c.arr === F && c.cols === cols && c.rows === rows) return c.canvas;
     var res = Math.max(6, Math.min(20, Math.floor(2048 / (Math.max(cols, rows) + 2)))), x, y, r = mulberry(5);
     var tile = mk(cols * res, rows * res), tg = tile.getContext('2d');
     for (y = 0; y < rows; y++) for (x = 0; x < cols; x++) {
@@ -645,7 +645,7 @@
     fg.drawImage(tile, res, res);
     var mm = mk(f.width, f.height), mmg = mm.getContext('2d'); mmg.imageSmoothingEnabled = true; mmg.imageSmoothingQuality = 'high'; mmg.drawImage(m, 0, 0, mm.width, mm.height);
     fg.globalCompositeOperation = 'destination-in'; fg.drawImage(mm, 0, 0);
-    knownCache[s.id] = { key: key, cols: cols, rows: rows, canvas: f };
+    knownCache[s.id] = { key: key, arr: F, cols: cols, rows: rows, canvas: f };
     return f;
   }
   function drawKnown(g, s, alpha) {
@@ -749,6 +749,11 @@
       g.restore();
     }
     /* Bewegungsbereich */
+    if (st.zone) { /* Nahkampf-Reichweite */
+      g.save(); g.fillStyle = 'rgba(226,88,60,' + (.2 + .08 * Math.sin(st.time / 300)).toFixed(3) + ')'; g.strokeStyle = 'rgba(160,40,25,.85)'; g.lineWidth = 2.5;
+      st.zone.forEach(function (p) { g.fillRect(p[0] * C + 3, p[1] * C + 3, C - 6, C - 6); g.strokeRect(p[0] * C + 3, p[1] * C + 3, C - 6, C - 6); });
+      g.restore();
+    }
     if (st.reach) {
       var rs = st.reach.res, tk = st.reach.tok, pulse = .5 + .5 * Math.sin(st.time / 400);
       for (y = y0; y <= y1; y++) for (x = x0; x <= x1; x++) {

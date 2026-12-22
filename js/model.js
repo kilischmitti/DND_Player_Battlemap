@@ -163,7 +163,8 @@
         speed: t.speed >= 0 ? +t.speed : 6, initMod: +t.initMod || 0, init: t.init === null || t.init === undefined ? null : +t.init,
         dead: !!t.dead, conds: (t.conds || []).map(function (c) { return { k: String(c.k), r: c.r === null || c.r === undefined ? null : +c.r }; }),
         moveLeft: t.moveLeft === null || t.moveLeft === undefined ? null : +t.moveLeft,
-        face: isFinite(t.face) && t.face !== null ? +t.face : 90, look: t.look === 'around' || t.look === 'line' ? t.look : 'normal'
+        face: isFinite(t.face) && t.face !== null ? +t.face : 90, look: t.look === 'around' || t.look === 'line' ? t.look : 'normal',
+        weapon: WEAPONS.some(function (w) { return w.key === t.weapon; }) ? t.weapon : 'schwert', reach: t.reach > 0 ? +t.reach : 0
       };
     });
     var c = d.combat || {};
@@ -296,7 +297,7 @@
       eff[i] = (vis[i] === 1 || r === 1) ? 1 : (f.seen[i] && s.sight.keep === 'open') ? 1 : (vis[i] === 2 || r === 2) ? 2 : (f.seen[i] || r === 3) ? 3 : 0;
       if (!changed && eff[i] !== had[i]) changed = true;
     }
-    f.eff = eff; if (changed) f.v++;
+    if (changed) { f.eff = eff; f.v++; }
   }
   function fogArr(s) { return s.fog.eff || s.fog.r; }
   /* Bodenbelag unter einer Schrägwand: häufigster Belag der beiden Nachbarn auf der offenen Seite (sonst Stein). */
@@ -419,7 +420,7 @@
     return {
       id: uid(), lv: s.lv | 0, kind: kind, name: (kind === 'player' ? 'Spieler ' : kind === 'npc' ? 'NPC ' : 'Gegner ') + s.counters[kind], abbr: '', hidden: false,
       color: color || cols[(s.counters[kind] - 1) % cols.length], size: 1, x: x, y: y,
-      speed: 6, initMod: 0, init: null, dead: false, conds: [], moveLeft: null
+      speed: 6, initMod: 0, init: null, dead: false, conds: [], moveLeft: null, weapon: 'schwert', reach: 1.5
     };
   }
 
@@ -536,6 +537,33 @@
     var dx = Math.max(a.x - (b.x + b.size - 1), b.x - (a.x + a.size - 1), 0);
     var dy = Math.max(a.y - (b.y + b.size - 1), b.y - (a.y + a.size - 1), 0);
     return s.diag === 2 ? dx + dy : Math.max(dx, dy);
+  }
+
+  /* ---------- Nahkampf: Waffen und Reichweite ---------- */
+  /* Reichweite in Metern wie im Regelwerk 5e: 1,5 m, Waffen mit „Reichweite“ 3 m. Je Figur änderbar. */
+  var WEAPONS = [
+    { key: 'schwert', name: 'Schwert', reach: 1.5 }, { key: 'dolch', name: 'Dolch', reach: 1.5 }, { key: 'axt', name: 'Axt', reach: 1.5 },
+    { key: 'hammer', name: 'Hammer / Keule', reach: 1.5 }, { key: 'speer', name: 'Speer', reach: 1.5 }, { key: 'faust', name: 'Waffenlos / Klauen', reach: 1.5 },
+    { key: 'lanze', name: 'Lanze', reach: 3 }, { key: 'hellebarde', name: 'Hellebarde / Glefe', reach: 3 }, { key: 'pike', name: 'Pike', reach: 3 }, { key: 'peitsche', name: 'Peitsche', reach: 3 }
+  ];
+  function weaponOf(t) { return WEAPONS.filter(function (w) { return w.key === t.weapon; })[0] || WEAPONS[0]; }
+  function reachOf(t) { return t.reach > 0 ? t.reach : weaponOf(t).reach; }
+  function reachCells(s, t) { return Math.max(1, Math.round(reachOf(t) / s.m)); }
+  /* Trifft der Nahkampf? Abstand nach der Diagonal-Regel der Karte, keine Wand dazwischen. */
+  function inReach(s, a, b) {
+    if ((a.lv | 0) !== (b.lv | 0) || distance(s, a, b) > reachCells(s, a)) return false;
+    var ax = a.x + a.size / 2, ay = a.y + a.size / 2;
+    for (var j = 0; j < b.size; j++) for (var i = 0; i < b.size; i++) if (lineClear(s, ax, ay, b.x + i + .5, b.y + j + .5)) return true;
+    return false;
+  }
+  /* Alle Felder, die die Waffe erreicht (für die Anzeige) */
+  function reachZone(s, a) {
+    var n = reachCells(s, a), out = [];
+    for (var y = a.y - n; y < a.y + a.size + n; y++) for (var x = a.x - n; x < a.x + a.size + n; x++) {
+      if (!inBounds(s, x, y) || (x >= a.x && x < a.x + a.size && y >= a.y && y < a.y + a.size) || isWall(s, x, y)) continue;
+      if (inReach(s, a, { x: x, y: y, size: 1, lv: a.lv })) out.push([x, y]);
+    }
+    return out;
   }
 
   /* ---------- Initiative und Kampfablauf ---------- */
@@ -731,7 +759,7 @@
     CELL: CELL, TERRAIN: TERRAIN, WALL: WALL, CLIFF: CLIFF, OBJECTS: OBJECTS, CONDITIONS: CONDITIONS, TOKEN_COLORS: TOKEN_COLORS,
     uid: uid, clamp: clamp, newScene: newScene, serialize: serialize, deserialize: deserialize,
     switchLevel: switchLevel, addLevel: addLevel, removeLevel: removeLevel, stairsUnder: stairsUnder, takeStairs: takeStairs,
-    appendInit: appendInit, SLOW: SLOW, BRIDGES: BRIDGES, isSquare: isSquare, moveMult: moveMult, bridgeAt: bridgeAt, toggleBridge: toggleBridge, isBrittle: isBrittle, isThin: isThin, thinInfo: thinInfo, CATS: CATS, STATUES: STATUES, fellTree: fellTree, updateSight: updateSight, fogArr: fogArr,
+    appendInit: appendInit, SLOW: SLOW, BRIDGES: BRIDGES, isSquare: isSquare, moveMult: moveMult, bridgeAt: bridgeAt, toggleBridge: toggleBridge, WEAPONS: WEAPONS, weaponOf: weaponOf, reachOf: reachOf, reachCells: reachCells, inReach: inReach, reachZone: reachZone, isBrittle: isBrittle, isThin: isThin, thinInfo: thinInfo, CATS: CATS, STATUES: STATUES, fellTree: fellTree, updateSight: updateSight, fogArr: fogArr,
     idx: idx, inBounds: inBounds, terrainAt: terrainAt, isWall: isWall, doorAt: doorAt, diagFloor: diagFloor, isDiag: isDiag, wallT: wallT, fp: fp, windowDir: windowDir, toggleDoor: toggleDoor, DIAG0: DIAG0,
     setObject: setObject, removeObject: removeObject, objectIndexAt: objectIndexAt, setTerrain: setTerrain,
     floodFill: floodFill, fillRect: fillRect, resize: resize,

@@ -4,7 +4,7 @@
   var M = window.RFModel, R = window.RFRender, Store = window.RFStore, C = M.CELL;
 
   var S = {
-    scene: null, mode: 'build', tool: 'brush', terrain: 1, brush: 1, objType: 'tuer', objRot: 0, objSize: 1, objW: 1, eraseMode: 'both', diagRot: 0, objTo: null, brVar: 'haenge', stVar: 'ruestung', objCat: 'bau', flip: (function () { try { return localStorage.getItem('kr-flip') === '1'; } catch (e) { return false; } })(), tokKind: 'player', tokColor: null,
+    scene: null, mode: 'build', tool: 'brush', terrain: 1, brush: 1, objType: 'tuer', objRot: 0, objSize: 1, objW: 1, eraseMode: 'both', diagRot: 0, objTo: null, brVar: 'haenge', tokWeapon: 'schwert', stVar: 'ruestung', objCat: 'bau', flip: (function () { try { return localStorage.getItem('kr-flip') === '1'; } catch (e) { return false; } })(), tokKind: 'player', tokColor: null,
     rectBorder: false, sel: null, action: null, reach: null, path: null, pathLabel: '', view: { x: 0, y: 0, z: 1 }, pres: false, panel: false,
     penSeen: false, undo: [], redo: [], fx: {}, effects: [], anims: [], hover: null, rectPrev: null, atkStyle: 'melee', busy: false, menuTok: null,
     buildTool: 'brush', prevMode: 'build', pvTool: 'reveal', spell: { shape: 'single', sizes: { sphere: 6, cone: 4.5, line: 9, cube: 4.5 }, width: 1.5, fx: 'fire' },
@@ -65,6 +65,18 @@
 
   /* ---------- Speichern ---------- */
   function sight() { if (S.scene) M.updateSight(S.scene); }
+  /* Sicht neu rechnen, sobald sich etwas geändert hat, das sie beeinflusst (auch wenn ein Weg touch() nicht erreicht) */
+  function sightSig(s) {
+    if (!s.fog.on || !s.sight.on) return 'aus' + (s.fog.eff ? '!' : '');
+    var h = 0, i; for (i = 0; i < s.terrain.length; i++) h = (h * 31 + s.terrain[i] + 1) | 0;
+    return [s.id, s.lv, s.dv, s.fog.v, h, s.objects.length, JSON.stringify(s.sight)].concat(s.tokens.map(function (t) { return t.kind === 'player' ? [t.x, t.y, t.lv, t.face, t.look, t.dead, t.size].join() : ''; })).join('|');
+  }
+  function syncSight(s) { if (sightSig(s) === S.sightSig) return; M.updateSight(s); S.sightSig = sightSig(s); }
+  function toggleSight() {
+    var s = S.scene, sn = !s.sight.on; s.sight.on = sn; if (sn) s.fog.on = true;
+    touch(); applyChrome(); invalidate();
+    toast(sn ? 'Automatische Sicht an: Spieler decken in Blickrichtung auf' : 'Automatische Sicht aus: Nebel nur von Hand');
+  }
   function touch() {
     sight();
     S.scene.updated = Date.now();
@@ -131,9 +143,10 @@
     });
     S.anims = keep.concat(S.anims);
     var sc = S.scene; if (!sc) return;
-    var targets = null, area = null;
+    syncSight(sc);
+    var targets = null, area = null, zone = null;
     if (aimActive()) { if (S.aim && S.area) { area = S.area; targets = new Set(S.areaHits || []); } }
-    else if (S.action && S.action.type === 'attack') { targets = new Set(); sc.tokens.forEach(function (t) { if (!t.dead && (t.lv | 0) === (sc.lv | 0) && t.id !== S.action.tokId && !(S.pres && !M.tokenVisible(sc, t))) targets.add(t.id); }); }
+    else if (S.action && S.action.type === 'attack') { var at = M.tokenById(sc, S.action.tokId), mel = S.atkStyle === 'melee' && at; if (mel) zone = M.reachZone(sc, at); targets = new Set(); sc.tokens.forEach(function (t) { if (!t.dead && (t.lv | 0) === (sc.lv | 0) && t.id !== S.action.tokId && !(S.pres && !M.tokenVisible(sc, t)) && !(mel && !M.inReach(sc, at, t))) targets.add(t.id); }); }
     var hc = null;
     if (S.hover && (S.mode === 'build' || S.mode === 'explore')) {
       if (S.tool === 'brush' || S.tool === 'erase' || isFogBrush()) { var n = S.brush, o = Math.floor((n - 1) / 2); hc = { x: S.hover.x - o, y: S.hover.y - o, s: n }; }
@@ -142,12 +155,12 @@
       else if (S.tool === 'object' || S.tool === 'fill' || S.tool === 'token') hc = { x: S.hover.x, y: S.hover.y, s: 1 };
     }
     R.render(g, {
-      scene: sc, view: S.view, W: W, H: H, dpr: DPR, fx: S.fx, reach: S.reach, path: S.path, pathLabel: S.pathLabel, targets: targets,
+      scene: sc, zone: zone, view: S.view, W: W, H: H, dpr: DPR, fx: S.fx, reach: S.reach, path: S.path, pathLabel: S.pathLabel, targets: targets,
       selId: S.sel, turnId: sc.combat.active ? sc.combat.turnId : null, effects: S.effects, rectPrev: S.rectPrev, hoverCell: hc, showHover: !!S.hover, time: now,
       playerView: S.pres, fogAlpha: !sc.fog.on ? 0 : S.pres ? 1 : S.mode === 'explore' ? .55 : S.mode === 'combat' ? .4 : 0,
       bgImg: S.bgImg, calib: S.calib ? S.calib.pts : null, area: area, showStarts: S.mode === 'build' && !S.pres
     });
-    if (S.anims.length || S.reach || targets || sc.combat.active || S.rectPrev || S.aim) invalidate();
+    if (S.anims.length || S.reach || zone || targets || sc.combat.active || S.rectPrev || S.aim) invalidate();
   }
 
   /* ---------- Rückgängig ---------- */
@@ -267,7 +280,7 @@
       var cur = S.tokColor && cols.indexOf(S.tokColor) >= 0 ? S.tokColor : null;
       sw.appendChild(h('button', { class: 'sw auto', 'aria-pressed': String(!cur), title: 'Automatisch', onclick: function () { S.tokColor = null; renderPalette(); } }, 'A'));
       cols.forEach(function (c) { sw.appendChild(h('button', { class: 'sw', style: 'background:' + c, 'aria-pressed': String(cur === c), 'aria-label': 'Farbe ' + c, onclick: function () { S.tokColor = c; renderPalette(); } })); });
-      p.appendChild(h('div', { class: 'row' }, h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Figur'), seg([{ v: 'player', l: 'Spieler' }, { v: 'enemy', l: 'Gegner' }, { v: 'npc', l: 'NPC' }], S.tokKind, function (v) { S.tokKind = v; S.tokColor = null; renderPalette(); })), sw, h('span', { class: 'hintline' }, 'Feld antippen setzt eine Figur, Figur antippen bearbeitet sie')));
+      p.appendChild(h('div', { class: 'row' }, h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Figur'), seg([{ v: 'player', l: 'Spieler' }, { v: 'enemy', l: 'Gegner' }, { v: 'npc', l: 'NPC' }], S.tokKind, function (v) { S.tokKind = v; S.tokColor = null; renderPalette(); })), sw, h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Nahkampfwaffe'), weaponSelect(S.tokWeapon, 'palWeapon', function (v) { S.tokWeapon = v; })), h('span', { class: 'hintline' }, 'Feld antippen setzt eine Figur, Figur antippen bearbeitet sie')));
     } else if (t === 'bg') p.appendChild(bgRow());
     else if (t === 'start') p.appendChild(h('div', { class: 'row' }, h('span', { class: 'hintline' }, 'Feld antippen setzt oder entfernt ein Startfeld. Die Nummer ist die Reihenfolge der Spieler (' + S.scene.starts.length + ' gesetzt).'),
       h('button', { class: 'btn', id: 'startsClear', disabled: !S.scene.starts.length, onclick: function () { S.scene.starts = []; touch(); renderPalette(); invalidate(); } }, icon('trash', 20), 'Alle löschen')));
@@ -285,6 +298,7 @@
     bar.appendChild(btn('pvCombat', 'swords', 'Kampf', !ex, function () { pvSetMode('combat'); }));
     bar.appendChild(btn('pvExplore', 'eye', 'Entdecken', ex, function () { pvSetMode('explore'); }));
     bar.appendChild(btn('pvMaps', 'map', 'Karte laden', false, openPickScene));
+    bar.appendChild(btn('pvSight', 'target', 'Automatische Sicht', S.scene.sight.on, toggleSight));
     bar.appendChild(h('button', { class: 'btn icon-only flipbtn', id: 'pvFlip', 'aria-label': 'Ansicht um 180° drehen', 'aria-pressed': String(S.flip), onclick: toggleFlip }, '180°'));
     if (ex) {
       bar.appendChild(h('i', { class: 'pvsep' }));
@@ -327,6 +341,7 @@
   }
   function fogRow(sizeSeg) {
     var s = S.scene, row = h('div', { class: 'row' });
+    row.appendChild(h('button', { class: 'btn', id: 'sightBtn', 'aria-pressed': String(s.sight.on), onclick: toggleSight }, icon('target', 20), s.sight.on ? 'Automatische Sicht: an' : 'Automatische Sicht: aus'));
     if (!s.fog.on) {
       row.appendChild(h('button', { class: 'btn primary', id: 'fogOn', onclick: function () { s.fog.on = true; s.fog.v++; touch(); renderPalette(); invalidate(); toast('Nebel aktiv: alles verdeckt. Jetzt aufdecken.'); } }, icon('eyeoff', 20), 'Nebel des Krieges aktivieren'));
       row.appendChild(h('span', { class: 'hintline' }, 'Verdeckt zuerst die ganze Karte. Gegner im Nebel sind in der Spieleransicht unsichtbar.'));
@@ -418,7 +433,7 @@
     if (!M.inBounds(s, cell.x, cell.y)) return;
     if (M.isWall(s, cell.x, cell.y)) { toast('Auf einer Wand ist kein Platz'); return; }
     if (M.livingOverlap(s, cell.x, cell.y, 1, null)) { toast('Das Feld ist besetzt'); return; }
-    var t = M.newToken(s, S.tokKind, cell.x, cell.y, S.tokColor);
+    var t = M.newToken(s, S.tokKind, cell.x, cell.y, S.tokColor); setWeapon(t, S.tokWeapon);
     s.tokens.push(t); S.sel = t.id; touch(); renderPanel(); invalidate();
   }
   function tokenEdit(t) {
@@ -429,6 +444,8 @@
     var imod = h('input', { type: 'number', value: t.initMod, min: -10, max: 20, id: 'f-imod' });
     var init = h('input', { type: 'number', value: t.init === null ? '' : t.init, min: -10, max: 60, id: 'f-init', placeholder: 'leer' });
     var hid = h('input', { type: 'checkbox', checked: !!t.hidden, id: 'f-hidden' });
+    var weap = t.weapon || 'schwert', rch = h('input', { type: 'number', value: M.reachOf(t), min: 1.5, max: 30, step: .5, id: 'f-reach' });
+    var wsel = weaponSelect(weap, 'f-weapon', function (v) { weap = v; rch.value = M.weaponOf({ weapon: v }).reach; });
     var sizeVal = t.size, swWrap = h('div', { class: 'swatches' });
     function drawSw() {
       swWrap.innerHTML = '';
@@ -442,7 +459,8 @@
       field('Farbe', swWrap),
       h('label', { class: 'check' }, hid, 'Versteckt (Spieler sehen die Figur nicht)'),
       field('Größe in Feldern', seg([{ v: 1, l: '1' }, { v: 2, l: '2 (groß)' }, { v: 3, l: '3 (riesig)' }, { v: 4, l: '4' }], sizeVal, function (v) { sizeVal = v; })),
-      h('div', { class: 'grid3' }, field('Bewegung (Felder)', speed, '6 Felder = 9 m'), field('Initiative-Modifikator', imod), field('Initiative-Wert', init, 'leer = noch nicht gewürfelt')));
+      h('div', { class: 'grid3' }, field('Bewegung (Felder)', speed, '6 Felder = 9 m'), field('Initiative-Modifikator', imod), field('Initiative-Wert', init, 'leer = noch nicht gewürfelt')),
+      h('div', { class: 'grid2' }, field('Nahkampfwaffe', wsel), field('Reichweite (m)', rch)));
     modal('Figur bearbeiten', body, [
       { label: 'Duplizieren', icon: 'copy', onclick: function () { duplicateToken(t); } },
       { label: 'Entfernen', icon: 'trash', kind: 'danger', onclick: function () { removeToken(t); } },
@@ -452,7 +470,7 @@
         var oldSize = t.size; t.size = sizeVal;
         if (!M.canStandStatic(s, t.x, t.y, t.size)) { t.x = M.clamp(t.x, 0, s.cols - t.size); t.y = M.clamp(t.y, 0, s.rows - t.size); }
         if (oldSize !== t.size && M.livingOverlap(s, t.x, t.y, t.size, t.id)) toast('Achtung: Figuren überlappen sich');
-        t.speed = Math.max(0, +speed.value || 0); t.initMod = +imod.value || 0; t.init = init.value === '' ? null : +init.value;
+        t.weapon = weap; t.reach = Math.max(0, +rch.value || 0); t.speed = Math.max(0, +speed.value || 0); t.initMod = +imod.value || 0; t.init = init.value === '' ? null : +init.value;
         if (s.combat.active && t.init !== null && !t.dead && t.moveLeft === null) t.moveLeft = t.speed;
         if (wasHidden && !t.hidden) discovered(t);
         touch(); renderPanel(); renderHud(); invalidate();
@@ -538,7 +556,7 @@
     if (!M.inBounds(s, cell.x, cell.y)) return;
     if (M.isWall(s, cell.x, cell.y)) { toast('Auf einer Wand ist kein Platz'); return; }
     if (M.livingOverlap(s, cell.x, cell.y, 1, null)) { toast('Das Feld ist besetzt'); return; }
-    var t = M.newToken(s, a.kind, cell.x, cell.y, null);
+    var t = M.newToken(s, a.kind, cell.x, cell.y, null); setWeapon(t, S.tokWeapon);
     t.hidden = !!a.hidden; if (a.auto) M.appendInit(s, [t]); else if (a.init !== null) t.init = a.init;
     if (s.combat.active) { t.moveLeft = t.speed; if (s.combat.start) s.combat.start[t.id] = [t.x, t.y]; }
     s.tokens.push(t); touch(); renderPanel(); invalidate();
@@ -738,6 +756,12 @@
     modal('Ebenen', body, [{ label: 'Fertig', kind: 'primary' }]);
   }
 
+  function weaponSelect(value, id, onpick) {
+    var el = h('select', { class: 'wsel', id: id, onchange: function (e) { onpick(e.target.value); } });
+    M.WEAPONS.forEach(function (w) { el.appendChild(h('option', { value: w.key }, w.name + ' (' + fmtM(w.reach) + ' m)')); });
+    el.value = value || 'schwert'; return el;
+  }
+  function setWeapon(t, key) { t.weapon = key; t.reach = M.weaponOf(t).reach; }
   function startAttack(t) {
     closeMenu(); S.action = { type: 'attack', tokId: t.id }; S.sel = t.id; renderHud(); invalidate();
   }
@@ -746,6 +770,7 @@
     if (tgt && S.pres && !M.tokenVisible(s, tgt)) tgt = null;
     if (!tgt || tgt.dead || tgt.id === att.id) { toast('Ziel antippen: eine andere, lebende Figur'); return; }
     var d = M.distance(s, att, tgt), style = S.atkStyle;
+    if (style === 'melee' && !M.inReach(s, att, tgt)) { toast('Außer Reichweite: ' + M.weaponOf(att).name + ' reicht ' + fmtM(M.reachOf(att)) + ' m'); return; }
     S.busy = true;
     var body = h('div', { class: 'ask' }, h('p', { class: 'big' }, 'Wurf geschafft?'), h('p', { class: 'muted' }, 'Entfernung: ' + fmtDist(d)));
     var chosen = false;
@@ -783,24 +808,66 @@
       gx.fillStyle = col; gx.globalAlpha = (1 - p) * .35; gx.beginPath(); gx.arc(x, y, r * .8, 0, 7); gx.fill(); gx.restore();
     });
   }
+  /* Nahkampf-Effekt je Waffe: von (x0,y0) zum Ziel (x1,y1), Richtung (ux,uy) */
+  function weaponFx(kind, x0, y0, x1, y1, ux, uy, hit) {
+    var back = Math.atan2(-uy, -ux), ang = Math.atan2(uy, ux), len = Math.hypot(x1 - x0, y1 - y0);
+    var dur = { lanze: 420, peitsche: 460, hellebarde: 430, hammer: 420, axt: 360 }[kind] || 300;
+    return effect(dur, function (gx, q) {
+      var i;
+      function stroke(col, w) { gx.strokeStyle = col; gx.lineWidth = w; gx.stroke(); }
+      function arc(cx, cy, r, from, span, w) {
+        var head = from + span * q, tail = span > 0 ? Math.max(from, head - 1.4) : Math.min(from, head + 1.4);
+        gx.beginPath(); gx.arc(cx, cy, r, tail, head, span < 0); stroke('rgba(255,240,190,.45)', w * 2.8); stroke('#fffaf0', w);
+      }
+      gx.save(); gx.lineCap = 'round'; gx.lineJoin = 'round'; gx.globalAlpha = (hit ? 1 : .7) * (1 - q * q * .5);
+      if (kind === 'lanze' || kind === 'pike' || kind === 'speer') { /* Stoß mit Schaft */
+        var k = Math.min(1, q * 1.8), reach = len * k, big = kind === 'lanze';
+        gx.translate(x0, y0); gx.rotate(ang);
+        gx.beginPath(); gx.moveTo(C * .2, 0); gx.lineTo(Math.max(C * .2, reach - C * .25), 0); stroke('#2c2319', big ? 14 : 8); stroke(big ? '#b9833f' : '#8b5a2b', big ? 9 : 4);
+        gx.fillStyle = '#e8edf0'; gx.strokeStyle = '#2c2319'; gx.lineWidth = 2.5; gx.beginPath(); gx.moveTo(reach + C * .12, 0); gx.lineTo(reach - C * (big ? .34 : .24), -C * (big ? .13 : .1)); gx.lineTo(reach - C * (big ? .34 : .24), C * (big ? .13 : .1)); gx.closePath(); gx.fill(); gx.stroke();
+        if (big) { gx.fillStyle = '#a33333'; gx.beginPath(); gx.moveTo(reach - C * .45, 0); gx.lineTo(reach - C * .75, -C * .24); gx.lineTo(reach - C * .66, 0); gx.closePath(); gx.fill(); }
+        for (i = -1; i <= 1; i += 2) { gx.beginPath(); gx.moveTo(reach * .25, i * C * .2); gx.lineTo(reach * .7, i * C * .2); stroke('rgba(255,250,240,.7)', 3); }
+      } else if (kind === 'peitsche') {
+        var tip = Math.min(1, q * 1.5);
+        gx.translate(x0, y0); gx.rotate(ang); gx.beginPath(); gx.moveTo(C * .2, 0);
+        for (i = 1; i <= 24; i++) { var u = i / 24 * tip; gx.lineTo(C * .2 + (len - C * .2) * u, Math.sin(u * 11 - q * 9) * C * .3 * (1 - u) * (1.2 - q)); }
+        stroke('#2c2319', 8); stroke('#a9743f', 4);
+        if (q > .66) { gx.translate(len, 0); for (i = 0; i < 6; i++) { gx.beginPath(); gx.moveTo(Math.cos(i) * C * .1, Math.sin(i) * C * .1); gx.lineTo(Math.cos(i) * C * .34, Math.sin(i) * C * .34); stroke('#fffaf0', 3); } }
+      } else if (kind === 'hellebarde') { /* weiter Schwung um den Angreifer */
+        arc(x0, y0, len, ang - 1.2, 2.4, 9);
+        var ha = ang - 1.2 + 2.4 * q; gx.translate(x0, y0); gx.rotate(ha); gx.beginPath(); gx.moveTo(C * .2, 0); gx.lineTo(len, 0); stroke('#2c2319', 8); stroke('#8b5a2b', 4);
+        gx.fillStyle = '#c9d0d6'; gx.strokeStyle = '#2c2319'; gx.lineWidth = 2.5; gx.beginPath(); gx.moveTo(len - C * .25, 0); gx.quadraticCurveTo(len, C * .42, len + C * .12, 0); gx.closePath(); gx.fill(); gx.stroke();
+      } else if (kind === 'axt') { /* Spalthieb von oben */
+        var drop = q * q; gx.beginPath(); gx.moveTo(x1 - C * .35, y1 - C * .75); gx.quadraticCurveTo(x1 + C * .35, y1 - C * .4, x1 - C * .35 + C * .6 * drop, y1 - C * .75 + C * 1.2 * drop);
+        stroke('rgba(255,240,190,.45)', 26); stroke('#fffaf0', 10);
+        if (q > .6) { gx.beginPath(); gx.moveTo(x1 - C * .4, y1 + C * .42); gx.lineTo(x1 - C * .05, y1 + C * .3); gx.lineTo(x1 + C * .1, y1 + C * .46); gx.lineTo(x1 + C * .45, y1 + C * .34); stroke('#2c2319', 4); }
+      } else if (kind === 'hammer') { /* Wuchtschlag mit Druckwelle */
+        for (i = 0; i < 2; i++) { var r = C * (.2 + Math.max(0, q - i * .18) * .85); gx.beginPath(); gx.arc(x1, y1, r, 0, 7); stroke(i ? 'rgba(120,90,50,.6)' : '#fff1c4', 10 * (1 - q) + 2); }
+        for (i = 0; i < 8; i++) { var a = i * .785, rr = C * (.3 + q * .6); gx.fillStyle = '#7a6a52'; gx.beginPath(); gx.arc(x1 + Math.cos(a) * rr, y1 + Math.sin(a) * rr, 5 * (1 - q) + 1, 0, 7); gx.fill(); }
+      } else if (kind === 'dolch') { /* zwei schnelle Stiche */
+        gx.translate(x1, y1); gx.rotate(ang);
+        [-1, 1].forEach(function (m, n) { var k2 = Math.max(0, Math.min(1, q * 2.4 - n * .8)); if (!k2) return; gx.beginPath(); gx.moveTo(-C * .6, m * C * .18); gx.lineTo(-C * .6 + C * .8 * k2, m * C * .08); stroke('rgba(255,240,190,.45)', 14); stroke('#fffaf0', 5); });
+      } else if (kind === 'faust') { /* drei Krallenspuren */
+        gx.translate(x1, y1); gx.rotate(ang);
+        for (i = -1; i <= 1; i++) { var e = Math.min(1, q * 1.7); gx.beginPath(); gx.moveTo(-C * .3, i * C * .22 - C * .15); gx.quadraticCurveTo(0, i * C * .22, -C * .3 + C * .6 * e, i * C * .22 - C * .15 + C * .3 * e); stroke('rgba(255,200,170,.5)', 11); stroke('#fffaf0', 4); }
+      } else arc(x1, y1, C * .55, back - 1.1, 2.2, 7); /* Schwert: Hieb */
+      gx.restore();
+    });
+  }
   /* Angriffsanimation. style: melee | ranged | spell. hit: true = Treffer, false = geht vorbei. */
   async function playAttack(att, tgt, style, hit) {
     var ax = (att.x + att.size / 2) * C, ay = (att.y + att.size / 2) * C, tx = (tgt.x + tgt.size / 2) * C, ty = (tgt.y + tgt.size / 2) * C;
     var dx = tx - ax, dy = ty - ay, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
     var ef = R.EFFECTS[S.spell.fx] || R.EFFECTS.arcane, col = style === 'spell' ? ef.col : (style === 'ranged' ? '#f2d49a' : '#ffe9a8');
     if (style === 'melee') {
+      var wk = M.weaponOf(att).key;
       var fa = S.fx[att.id] = S.fx[att.id] || {}, amt = Math.max(0, Math.min(len - C * (att.size + tgt.size) * .5 - 6, C * .75)), spawned = false, jobs = [];
       await anim(380, function (p) {
         var k = Math.sin(Math.min(1, p) * Math.PI); fa.ox = ux * amt * k; fa.oy = uy * amt * k; fa.scale = 1 + k * .1;
         if (!spawned && p > .42) {
           spawned = true;
-          var side = hit ? 0 : 1, cx = tx + nx * side * C * .55, cy = ty + ny * side * C * .55, a0 = Math.atan2(-uy, -ux);
-          jobs.push(effect(300, function (gx, q) {
-            var head = a0 - 1.1 + 2.2 * q, tail = Math.max(a0 - 1.1, head - 1.3);
-            gx.save(); gx.lineCap = 'round'; gx.globalAlpha = (hit ? 1 : .7) * (1 - q * .4);
-            gx.strokeStyle = 'rgba(255,240,190,.45)'; gx.lineWidth = 20; gx.beginPath(); gx.arc(cx, cy, C * .55, tail, head); gx.stroke();
-            gx.strokeStyle = '#fffaf0'; gx.lineWidth = 7; gx.beginPath(); gx.arc(cx, cy, C * .55, tail, head); gx.stroke(); gx.restore();
-          }));
+          var side = hit ? 0 : 1, cx = tx + nx * side * C * .55, cy = ty + ny * side * C * .55;
+          jobs.push(weaponFx(wk, ax + fa.ox, ay + fa.oy, cx, cy, ux, uy, hit));
           if (hit) { jobs.push(burst(tx, ty, col, false)); jobs.push(shake(tgt, 360, 7)); jobs.push(floatText(tx, ty - C * .4, 'Treffer', '#ffd98a')); }
           else { jobs.push(dodge(tgt, nx, ny)); jobs.push(floatText(tx, ty - C * .4, 'Verfehlt', '#d9d3bf')); }
         }
@@ -1002,6 +1069,7 @@
           seg([{ v: 'enemy', l: 'Gegner' }, { v: 'npc', l: 'NPC' }], a.kind, function (v) { a.kind = v; renderHud(); }),
           h('div', { class: 'hud-row' }, h('span', { class: 'lbl' }, 'Initiative'), ini, h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: a.hidden, id: 'spawnHidden', onchange: function (e) { a.hidden = e.target.checked; } }), 'Versteckt')),
           h('div', { class: 'hud-row' }, h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!a.auto, id: 'spawnAuto', onchange: function (e) { a.auto = e.target.checked; renderHud(); } }), 'Automatisch hinten anhängen')),
+          h('div', { class: 'hud-row' }, h('span', { class: 'lbl' }, 'Nahkampfwaffe'), weaponSelect(S.tokWeapon, 'spawnWeapon', function (v) { S.tokWeapon = v; })),
           h('div', { class: 'hud-sub' }, 'Setzt beliebig viele Figuren hintereinander. Antippen einer Figur öffnet später Name und Werte.'),
           h('div', { class: 'hud-btns' }, h('button', { class: 'btn primary', id: 'actCancel', onclick: cancelAction }, icon('check', 20), 'Fertig'))));
         return;
@@ -1032,6 +1100,13 @@
         var card = h('div', { class: 'hud-card' },
           h('div', { class: 'hud-t' }, icon('sword', 22), h('b', null, dname(t)), area ? ' wirkt eine Fläche' : ' greift an: Ziel antippen'),
           seg([{ v: 'melee', l: 'Nahkampf' }, { v: 'ranged', l: 'Fernkampf' }, { v: 'spell', l: 'Zauber' }], S.atkStyle, function (v) { S.atkStyle = v; S.aim = null; S.area = null; S.areaHits = null; renderHud(); invalidate(); }));
+        if (S.atkStyle === 'melee') {
+          card.appendChild(h('div', { class: 'hud-row' }, h('span', { class: 'lbl' }, 'Waffe'), weaponSelect(t.weapon, 'atkWeapon', function (v) { t.weapon = v; t.reach = M.weaponOf(t).reach; touch(); renderHud(); invalidate(); })));
+          card.appendChild(h('div', { class: 'stepper' }, h('span', { class: 'lbl' }, 'Reichweite'),
+            h('button', { class: 'btn icon-only', 'aria-label': 'Waffenreichweite verringern', onclick: function () { t.reach = Math.max(S.scene.m, M.reachOf(t) - S.scene.m); touch(); renderHud(); invalidate(); } }, icon('minus', 20)),
+            h('span', { class: 'val', id: 'reachVal' }, fmtM(M.reachOf(t)) + ' m'),
+            h('button', { class: 'btn icon-only', 'aria-label': 'Waffenreichweite erhöhen', onclick: function () { t.reach = Math.min(S.scene.m * 10, M.reachOf(t) + S.scene.m); touch(); renderHud(); invalidate(); } }, icon('plus', 20))));
+        }
         if (isSpell) {
           card.appendChild(h('div', { class: 'hud-row' }, h('span', { class: 'lbl' }, 'Form'), seg([{ v: 'single', l: 'Einzelziel' }, { v: 'sphere', l: 'Kugel' }, { v: 'cone', l: 'Kegel' }, { v: 'line', l: 'Linie' }, { v: 'cube', l: 'Würfel' }], sp.shape, function (v) { sp.shape = v; S.aim = null; S.area = null; S.areaHits = null; renderHud(); invalidate(); })));
           card.appendChild(h('div', { class: 'hud-row' }, h('span', { class: 'lbl' }, 'Effekt'), seg(Object.keys(R.EFFECTS).map(function (k) { return { v: k, l: R.EFFECTS[k].name }; }), sp.fx, function (v) { sp.fx = v; if (S.area) S.area.kind = v; invalidate(); })));

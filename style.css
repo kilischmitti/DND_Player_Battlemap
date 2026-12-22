@@ -234,3 +234,6 @@ input.num { width: 56px; text-align: center; padding: 0 4px; min-height: 40px; f
 #palette .chips { display: grid; grid-auto-flow: column; grid-template-rows: auto auto; justify-content: start; min-width: 0; max-width: 100%; overflow-x: auto; }
 #palette .row.objrow { flex-wrap: wrap; }
 #palette .row.objrow .chips { flex-basis: 100%; }
+
+.wsel { font: inherit; color: inherit; background: rgba(12,16,28,.7); border: 1px solid rgba(160,175,210,.3); border-radius: 12px; padding: 9px 12px; min-height: 44px; max-width: 100%; }
+.wsel option { color: #111; background: #fff; }

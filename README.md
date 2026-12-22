@@ -81,4 +81,6 @@ In der Kartenbibliothek: **Große Beispielkarte** (64 × 32). Sie zeigt alle Kac
 - **Treppen und Brücken ändern:** Im Bauen-Modus mit der Hand antippen (Zielebene, Art, Drehung, Länge, Breite).
 - **Sichtweite:** In den Einstellungen "Automatisch aufdecken" einschalten. Scharf 6 m, schemenhaft 10 m, Erkunden 15 m im 180°-Bogen, Gezielte Linie 18 m (alle Werte änderbar). Blickrichtung, Erkunden und Linie im Menü der Spielerfigur.
 - **180°:** Dreht die Karte für Spieler auf der anderen Tischseite.
+- **Automatische Sicht schalten:** in der Spieleransicht unten links, oder unter Entdecken. Auch in den Karteneinstellungen.
+- **Nahkampfwaffen:** Waffe und Reichweite beim Einfügen, unter Bearbeiten und beim Angriff wählbar. Die erreichbaren Felder werden rot angezeigt, außerhalb kann man nicht angreifen. Entfernung nach der Diagonal-Regel der Karte, Wände blockieren.
 - **Unsichtbare Gegner:** Werden sie entdeckt, rücken sie ans Ende der Reihenfolge. Greifen sie selbst an, behalten sie ihren Platz.
