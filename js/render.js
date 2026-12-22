@@ -300,10 +300,36 @@
         g.fillStyle = '#5a3b1c'; g.lineWidth = .03; g.beginPath(); g.arc(0, 0, .05, 0, 7); g.fill(); break;
       case 'treppe': drawStairs(g, 1, 1); break;
       case 'bruecke': g.scale(.95, .95); drawBridge(g, 1, 1, open === 'preview' || !open ? 'haenge' : open, true); break;
-      case 'statue':
-        g.fillStyle = '#8d877a'; g.lineWidth = .045; g.fillRect(-.36, -.36, .72, .72); g.strokeRect(-.36, -.36, .72, .72);
-        g.fillStyle = '#d6d0c0'; g.beginPath(); g.ellipse(0, .06, .26, .18, 0, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.arc(0, -.06, .13, 0, 7); g.fill(); g.stroke();
-        g.lineWidth = .05; g.beginPath(); g.moveTo(.2, .22); g.lineTo(.3, -.3); g.stroke(); break;
+      case 'statue': /* Ritterrüstung auf einem Sockel */
+        (function () {
+          function shape(pts, fill) { g.beginPath(); pts.forEach(function (p, k) { g[k ? 'lineTo' : 'moveTo'](p[0], p[1]); }); g.closePath(); g.fillStyle = fill; g.fill(); g.stroke(); }
+          function line(x1, y1, x2, y2, c, w) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.strokeStyle = INK; g.lineWidth = .022; }
+          var steel = '#b9c0c6', dark = '#7f8890', light = '#e8edf0';
+          g.lineWidth = .022;
+          g.fillStyle = 'rgba(30,20,10,.28)'; g.beginPath(); g.ellipse(.04, .39, .4, .11, 0, 0, 7); g.fill();
+          shape([[-.34, .34], [.34, .34], [.4, .46], [-.4, .46]], '#8d877a'); shape([[-.28, .28], [.28, .28], [.34, .34], [-.34, .34]], '#b3ad9e'); /* Sockel */
+          shape([[-.1, -.2], [.1, -.2], [.2, .24], [-.2, .24]], '#7c2b2b'); /* Umhang */
+          [-1, 1].forEach(function (m) {
+            shape([[m * .02, .07], [m * .12, .07], [m * .11, .25], [m * .035, .25]], steel); /* Beinschienen */
+            shape([[m * .03, .25], [m * .115, .25], [m * .15, .29], [m * .02, .29]], dark); /* Stiefel */
+            g.fillStyle = light; g.beginPath(); g.arc(m * .075, .15, .028, 0, 7); g.fill(); g.stroke(); /* Kniekachel */
+          });
+          shape([[-.13, .03], [.13, .03], [.15, .1], [0, .08], [-.15, .1]], dark); /* Schurz */
+          shape([[-.14, -.2], [.14, -.2], [.11, .04], [-.11, .04]], steel); /* Brustplatte */
+          line(0, -.18, 0, .02, light, .018); line(-.11, .015, .11, .015, '#c9a23c', .03);
+          [-1, 1].forEach(function (m) {
+            shape([[m * .13, -.17], [m * .2, -.13], [m * .14, .01], [m * .09, -.01]], steel); /* Arme */
+            g.fillStyle = steel; g.beginPath(); g.ellipse(m * .165, -.17, .075, .062, m * .5, 0, 7); g.fill(); g.stroke(); /* Schulterplatten */
+            line(m * .12, -.19, m * .19, -.2, light, .016);
+          });
+          shape([[-.085, -.36], [-.05, -.41], [.05, -.41], [.085, -.36], [.075, -.22], [-.075, -.22]], steel); /* Helm */
+          line(-.062, -.31, .062, -.31, '#15100a', .028); line(0, -.31, 0, -.23, '#15100a', .018); line(-.04, -.38, .02, -.39, light, .018);
+          g.fillStyle = '#a33333'; g.beginPath(); g.moveTo(0, -.41); g.quadraticCurveTo(.02, -.52, .17, -.46); g.quadraticCurveTo(.08, -.45, .05, -.4); g.closePath(); g.fill(); g.stroke(); /* Helmbusch */
+          /* Schwert, Spitze auf dem Sockel, und Schild */
+          shape([[.215, -.02], [.255, -.02], [.25, .25], [.235, .3], [.22, .25]], light); line(.175, -.03, .295, -.03, '#c9a23c', .035); line(.235, -.04, .235, -.12, '#5a3b1c', .03);
+          g.fillStyle = '#c9a23c'; g.beginPath(); g.arc(.235, -.13, .025, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.fillStyle = dark; g.arc(.2, -.01, .033, 0, 7); g.fill(); g.stroke();
+          shape([[-.3, -.07], [-.12, -.07], [-.12, .08], [-.21, .2], [-.3, .08]], '#2f4f7f'); line(-.21, -.04, -.21, .15, '#c9a23c', .025); line(-.275, .02, -.145, .02, '#c9a23c', .025);
+        })(); break;
       case 'spiegel':
         g.fillStyle = '#c9a23c'; g.lineWidth = .04; g.beginPath(); g.ellipse(0, -.3, .34, .17, 0, 0, 7); g.fill(); g.stroke();
         g.fillStyle = '#bfe3ee'; g.beginPath(); g.ellipse(0, -.3, .26, .1, 0, 0, 7); g.fill(); g.stroke();
@@ -708,7 +734,7 @@
     }
     /* Figuren (Gefallene zuerst). Gegner kommen unter den Nebel, Spielerfiguren darüber. */
     if (s.sight && s.sight.on && s.fog.on) s.tokens.forEach(function (t) { /* Blickrichtung als Keil */
-      if (t.kind !== 'player' || t.dead || (t.lv | 0) !== (s.lv | 0) || t.look === 'around') return;
+      if (t.kind !== 'player' || t.dead || (t.lv | 0) !== (s.lv | 0)) return;
       var p = tokenPos(t, st.fx), cx = (p.x + t.size / 2) * C, cy = (p.y + t.size / 2) * C, a = (t.face === undefined ? 90 : t.face) * Math.PI / 180, rr0 = C * t.size * .5;
       g.save(); g.translate(cx, cy); g.rotate(a); g.fillStyle = '#f2d27a'; g.strokeStyle = '#1c1409'; g.lineWidth = 2;
       g.beginPath(); g.moveTo(rr0 + 13, 0); g.lineTo(rr0 - 3, -10); g.lineTo(rr0 - 3, 10); g.closePath(); g.fill(); g.stroke(); g.restore();

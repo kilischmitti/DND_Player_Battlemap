@@ -77,7 +77,7 @@
     cols = clamp(Math.round(cols || 30), 5, 120); rows = clamp(Math.round(rows || 30), 5, 120);
     return {
       id: uid(), name: name || 'Neue Karte', cols: cols, rows: rows,
-      m: 1.5, diag: 2, grid: true, slowF: 2, slowOff: [], sight: { on: false, angle: 90, keep: 'known', n: 8, d: 10, r: 15, l: 18 }, lv: 0, levels: null, /* Ebenen: levels = [{ name, data }], data nur für inaktive Ebenen */
+      m: 1.5, diag: 2, grid: true, slowF: 2, slowOff: [], sight: { on: false, angle: 90, keep: 'known', n: 6, d: 10, r: 15, l: 18 }, lv: 0, levels: null, /* Ebenen: levels = [{ name, data }], data nur für inaktive Ebenen */
       terrain: new Uint8Array(cols * rows), objects: [], tokens: [],
       combat: { active: false, round: 1, turnId: null, start: null },
       counters: { player: 0, enemy: 0, npc: 0 }, starts: [], updated: Date.now(),
@@ -203,6 +203,23 @@
   }
   function bridgeAt(s, x, y) { var i = objectIndexAt(s, x, y); return i >= 0 && s.objects[i].t === 'bruecke' ? s.objects[i] : null; }
   function toggleBridge(s, o) { o.up = !o.up; s.dv = (s.dv | 0) + 1; return o.up; }
+  /* Baum als Brücke fällen: cell ist das Ende des Stamms, gerade Linie, höchstens 8 Felder.
+     Liefert das Brückenobjekt oder einen Fehlertext. apply=false prüft nur. */
+  function fellTree(s, tree, cell, apply) {
+    var f = fp(tree), hor = cell.y >= tree.y && cell.y < tree.y + f.h, ver = cell.x >= tree.x && cell.x < tree.x + f.w;
+    if (hor === ver) return 'Der Stamm fällt nur gerade: ein Feld waagerecht oder senkrecht zum Baum antippen';
+    var a = hor ? (cell.x > tree.x ? tree.x + f.w - 1 : tree.x) : (cell.y > tree.y ? tree.y + f.h - 1 : tree.y);
+    var b = hor ? cell.x : cell.y, len = Math.abs(b - a) + 1;
+    if (len > 8) return 'So lang ist der Baum nicht (höchstens 8 Felder)';
+    for (var k = Math.min(a, b); k <= Math.max(a, b); k++) {
+      var x = hor ? k : cell.x, y = hor ? cell.y : k, i = objectIndexAt(s, x, y), t = terrainAt(s, x, y);
+      if (i >= 0 && s.objects[i] !== tree) return 'Im Weg steht ein Objekt';
+      if (t !== ABYSS && wallT(t)) return 'Im Weg ist eine Wand oder Klippe';
+    }
+    var o = { x: hor ? Math.min(a, b) : cell.x, y: hor ? cell.y : Math.min(a, b), t: 'bruecke', r: hor ? 1 : 0, z: len, w: 1, to: null, v: 'baum', up: true, closed: false };
+    if (apply !== false) { s.objects.splice(s.objects.indexOf(tree), 1, o); s.dv = (s.dv | 0) + 1; }
+    return o;
+  }
   /* Kostenfaktor, wenn eine Figur der Größe size auf dieses Feld zieht */
   function moveMult(s, x, y, size) {
     var f = s.slowF || 1; if (f <= 1) return 1;
@@ -236,7 +253,7 @@
         var dx = x + .5 - ox, dy = y + .5 - oy, dist = Math.hypot(dx, dy) * m, i = y * s.cols + x, v = 0;
         var da = Math.atan2(dy, dx) - face; da = Math.abs(Math.atan2(Math.sin(da), Math.cos(da)));
         if (Math.max(Math.abs(dx), Math.abs(dy)) <= t.size / 2 + 1) v = 1; /* eigenes Feld und Nachbarfelder */
-        else if (t.look === 'around') v = dist <= o.r + .01 ? 1 : 0;
+        else if (t.look === 'around') v = da <= Math.PI / 2 + .01 && dist <= o.r + .01 ? 1 : 0; /* Erkunden: 180° in Blickrichtung */
         else {
           if (da <= half + .01) v = dist <= o.n + .01 ? 1 : dist <= o.d + .01 ? 2 : 0;
           if (t.look === 'line' && v !== 1 && dist <= o.l + .01 && Math.cos(da) > 0 && Math.sin(da) * dist <= m * .5 + .01) v = 1;
@@ -682,7 +699,7 @@
     CELL: CELL, TERRAIN: TERRAIN, WALL: WALL, CLIFF: CLIFF, OBJECTS: OBJECTS, CONDITIONS: CONDITIONS, TOKEN_COLORS: TOKEN_COLORS,
     uid: uid, clamp: clamp, newScene: newScene, serialize: serialize, deserialize: deserialize,
     switchLevel: switchLevel, addLevel: addLevel, removeLevel: removeLevel, stairsUnder: stairsUnder, takeStairs: takeStairs,
-    appendInit: appendInit, SLOW: SLOW, BRIDGES: BRIDGES, isSquare: isSquare, moveMult: moveMult, bridgeAt: bridgeAt, toggleBridge: toggleBridge, updateSight: updateSight, fogArr: fogArr,
+    appendInit: appendInit, SLOW: SLOW, BRIDGES: BRIDGES, isSquare: isSquare, moveMult: moveMult, bridgeAt: bridgeAt, toggleBridge: toggleBridge, fellTree: fellTree, updateSight: updateSight, fogArr: fogArr,
     idx: idx, inBounds: inBounds, terrainAt: terrainAt, isWall: isWall, doorAt: doorAt, diagFloor: diagFloor, isDiag: isDiag, wallT: wallT, fp: fp, windowDir: windowDir, toggleDoor: toggleDoor, DIAG0: DIAG0,
     setObject: setObject, removeObject: removeObject, objectIndexAt: objectIndexAt, setTerrain: setTerrain,
     floodFill: floodFill, fillRect: fillRect, resize: resize,

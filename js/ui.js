@@ -471,6 +471,20 @@
     confirmBox(title, text, hang && b.up ? 'Kappen' : 'Ja', !!b.up).then(function (ok) { if (!ok) return; var sn = snapshot(); M.toggleBridge(s, b); pushUndo(sn); touch(); invalidate(); });
     return true;
   }
+  /* Baum antippen: fällen und als Brücke nutzen */
+  function tryTree(cell) {
+    var s = S.scene, i = M.objectIndexAt(s, cell.x, cell.y); if (i < 0 || s.objects[i].t !== 'baum') return false;
+    var tree = s.objects[i];
+    confirmBox('Baum als Brücke fällen?', 'Danach das Feld antippen, bis zu dem der Stamm reichen soll.', 'Fällen').then(function (ok) {
+      if (!ok) return; cancelAction(); S.action = { type: 'fell', tree: tree }; S.sel = null; renderHud(); invalidate();
+    });
+    return true;
+  }
+  function onFellTap(cell) {
+    var s = S.scene, sn = snapshot(), r = s.objects.indexOf(S.action.tree) < 0 ? 'Den Baum gibt es nicht mehr' : M.fellTree(s, S.action.tree, cell);
+    if (typeof r === 'string') { toast(r); return; }
+    pushUndo(sn); S.action = null; touch(); renderHud(); invalidate(); toast('Der Stamm liegt als Brücke');
+  }
   /* Bauen, Hand-Werkzeug: Treppe oder Brücke nachträglich ändern */
   function objectDialog(cell) {
     var s = S.scene, i = M.objectIndexAt(s, cell.x, cell.y); if (i < 0) return false;
@@ -496,8 +510,8 @@
   function startFace(t, type) { closeMenu(); cancelAction(); S.action = { type: type, tokId: t.id }; S.sel = t.id; renderHud(); invalidate(); }
   function faceTo(t, x, y) { var dx = x - (t.x + t.size / 2), dy = y - (t.y + t.size / 2); if (Math.hypot(dx, dy) > .1) t.face = Math.round(Math.atan2(dy, dx) * 180 / Math.PI); }
   function onFaceTap(cell) {
-    var t = M.tokenById(S.scene, S.action.tokId), line = S.action.type === 'line';
-    faceTo(t, cell.x + .5, cell.y + .5); t.look = line ? 'line' : 'normal'; S.action = null; touch(); renderHud(); invalidate();
+    var t = M.tokenById(S.scene, S.action.tokId), k = S.action.type;
+    faceTo(t, cell.x + .5, cell.y + .5); t.look = k === 'line' ? 'line' : k === 'around' || t.look === 'around' ? 'around' : 'normal'; S.action = null; touch(); renderHud(); invalidate();
   }
   /* Entdeckter (bisher unsichtbarer) Gegner reiht sich hinten ein; wer gerade am Zug ist, bleibt stehen. */
   function discovered(t) {
@@ -585,7 +599,7 @@
       items.push(['move', 'Bewegen', function () { startMove(t); }]);
       if (t.kind === 'player' && S.scene.sight.on) {
         items.push(['eye', 'Blickrichtung', function () { startFace(t, 'face'); }]);
-        items.push(['rotate', t.look === 'around' ? 'Rundblick beenden' : 'Rundblick (' + fmtM(S.scene.sight.r) + ' m)', function () { closeMenu(); t.look = t.look === 'around' ? 'normal' : 'around'; touch(); invalidate(); }]);
+        items.push(['rotate', t.look === 'around' ? 'Erkunden beenden' : 'Erkunden (' + fmtM(S.scene.sight.r) + ' m, 180°)', function () { if (t.look !== 'around') { startFace(t, 'around'); return; } closeMenu(); t.look = 'normal'; touch(); invalidate(); }]);
         items.push(['target', 'Gezielte Linie (' + fmtM(S.scene.sight.l) + ' m)', function () { startFace(t, 'line'); }]);
       }
       items.push(['sword', 'Angriff', function () { startAttack(t); }]);
@@ -981,9 +995,15 @@
           h('div', { class: 'hud-btns' }, h('button', { class: 'btn primary', id: 'actCancel', onclick: cancelAction }, icon('check', 20), 'Fertig'))));
         return;
       }
-      if (a.type === 'face' || a.type === 'line') {
+      if (a.type === 'fell') {
         hud.appendChild(h('div', { class: 'hud-card' },
-          h('div', { class: 'hud-t' }, icon('eye', 22), h('b', null, dname(t)), a.type === 'line' ? ' blickt gezielt: Zielfeld antippen' : ': Blickrichtung antippen'),
+          h('div', { class: 'hud-t' }, icon('move', 22), h('b', null, 'Baum fällen:'), ' Ende des Stamms antippen'),
+          h('div', { class: 'hud-btns' }, h('button', { class: 'btn', id: 'actCancel', onclick: cancelAction }, 'Abbrechen'))));
+        return;
+      }
+      if (a.type === 'face' || a.type === 'line' || a.type === 'around') {
+        hud.appendChild(h('div', { class: 'hud-card' },
+          h('div', { class: 'hud-t' }, icon('eye', 22), h('b', null, dname(t)), a.type === 'line' ? ' blickt gezielt: Zielfeld antippen' : a.type === 'around' ? ' erkundet: Richtung antippen' : ': Blickrichtung antippen'),
           h('div', { class: 'hud-btns' }, h('button', { class: 'btn', id: 'actCancel', onclick: cancelAction }, 'Abbrechen'))));
         return;
       }
@@ -1164,7 +1184,7 @@
       h('h3', null, 'Sichtweite'),
       h('label', { class: 'check' }, sOn, 'Automatisch aufdecken (Blickrichtung der Spieler, schaltet den Nebel ein)'),
       h('div', { class: 'grid2' }, field('Blickwinkel', seg([{ v: 60, l: '60°' }, { v: 90, l: '90°' }, { v: 120, l: '120°' }, { v: 180, l: '180°' }], angle, function (v) { angle = v; })), field('Schon Gesehenes', seg([{ v: 'known', l: 'graue Karte' }, { v: 'open', l: 'bleibt offen' }], keep, function (v) { keep = v; }))),
-      h('div', { class: 'grid2' }, field('Scharf (m)', dist.n), field('Schemenhaft (m)', dist.d)), h('div', { class: 'grid2' }, field('Rundblick (m)', dist.r), field('Gezielte Linie (m)', dist.l))), [
+      h('div', { class: 'grid2' }, field('Scharf (m)', dist.n), field('Schemenhaft (m)', dist.d)), h('div', { class: 'grid2' }, field('Erkunden, 180° (m)', dist.r), field('Gezielte Linie (m)', dist.l))), [
       { label: 'Abbrechen' }, { label: 'Speichern', kind: 'primary', icon: 'check', onclick: async function () {
         var nc = M.clamp(+cols.value || s.cols, 5, 120), nr = M.clamp(+rows.value || s.rows, 5, 120);
         if ((nc < s.cols || nr < s.rows) && !(await confirmBox('Karte verkleinern?', 'Gelände und Objekte außerhalb der neuen Größe gehen verloren.', 'Verkleinern', true))) return false;
@@ -1377,12 +1397,13 @@
     if (S.mode === 'build' && S.tool === 'start') { var sn0 = snapshotStarts(); M.toggleStart(s, cell.x, cell.y); touch(); renderPalette(); invalidate(); return; }
     if (S.mode === 'combat') {
       if (S.action && S.action.type === 'spawn') { spawnAt(cell); return; }
-      if (S.action && (S.action.type === 'face' || S.action.type === 'line')) { onFaceTap(cell); return; }
+      if (S.action && (S.action.type === 'face' || S.action.type === 'line' || S.action.type === 'around')) { onFaceTap(cell); return; }
+      if (S.action && S.action.type === 'fell') { onFellTap(cell); return; }
       if (S.action && S.action.type === 'move') { onMoveTap(cell); return; }
       if (S.action && S.action.type === 'attack') { onAttackTap(cell); return; }
       var t = M.tokenAt(s, cell.x, cell.y);
       if (t && S.pres && !M.tokenVisible(s, t)) t = null;
-      if (!t && (tryDoor(cell) || tryBridge(cell))) { invalidate(); return; }
+      if (!t && (tryDoor(cell) || tryBridge(cell) || tryTree(cell))) { invalidate(); return; }
       if (t) { openMenu(t); } else { S.sel = null; }
       invalidate(); return;
     }
@@ -1391,7 +1412,7 @@
       var snap = snapshot(); if (M.floodFill(s, cell.x, cell.y, S.terrain)) { pushUndo(snap); touch(); invalidate(); }
     } else if (S.tool === 'token') {
       var tk = M.tokenAt(s, cell.x, cell.y); if (tk) tokenEdit(tk); else placeToken(cell);
-    } else if (S.tool === 'hand') { var t2 = M.tokenAt(s, cell.x, cell.y); if (t2) tokenEdit(t2); else if (!(S.mode === 'build' && objectDialog(cell))) { if (!tryDoor(cell)) tryBridge(cell); } }
+    } else if (S.tool === 'hand') { var t2 = M.tokenAt(s, cell.x, cell.y); if (t2) tokenEdit(t2); else if (!(S.mode === 'build' && objectDialog(cell))) { if (!tryDoor(cell) && !tryBridge(cell)) tryTree(cell); } }
   }
 
   function onKey(e) {
