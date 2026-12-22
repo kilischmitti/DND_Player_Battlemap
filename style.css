@@ -258,3 +258,9 @@ input.num { width: 56px; text-align: center; padding: 0 4px; min-height: 40px; f
 .gmlist .btn { flex-direction: column; gap: 2px; min-height: 48px; flex-shrink: 0; }
 .gmlist .btn[aria-pressed="true"] { border-color: #d2a95f; }
 .gmlist small { opacity: .75; font-size: 12px; }
+
+.wrow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(210,169,95,.25); }
+.wrow b { min-width: 90px; }
+
+.wsub { flex-basis: 100%; color: var(--muted, #aab); font-size: 13px; }
+.wsel { max-width: 100%; }

@@ -64,6 +64,12 @@ Karten und Figuren liegen in IndexedDB des Browsers. Über **Karte-Name → Kart
 ## Geteilte Gruppe
 Rechts am Rand steht für jeden Spieler ein Knopf, mit dem Namen der Ebene darunter. Antippen springt zur Figur und wechselt bei Bedarf die Ebene (gestrichelter Rand = andere Ebene). **Ganze Karte** zoomt wieder heraus. In der Spieleransicht gibt es darunter zwei Knöpfe nur für den Spielleiter (mit Warnhinweis): **Ebene** und **NPC / Gegner**. Letzterer öffnet zum Bewegen kurz die Spielleiter-Ansicht und kehrt nach dem Zug zurück. NPCs sind wie Gegner im Nebel unsichtbar. Beim Bewegen decken Spieler entlang des Wegs in Laufrichtung auf. Im Kampf wechselt die Ansicht auch von selbst zur Ebene der Figur, die am Zug ist.
 
+## Waffen und neue Objekte
+Alle Nahkampfwaffen aus SRD 5.2.1; weitreichende (Lanze, Hellebarde, Glefe, Pike, Peitsche) mit 3 m. Der Knopf **Waffen** rechts am Rand stellt Waffe und Reichweite je Spieler ein. Neue Objekte: Holzstapel, Hackklotz, Heuballen, Säcke, Bank, Stuhl, Schrank, Waffenständer, Fackel, Laterne, Anker, Fischernetz, Käfig, Sarg, Leiter.
+
+## Fernkampf
+Bögen, Armbrüste, Schleuder, Blasrohr, Muskete, Pistole und Wurfwaffen mit Grund- und Maximalreichweite aus dem SRD. Rot: Grundreichweite, gelb: Angriff mit Nachteil, darüber hinaus oder hinter Wänden ist kein Angriff möglich. Waffe und Weiten je Spieler unter **Waffen**, im Kampf im Angriffsfenster.
+
 ## Testabenteuer
 In der Kartenbibliothek: **Testabenteuer** ("Das erloschene Leuchtfeuer", 64 × 44). Schneeküste mit Meer, Dorf mit Schenke und Keller, Schlucht mit drei Übergängen, Wald, Moor, Friedhof, Höhle und Leuchtturm mit zwei Obergeschossen, offene und versteckte Gegner. Ablauf für den Spielleiter: [ABENTEUER.md](ABENTEUER.md) (enthält Spoiler).
 

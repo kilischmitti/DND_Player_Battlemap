@@ -754,6 +754,14 @@
       st.zone.forEach(function (p) { g.fillRect(p[0] * C + 3, p[1] * C + 3, C - 6, C - 6); g.strokeRect(p[0] * C + 3, p[1] * C + 3, C - 6, C - 6); });
       g.restore();
     }
+    if (st.rzone) { /* Fernkampf: rot = Grundreichweite, gelb = mit Nachteil */
+      g.save();
+      [[st.rzone.near, 'rgba(226,88,60,.26)', 'rgba(160,40,25,.55)'], [st.rzone.far, 'rgba(236,178,50,.20)', 'rgba(170,120,20,.40)']].forEach(function (z) {
+        g.fillStyle = z[1]; g.strokeStyle = z[2]; g.lineWidth = 1.5;
+        z[0].forEach(function (p) { if (p[0] < x0 || p[0] > x1 || p[1] < y0 || p[1] > y1) return; g.fillRect(p[0] * C + 2, p[1] * C + 2, C - 4, C - 4); g.strokeRect(p[0] * C + 2, p[1] * C + 2, C - 4, C - 4); });
+      });
+      g.restore();
+    }
     if (st.reach) {
       var rs = st.reach.res, tk = st.reach.tok, pulse = .5 + .5 * Math.sin(st.time / 400);
       for (y = y0; y <= y1; y++) for (x = x0; x <= x1; x++) {

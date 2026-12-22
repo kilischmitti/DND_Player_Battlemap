@@ -62,18 +62,20 @@
     { key: 'zelt', name: 'Zelt' }, { key: 'marktstand', name: 'Marktstand' }, { key: 'wegweiser', name: 'Wegweiser' },
     { key: 'ruine', name: 'Ruine' }, { key: 'zaun', name: 'Zaun' }, { key: 'kisten', name: 'Kisten' }, { key: 'amboss', name: 'Amboss' }, { key: 'kessel', name: 'Kessel' },
     { key: 'tanne', name: 'Schneetanne' }, { key: 'busch', name: 'Busch' }, { key: 'stumpf', name: 'Baumstumpf' }, { key: 'kristall', name: 'Kristalle' },
+    { key: 'holzstapel', name: 'Holzstapel' }, { key: 'hackklotz', name: 'Hackklotz' }, { key: 'heuballen', name: 'Heuballen' }, { key: 'saecke', name: 'Säcke' }, { key: 'bank', name: 'Bank' }, { key: 'stuhl', name: 'Stuhl' }, { key: 'schrank', name: 'Schrank' },
+    { key: 'waffenstaender', name: 'Waffenständer' }, { key: 'fackel', name: 'Fackel' }, { key: 'laterne', name: 'Laterne' }, { key: 'anker', name: 'Anker' }, { key: 'netz', name: 'Fischernetz' }, { key: 'kaefig', name: 'Käfig' }, { key: 'sarg', name: 'Sarg' }, { key: 'leiter', name: 'Leiter' },
     { key: 'pilze', name: 'Pilze' }, { key: 'grabstein', name: 'Grabstein' }, { key: 'skelett', name: 'Skelett' }
   ];
   var CATS = [
     { key: 'bau', name: 'Gebäude', objs: ['tuer', 'treppe', 'bruecke', 'saeule', 'ruine', 'zaun'] },
-    { key: 'raum', name: 'Einrichtung', objs: ['tisch', 'bett', 'truhe', 'fass', 'kisten', 'regal', 'thron', 'altar', 'statue', 'spiegel', 'gemaelde', 'feuer', 'kessel', 'amboss'] },
-    { key: 'natur', name: 'Draußen', objs: ['baum', 'tanne', 'busch', 'stumpf', 'fels', 'kristall', 'pilze', 'brunnen', 'grabstein', 'skelett'] },
-    { key: 'reise', name: 'Lager und Wege', objs: ['kutsche', 'karren', 'schlitten', 'boot', 'zelt', 'marktstand', 'wegweiser'] }
+    { key: 'raum', name: 'Einrichtung', objs: ['tisch', 'bett', 'truhe', 'fass', 'kisten', 'regal', 'thron', 'altar', 'statue', 'spiegel', 'gemaelde', 'feuer', 'kessel', 'amboss', 'bank', 'stuhl', 'schrank', 'saecke', 'waffenstaender', 'fackel', 'laterne', 'kaefig', 'sarg', 'leiter'] },
+    { key: 'natur', name: 'Draußen', objs: ['baum', 'tanne', 'busch', 'stumpf', 'fels', 'kristall', 'pilze', 'brunnen', 'grabstein', 'skelett', 'holzstapel', 'hackklotz', 'heuballen'] },
+    { key: 'reise', name: 'Lager und Wege', objs: ['kutsche', 'karren', 'schlitten', 'boot', 'zelt', 'marktstand', 'wegweiser', 'anker', 'netz'] }
   ];
   var STATUES = [{ key: 'ruestung', name: 'Rüstung' }, { key: 'drache', name: 'Drache' }, { key: 'stein', name: 'Steinstatue' }, { key: 'eisen', name: 'Eisenstatue' }];
   var VARIANTS = { statue: STATUES };
   var BRIDGES = [{ key: 'haenge', name: 'Hängebrücke' }, { key: 'magie', name: 'Magische Brücke' }, { key: 'baum', name: 'Baumstamm' }];
-  function isSquare(t) { return ['baum', 'fels', 'truhe', 'statue', 'kutsche', 'karren', 'schlitten', 'boot', 'zelt', 'marktstand', 'ruine', 'tanne', 'kristall'].indexOf(t) >= 0; }
+  function isSquare(t) { return ['holzstapel', 'heuballen', 'kaefig', 'baum', 'fels', 'truhe', 'statue', 'kutsche', 'karren', 'schlitten', 'boot', 'zelt', 'marktstand', 'ruine', 'tanne', 'kristall'].indexOf(t) >= 0; }
   function variantOf(t, v) { var list = t === 'bruecke' ? BRIDGES : VARIANTS[t]; if (!list) return undefined; return list.some(function (b) { return b.key === v; }) ? v : list[0].key; }
   function isLong(t) { return t === 'treppe' || t === 'bruecke'; }
   function sizeFor(t, z) { return isSquare(t) ? clamp(z | 0 || 1, 1, 4) : t === 'treppe' ? clamp(z | 0 || 1, 1, 4) : t === 'bruecke' ? clamp(z | 0 || 1, 1, 8) : 1; }
@@ -164,7 +166,8 @@
         dead: !!t.dead, conds: (t.conds || []).map(function (c) { return { k: String(c.k), r: c.r === null || c.r === undefined ? null : +c.r }; }),
         moveLeft: t.moveLeft === null || t.moveLeft === undefined ? null : +t.moveLeft,
         face: isFinite(t.face) && t.face !== null ? +t.face : 90, look: t.look === 'around' || t.look === 'line' ? t.look : 'normal',
-        weapon: WEAPONS.some(function (w) { return w.key === t.weapon; }) ? t.weapon : 'schwert', reach: t.reach > 0 ? +t.reach : 0
+        weapon: WEAPONS.some(function (w) { return w.key === t.weapon; }) ? t.weapon : 'schwert', reach: t.reach > 0 ? +t.reach : 0,
+        rweapon: RANGED.some(function (w) { return w.key === t.rweapon; }) ? t.rweapon : 'kurzbogen', rrange: t.rrange > 0 ? +t.rrange : 0, rmax: t.rmax > 0 ? +t.rmax : 0
       };
     });
     var c = d.combat || {};
@@ -428,7 +431,7 @@
     return {
       id: uid(), lv: s.lv | 0, kind: kind, name: (kind === 'player' ? 'Spieler ' : kind === 'npc' ? 'NPC ' : 'Gegner ') + s.counters[kind], abbr: '', hidden: false,
       color: color || cols[(s.counters[kind] - 1) % cols.length], size: 1, x: x, y: y,
-      speed: 6, initMod: 0, init: null, dead: false, conds: [], moveLeft: null, weapon: 'schwert', reach: 1.5
+      speed: 6, initMod: 0, init: null, dead: false, conds: [], moveLeft: null, weapon: 'schwert', reach: 1.5, rweapon: 'kurzbogen', rrange: 0, rmax: 0
     };
   }
 
@@ -549,12 +552,17 @@
 
   /* ---------- Nahkampf: Waffen und Reichweite ---------- */
   /* Reichweite in Metern wie im Regelwerk 5e: 1,5 m, Waffen mit „Reichweite“ 3 m. Je Figur änderbar. */
+  /* Nahkampfwaffen nach SRD 5.2.1 / 5.1; 'Weitreichend' = 3 m. fx: Art der Animation */
   var WEAPONS = [
-    { key: 'schwert', name: 'Schwert', reach: 1.5 }, { key: 'dolch', name: 'Dolch', reach: 1.5 }, { key: 'axt', name: 'Axt', reach: 1.5 },
-    { key: 'hammer', name: 'Hammer / Keule', reach: 1.5 }, { key: 'speer', name: 'Speer', reach: 1.5 }, { key: 'faust', name: 'Waffenlos / Klauen', reach: 1.5 },
-    { key: 'lanze', name: 'Lanze', reach: 3 }, { key: 'hellebarde', name: 'Hellebarde / Glefe', reach: 3 }, { key: 'pike', name: 'Pike', reach: 3 }, { key: 'peitsche', name: 'Peitsche', reach: 3 }
+    { key: 'lanze', name: 'Lanze', reach: 3, group: 'Langwaffen', fx: 'stoss' }, { key: 'hellebarde', name: 'Hellebarde', reach: 3, group: 'Langwaffen', fx: 'schwung' }, { key: 'glefe', name: 'Glefe', reach: 3, group: 'Langwaffen', fx: 'schwung' }, { key: 'pike', name: 'Pike', reach: 3, group: 'Langwaffen', fx: 'stoss' }, { key: 'peitsche', name: 'Peitsche', reach: 3, group: 'Langwaffen', fx: 'peitsche' },
+    { key: 'schwert', name: 'Langschwert', reach: 1.5, group: 'Klingen', fx: 'hieb' }, { key: 'kurzschwert', name: 'Kurzschwert', reach: 1.5, group: 'Klingen', fx: 'stoss' }, { key: 'rapier', name: 'Rapier', reach: 1.5, group: 'Klingen', fx: 'stoss' }, { key: 'krummsaebel', name: 'Krummsäbel', reach: 1.5, group: 'Klingen', fx: 'hieb' }, { key: 'zweihandschwert', name: 'Zweihandschwert', reach: 1.5, group: 'Klingen', fx: 'hieb' }, { key: 'dolch', name: 'Dolch', reach: 1.5, group: 'Klingen', fx: 'dolch' }, { key: 'sichel', name: 'Sichel', reach: 1.5, group: 'Klingen', fx: 'hieb' },
+    { key: 'axt', name: 'Streitaxt', reach: 1.5, group: 'Äxte', fx: 'spalt' }, { key: 'beil', name: 'Beil', reach: 1.5, group: 'Äxte', fx: 'spalt' }, { key: 'zweihandaxt', name: 'Zweihandaxt', reach: 1.5, group: 'Äxte', fx: 'spalt' },
+    { key: 'hammer', name: 'Kriegshammer', reach: 1.5, group: 'Wuchtwaffen', fx: 'wucht' }, { key: 'leichterhammer', name: 'Leichter Hammer', reach: 1.5, group: 'Wuchtwaffen', fx: 'wucht' }, { key: 'zweihandhammer', name: 'Zweihandhammer', reach: 1.5, group: 'Wuchtwaffen', fx: 'wucht' }, { key: 'knueppel', name: 'Knüppel', reach: 1.5, group: 'Wuchtwaffen', fx: 'wucht' }, { key: 'zweihandknueppel', name: 'Zweihandknüppel', reach: 1.5, group: 'Wuchtwaffen', fx: 'wucht' }, { key: 'streitkolben', name: 'Streitkolben', reach: 1.5, group: 'Wuchtwaffen', fx: 'wucht' }, { key: 'morgenstern', name: 'Morgenstern', reach: 1.5, group: 'Wuchtwaffen', fx: 'wucht' }, { key: 'flegel', name: 'Flegel', reach: 1.5, group: 'Wuchtwaffen', fx: 'wucht' }, { key: 'kampfstab', name: 'Kampfstab', reach: 1.5, group: 'Wuchtwaffen', fx: 'wucht' },
+    { key: 'speer', name: 'Speer', reach: 1.5, group: 'Stichwaffen', fx: 'stoss' }, { key: 'wurfspeer', name: 'Wurfspeer', reach: 1.5, group: 'Stichwaffen', fx: 'stoss' }, { key: 'dreizack', name: 'Dreizack', reach: 1.5, group: 'Stichwaffen', fx: 'stoss' }, { key: 'kriegspicke', name: 'Kriegspicke', reach: 1.5, group: 'Stichwaffen', fx: 'spalt' },
+    { key: 'faust', name: 'Waffenlos / Klauen', reach: 1.5, group: 'Ohne Waffe', fx: 'faust' }
   ];
-  function weaponOf(t) { return WEAPONS.filter(function (w) { return w.key === t.weapon; })[0] || WEAPONS[0]; }
+  function weaponOf(t) { var by = function (k) { return WEAPONS.filter(function (w) { return w.key === k; })[0]; };
+    return by(t.weapon) || by('schwert'); }
   function reachOf(t) { return t.reach > 0 ? t.reach : weaponOf(t).reach; }
   function reachCells(s, t) { return Math.max(1, Math.round(reachOf(t) / s.m)); }
   /* Im Nahkampf zählt ein schräges Feld wie ein gerades (Hausregel), unabhängig von der Bewegungsregel */
@@ -572,6 +580,41 @@
     for (var y = a.y - n; y < a.y + a.size + n; y++) for (var x = a.x - n; x < a.x + a.size + n; x++) {
       if (!inBounds(s, x, y) || (x >= a.x && x < a.x + a.size && y >= a.y && y < a.y + a.size) || isWall(s, x, y)) continue;
       if (inReach(s, a, { x: x, y: y, size: 1, lv: a.lv })) out.push([x, y]);
+    }
+    return out;
+  }
+
+  /* ---------- Fernkampf: Grundreichweite n / Maximalreichweite max in Metern (SRD 5.2.1 / 5.1) ---------- */
+  var RANGED = [
+    ['kurzbogen', 'Kurzbogen', 24, 96, 'Bögen', 'pfeil'], ['langbogen', 'Langbogen', 45, 180, 'Bögen', 'langpfeil'],
+    ['leichtearmbrust', 'Leichte Armbrust', 24, 96, 'Armbrüste', 'bolzen'], ['schwerearmbrust', 'Schwere Armbrust', 30, 120, 'Armbrüste', 'schwerbolzen'], ['handarmbrust', 'Handarmbrust', 9, 36, 'Armbrüste', 'bolzen'],
+    ['schleuder', 'Schleuder', 9, 36, 'Schleuder und Blasrohr', 'stein'], ['blasrohr', 'Blasrohr', 7.5, 30, 'Schleuder und Blasrohr', 'nadel'],
+    ['muskete', 'Muskete', 12, 36, 'Feuerwaffen (2024)', 'kugel'], ['pistole', 'Pistole', 9, 27, 'Feuerwaffen (2024)', 'kugel'],
+    ['w_dolch', 'Dolch (geworfen)', 6, 18, 'Wurfwaffen', 'wurfdolch'], ['w_beil', 'Beil (geworfen)', 6, 18, 'Wurfwaffen', 'wurfbeil'], ['w_hammer', 'Leichter Hammer (geworfen)', 6, 18, 'Wurfwaffen', 'wurfhammer'],
+    ['w_speer', 'Speer (geworfen)', 6, 18, 'Wurfwaffen', 'wurfspeer'], ['w_wurfspeer', 'Wurfspeer', 9, 36, 'Wurfwaffen', 'wurfspeer'], ['w_dreizack', 'Dreizack (geworfen)', 6, 18, 'Wurfwaffen', 'dreizack'], ['w_wurfpfeil', 'Wurfpfeil', 6, 18, 'Wurfwaffen', 'wurfpfeil']
+  ].map(function (r) { return { key: r[0], name: r[1], n: r[2], max: r[3], group: r[4], fx: r[5] }; });
+  function rangedOf(t) {
+    var w = RANGED.filter(function (k) { return k.key === t.rweapon; })[0] || RANGED[0], n = t.rrange > 0 ? t.rrange : w.n;
+    return { key: w.key, name: w.name, fx: w.fx, n: n, max: Math.max(n, t.rmax > 0 ? t.rmax : w.max) };
+  }
+  function clearTo(s, a, b) {
+    var ax = a.x + a.size / 2, ay = a.y + a.size / 2;
+    for (var j = 0; j < b.size; j++) for (var i = 0; i < b.size; i++) if (lineClear(s, ax, ay, b.x + i + .5, b.y + j + .5)) return true;
+    return false;
+  }
+  /* 'ok' | 'nachteil' (über Grundreichweite) | 'weit' | 'wand' (keine Sichtlinie) */
+  function rangedCheck(s, a, b) {
+    var w = rangedOf(a), d = distance(s, a, b);
+    if ((a.lv | 0) !== (b.lv | 0) || d > Math.round(w.max / s.m)) return 'weit';
+    if (!clearTo(s, a, b)) return 'wand';
+    return d > Math.round(w.n / s.m) ? 'nachteil' : 'ok';
+  }
+  function rangedZone(s, a) {
+    var out = { near: [], far: [] };
+    for (var y = 0; y < s.rows; y++) for (var x = 0; x < s.cols; x++) {
+      if ((x >= a.x && x < a.x + a.size && y >= a.y && y < a.y + a.size) || isWall(s, x, y)) continue;
+      var r = rangedCheck(s, a, { x: x, y: y, size: 1, lv: a.lv });
+      if (r === 'ok') out.near.push([x, y]); else if (r === 'nachteil') out.far.push([x, y]);
     }
     return out;
   }
@@ -770,7 +813,7 @@
     CELL: CELL, TERRAIN: TERRAIN, WALL: WALL, CLIFF: CLIFF, OBJECTS: OBJECTS, CONDITIONS: CONDITIONS, TOKEN_COLORS: TOKEN_COLORS,
     uid: uid, clamp: clamp, newScene: newScene, serialize: serialize, deserialize: deserialize,
     switchLevel: switchLevel, addLevel: addLevel, removeLevel: removeLevel, stairsUnder: stairsUnder, takeStairs: takeStairs,
-    appendInit: appendInit, SLOW: SLOW, BRIDGES: BRIDGES, isSquare: isSquare, moveMult: moveMult, bridgeAt: bridgeAt, toggleBridge: toggleBridge, meleeDistance: meleeDistance, setSight: setSight, WEAPONS: WEAPONS, weaponOf: weaponOf, reachOf: reachOf, reachCells: reachCells, inReach: inReach, reachZone: reachZone, isBrittle: isBrittle, isThin: isThin, thinInfo: thinInfo, CATS: CATS, STATUES: STATUES, fellTree: fellTree, updateSight: updateSight, fogArr: fogArr,
+    appendInit: appendInit, SLOW: SLOW, BRIDGES: BRIDGES, isSquare: isSquare, moveMult: moveMult, bridgeAt: bridgeAt, toggleBridge: toggleBridge, meleeDistance: meleeDistance, RANGED: RANGED, rangedOf: rangedOf, rangedCheck: rangedCheck, rangedZone: rangedZone, setSight: setSight, WEAPONS: WEAPONS, weaponOf: weaponOf, reachOf: reachOf, reachCells: reachCells, inReach: inReach, reachZone: reachZone, isBrittle: isBrittle, isThin: isThin, thinInfo: thinInfo, CATS: CATS, STATUES: STATUES, fellTree: fellTree, updateSight: updateSight, fogArr: fogArr,
     idx: idx, inBounds: inBounds, terrainAt: terrainAt, isWall: isWall, doorAt: doorAt, diagFloor: diagFloor, isDiag: isDiag, wallT: wallT, fp: fp, windowDir: windowDir, toggleDoor: toggleDoor, DIAG0: DIAG0,
     setObject: setObject, removeObject: removeObject, objectIndexAt: objectIndexAt, setTerrain: setTerrain,
     floodFill: floodFill, fillRect: fillRect, resize: resize,

@@ -41,13 +41,13 @@
     O('treppe', 18, 27, 1, 2, 1, 3);
     list([['feuer', 13, 27], ['kessel', 14, 27], ['tisch', 14, 30], ['tisch', 17, 31], ['fass', 19, 32], ['fass', 19, 33], ['regal', 16, 27],
       ['marktstand', 25, 32, 0, 2], ['karren', 28, 34], ['brunnen', 19, 40], ['kisten', 10, 35], ['fass', 11, 35], ['wegweiser', 24, 35], ['boot', 3, 34, 0, 2], ['boot', 7, 40], ['schlitten', 14, 40, 0, 2],
-      ['zaun', 25, 39, 1], ['zaun', 26, 39, 1], ['zaun', 27, 39, 1], ['tanne', 29, 41], ['busch', 21, 39]]);
+      ['holzstapel', 21, 33], ['hackklotz', 21, 32], ['netz', 7, 34], ['anker', 8, 41], ['heuballen', 25, 41], ['saecke', 10, 34], ['laterne', 10, 39], ['zaun', 25, 39, 1], ['zaun', 26, 39, 1], ['zaun', 27, 39, 1], ['tanne', 29, 41], ['busch', 21, 39]]);
 
     /* Finsterwald: Bäume, Unterholz, verlassenes Lager */
     blob(36, 28, 9, 6, 7); R(30, 30, 43, 30, 10); R(37, 20, 37, 30, 10); R(43, 30, 43, 36, 10);
     list([['tanne', 29, 25, 0, 2], ['tanne', 33, 23], ['baum', 31, 28, 0, 2], ['tanne', 40, 24, 0, 2], ['baum', 41, 32], ['tanne', 35, 33, 0, 2], ['tanne', 44, 27],
       ['busch', 34, 29], ['busch', 39, 31], ['stumpf', 33, 31], ['pilze', 30, 31], ['fels', 42, 22, 0, 2],
-      ['zelt', 33, 26, 0, 2], ['feuer', 35, 27], ['kisten', 32, 26], ['karren', 40, 29], ['baum', 29, 20, 0, 1], ['baum', 36, 20]]);
+      ['holzstapel', 36, 26], ['fackel', 31, 26], ['kaefig', 38, 29], ['zelt', 33, 26, 0, 2], ['feuer', 35, 27], ['kisten', 32, 26], ['karren', 40, 29], ['baum', 29, 20, 0, 1], ['baum', 36, 20]]);
 
     /* Nebelmoor: Sumpf, Tümpel, Schotterdamm */
     blob(53, 36, 10, 7, 21); blob(50, 33, 3, 2, 4); blob(58, 40, 3, 2, 4);
@@ -74,7 +74,7 @@
     T(11, 4, 11); T(18, 4, 12); T(18, 11, 13); T(11, 11, 14);
     door(14, 12, 0); T(19, 7, 15); T(14, 3, 15); T(10, 7, 15);
     O('treppe', 12, 6, 0, 3, 1, 1);
-    list([['tisch', 16, 6], ['bett', 17, 9], ['fass', 12, 10], ['kisten', 13, 10], ['amboss', 16, 10], ['wegweiser', 18, 14], ['statue', 12, 14, 0, 1, 1, null, 'ruestung']]);
+    list([['tisch', 16, 6], ['waffenstaender', 17, 7], ['bank', 15, 6], ['bett', 17, 9], ['fass', 12, 10], ['kisten', 13, 10], ['amboss', 16, 10], ['wegweiser', 18, 14], ['statue', 12, 14, 0, 1, 1, null, 'ruestung']]);
 
     /* Übergänge über die Schlucht: Hängebrücke, Baum zum Fällen (x=37), magische Brücke */
     O('bruecke', 22, 16, 0, 5, 2, null, 'haenge');
