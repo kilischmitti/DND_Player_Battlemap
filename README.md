@@ -73,6 +73,9 @@ In der Kartenbibliothek: **Große Beispielkarte** (64 × 32). Sie zeigt alle Kac
 - **Neues Gelände:** Schnee, Tiefer Schnee, Eis, Sumpf, Wüste, Rutschige Steine, Schwieriges Gelände, Kletterwand, Schotterweg, Abgrund (nicht begehbar, für Brücken).
 - **Bewegungskosten:** Tiefer Schnee, Sumpf, Wasser, Eis, Rutschige Steine, Kletterwand und Schwieriges Gelände kosten doppelt. Faktor und Gruppen sind je Karte in den Einstellungen änderbar.
 - **Neue Objekte:** Statue, Spiegel, Gemälde, Altar, Thron, Regal, Brunnen, Brücke. Truhen und Statuen gibt es in Größe 1 bis 4.
+- **Statuen-Arten:** Rüstung, Drache, Steinstatue, Eisenstatue.
+- **Dekoration:** Kutsche, Karren, Schlitten, Boot, Zelt, Marktstand, Wegweiser, Ruine, Zaun, Kisten, Amboss, Kessel, Schneetanne, Busch, Baumstumpf, Kristalle, Pilze, Grabstein, Skelett. Objekte versperren keine Felder. Die Palette ist in Bereiche unterteilt.
+- **Dünne Wände (Stein, Höhle):** verbinden sich selbst, der Boden daneben bleibt sichtbar. Das ganze Feld ist gesperrt; eine Tür darauf öffnet es.
 - **Brücken:** Hängebrücke (kappbar), magische Brücke und Baumstamm (entstehen erst). Im Kampf oder mit der Hand antippen. Auch jeder platzierte Baum lässt sich antippen und als Brücke fällen (gerade, bis 8 Felder).
 - **Treppen und Brücken ändern:** Im Bauen-Modus mit der Hand antippen (Zielebene, Art, Drehung, Länge, Breite).
 - **Sichtweite:** In den Einstellungen "Automatisch aufdecken" einschalten. Scharf 6 m, schemenhaft 10 m, Erkunden 15 m im 180°-Bogen, Gezielte Linie 18 m (alle Werte änderbar). Blickrichtung, Erkunden und Linie im Menü der Spielerfigur.

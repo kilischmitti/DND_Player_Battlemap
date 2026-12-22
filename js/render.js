@@ -212,12 +212,34 @@
     }
     return c;
   }
+  /* Dünne Wand: Boden je Ecke wie das Nachbarfeld, darüber ein schmaler Mauerstreifen. */
+  function drawThin(g, x, y, wall, info, door) {
+    var px = x * C, py = y * C, h = C / 2, T = C * .13;
+    [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(function (p, k) {
+      var f = info.q[k]; if (!f) return;
+      var sp = spriteFor(f, x, y, f === 15 ? 1 : 0), sw = sp.width / 2;
+      g.drawImage(sp, p[0] * sw, p[1] * sw, sw, sw, px + p[0] * h - .25, py + p[1] * h - .25, h + .5, h + .5);
+    });
+    if (door) return; /* die Tür füllt die Lücke */
+    var rects = [[px + h - T, py + h - T, T * 2, T * 2]];
+    if (info.n) rects.push([px + h - T, py, T * 2, h]);
+    if (info.s) rects.push([px + h - T, py + h, T * 2, h]);
+    if (info.w) rects.push([px, py + h - T, h, T * 2]);
+    if (info.e) rects.push([px + h, py + h - T, h, T * 2]);
+    g.save(); g.fillStyle = INK; rects.forEach(function (r) { g.fillRect(r[0] - (r[0] > px ? 2.5 : 0), r[1] - (r[1] > py ? 2.5 : 0), r[2] + (r[0] > px ? 2.5 : 0) + (r[0] + r[2] < px + C ? 2.5 : 0), r[3] + (r[1] > py ? 2.5 : 0) + (r[1] + r[3] < py + C ? 2.5 : 0)); });
+    g.beginPath(); rects.forEach(function (r) { g.rect(r[0], r[1], r[2], r[3]); }); g.clip();
+    g.drawImage(spriteFor(wall === 29 ? 16 : 6, x, y), px - .25, py - .25, C + .5, C + .5);
+    g.fillStyle = 'rgba(255,235,200,.14)'; g.fillRect(px, py, C, C); g.restore();
+  }
   function spriteFor(id, x, y, fl) {
     var key = fl && fl !== 1 ? id + '_' + fl : id;
     if (!sprites[key]) { sprites[key] = []; for (var v = 0; v < 3; v++) sprites[key].push(drawSprite(id, v, fl)); }
     return sprites[key][Math.floor(hash(x, y, id) * 3)];
   }
-  function previewSprite(id) { spriteFor(id, 0, 0); return sprites[id][0]; }
+  function previewSprite(id) {
+    if (M.isThin(id)) { var c = mk(C, C), g = c.getContext('2d'); drawThin(g, 0, 0, id, { n: false, e: true, s: false, w: true, q: [1, 1, 3, 3] }); return c; }
+    spriteFor(id, 0, 0); return sprites[id][0];
+  }
 
   /* ---------- Objekte (Einheitsquadrat, Mittelpunkt 0,0) ---------- */
   /* Treppe: Länge l (Felder, Blickrichtung nach oben = höher), Breite w; Mittelpunkt 0,0, Einheit Feld. */
@@ -271,6 +293,7 @@
     g.save(); g.rotate((rot || 0) * Math.PI / 2);
     g.lineWidth = 0.055; g.strokeStyle = INK; g.lineJoin = 'round'; g.lineCap = 'round';
     function rr(x, y, w, h, rad) { g.beginPath(); g.moveTo(x + rad, y); g.arcTo(x + w, y, x + w, y + h, rad); g.arcTo(x + w, y + h, x, y + h, rad); g.arcTo(x, y + h, x, y, rad); g.arcTo(x, y, x + w, y, rad); g.closePath(); }
+    if (root.RFDeko.draw(g, t, typeof open === 'string' ? open : undefined)) { g.restore(); return; }
     switch (t) {
       case 'tuer':
         if (open) { /* offene Tür: Blatt steht im Winkel zur Wand */
@@ -556,11 +579,13 @@
     for (y = 0; y < rows; y++) for (x = 0; x < cols; x++) {
       var t = s.terrain[y * cols + x], px = x * res, py = y * res, dgn = M.isDiag(t) ? t - M.DIAG0 : -1;
       if (dgn >= 0) t = M.diagFloor(s, x, y); else if (t === 15 || t === 16) t = 6; else if (t === 17) t = 1;
+      var thin = M.isThin(t) ? M.thinInfo(s, x, y) : null; if (thin) t = thin.q[0] || thin.q[2] || 1;
       tg.fillStyle = KNOWN_COL[t] || KNOWN_COL[0]; tg.fillRect(px, py, res + 1, res + 1);
       if (dgn >= 0) {
         var tp = [[[0, 0], [1, 0], [0, 1]], [[0, 0], [1, 0], [1, 1]], [[1, 0], [1, 1], [0, 1]], [[0, 0], [0, 1], [1, 1]]][dgn];
         tg.fillStyle = KNOWN_COL[6]; tg.beginPath(); tp.forEach(function (q, n) { n ? tg.lineTo(px + q[0] * res, py + q[1] * res) : tg.moveTo(px + q[0] * res, py + q[1] * res); }); tg.closePath(); tg.fill();
       }
+      if (thin) { tg.fillStyle = KNOWN_COL[6]; var th = res * .26, mx = px + res / 2 - th / 2, my = py + res / 2 - th / 2; tg.fillRect(mx, my, th, th); if (thin.n) tg.fillRect(mx, py, th, res / 2); if (thin.s) tg.fillRect(mx, py + res / 2, th, res / 2); if (thin.w) tg.fillRect(px, my, res / 2, th); if (thin.e) tg.fillRect(px + res / 2, my, res / 2, th); }
       if (t === 3) { tg.fillStyle = 'rgba(60,60,55,.35)'; for (i = 0; i < 4; i++) tg.fillRect(px + r() * res, py + r() * res, Math.max(1, res / 10), Math.max(1, res / 10)); }
       else if (t === 4) { tg.strokeStyle = 'rgba(235,238,242,.55)'; tg.lineWidth = Math.max(1, res / 12); tg.beginPath(); tg.moveTo(px + res * .15, py + res * .35); tg.quadraticCurveTo(px + res * .35, py + res * .2, px + res * .5, py + res * .35); tg.quadraticCurveTo(px + res * .65, py + res * .5, px + res * .85, py + res * .35); tg.stroke(); }
       else if (t === 6) { tg.strokeStyle = 'rgba(0,0,0,.45)'; tg.lineWidth = 1; tg.strokeRect(px + .5, py + .5, res - 1, res - 1); }
@@ -639,12 +664,13 @@
     });
     function ghostDraw(gh, x, y, ii) {
       var gt = gh.T[ii]; if (!gt || (gh.fr && gh.fr[ii] === 0)) return;
-      g.drawImage(spriteFor(gt, x, y, M.isDiag(gt) ? M.diagFloor(gh.f, x, y) : gt === 15 ? M.windowDir(gh.f, x, y) : 0), x * C - .25, y * C - .25, C + .5, C + .5);
+      if (M.isThin(gt)) drawThin(g, x, y, gt, M.thinInfo(gh.f, x, y)); else g.drawImage(spriteFor(gt, x, y, M.isDiag(gt) ? M.diagFloor(gh.f, x, y) : gt === 15 ? M.windowDir(gh.f, x, y) : 0), x * C - .25, y * C - .25, C + .5, C + .5);
       g.fillStyle = 'rgba(10,8,22,.58)'; g.fillRect(x * C - .25, y * C - .25, C + .5, C + .5);
     }
     for (y = y0; y <= y1; y++) for (x = x0; x <= x1; x++) {
       t = T[y * cols + x];
       if (!t) { for (gi = 0; gi < ghosts.length; gi++) if (!ghosts[gi].over) ghostDraw(ghosts[gi], x, y, y * cols + x); continue; }
+      if (M.isThin(t)) { drawThin(g, x, y, t, M.thinInfo(s, x, y), !!M.doorAt(s, x, y)); continue; }
       g.drawImage(spriteFor(t, x, y, M.isDiag(t) ? M.diagFloor(s, x, y) : t === 15 ? M.windowDir(s, x, y) : 0), x * C - .25, y * C - .25, C + .5, C + .5);
     }
     for (gi = 0; gi < ghosts.length; gi++) if (ghosts[gi].over) for (y = y0; y <= y1; y++) for (x = x0; x <= x1; x++) ghostDraw(ghosts[gi], x, y, y * cols + x);
@@ -695,7 +721,7 @@
       }
       var f = M.fp(o), oz = M.isSquare(o.t) ? (o.z || 1) : 1; g.save(); g.translate((o.x + f.w / 2) * C, (o.y + f.h / 2) * C);
       if (o.t === 'treppe') { g.scale(C, C); g.rotate((o.r || 0) * Math.PI / 2); drawStairs(g, o.z || 1, o.w || 1); }
-      else { g.scale(C * oz, C * oz); drawObject(g, o.t, o.r, o.t === 'tuer' && !o.closed); }
+      else { g.scale(C * oz, C * oz); drawObject(g, o.t, o.r, o.t === 'tuer' ? !o.closed : o.v); }
       g.restore();
     }
     /* Bewegungsbereich */

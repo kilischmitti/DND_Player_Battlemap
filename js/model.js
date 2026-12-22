@@ -22,7 +22,8 @@
     { id: 18, key: 'schnee', name: 'Schnee' }, { id: 19, key: 'tiefschnee', name: 'Tiefer Schnee' }, { id: 20, key: 'eis', name: 'Eis' },
     { id: 21, key: 'sumpf', name: 'Sumpf' }, { id: 22, key: 'wueste', name: 'Wüste' }, { id: 23, key: 'rutschig', name: 'Rutschige Steine' },
     { id: 24, key: 'schwierig', name: 'Schwieriges Gelände' }, { id: 25, key: 'kletterwand', name: 'Kletterwand' },
-    { id: 26, key: 'schotter', name: 'Schotterweg' }, { id: 27, key: 'abgrund', name: 'Abgrund' }
+    { id: 26, key: 'schotter', name: 'Schotterweg' }, { id: 27, key: 'abgrund', name: 'Abgrund' },
+    { id: 28, key: 'duennwand', name: 'Dünne Wand' }, { id: 29, key: 'duennhoehle', name: 'Dünne Höhlenwand' }
   ];
   /* Gelände mit erhöhten Bewegungskosten, in Gruppen, die je Karte abschaltbar sind */
   var SLOW = [
@@ -30,9 +31,10 @@
     { key: 'eis', name: 'Eis und rutschige Steine', ids: [20, 23] }, { key: 'klettern', name: 'Kletterwand', ids: [25] }, { key: 'schwierig', name: 'Schwieriges Gelände', ids: [24] }
   ];
   var ABYSS = 27;
-  var CLIFF = 8, MAXT = 27, DIAG0 = 11;
+  var CLIFF = 8, MAXT = 29, DIAG0 = 11;
   function isDiag(t) { return t >= 11 && t <= 14; }
-  function wallT(t) { return t === 6 || t === 8 || (t >= 11 && t <= 16); } /* 15 Fenster, 16 Höhlenwand */ /* 11 bis 14: Schrägwand (Dreieck in einer Ecke), blockiert das ganze Feld */ /* Klippe blockiert wie eine Wand; Wald, Straße und Pfad sind begehbar */
+  function isThin(t) { return t === 28 || t === 29; }
+  function wallT(t) { return t === 6 || t === 8 || (t >= 11 && t <= 16) || isThin(t); } /* 15 Fenster, 16 Höhlenwand */ /* 11 bis 14: Schrägwand (Dreieck in einer Ecke), blockiert das ganze Feld */ /* Klippe blockiert wie eine Wand; Wald, Straße und Pfad sind begehbar */
   var WALL = 6;
 
   var OBJECTS = [
@@ -53,10 +55,24 @@
     { key: 'thron', name: 'Thron' },
     { key: 'regal', name: 'Regal' },
     { key: 'brunnen', name: 'Brunnen' },
-    { key: 'bruecke', name: 'Brücke' }
+    { key: 'bruecke', name: 'Brücke' },
+    { key: 'kutsche', name: 'Kutsche' }, { key: 'karren', name: 'Karren' }, { key: 'schlitten', name: 'Schlitten' }, { key: 'boot', name: 'Boot' },
+    { key: 'zelt', name: 'Zelt' }, { key: 'marktstand', name: 'Marktstand' }, { key: 'wegweiser', name: 'Wegweiser' },
+    { key: 'ruine', name: 'Ruine' }, { key: 'zaun', name: 'Zaun' }, { key: 'kisten', name: 'Kisten' }, { key: 'amboss', name: 'Amboss' }, { key: 'kessel', name: 'Kessel' },
+    { key: 'tanne', name: 'Schneetanne' }, { key: 'busch', name: 'Busch' }, { key: 'stumpf', name: 'Baumstumpf' }, { key: 'kristall', name: 'Kristalle' },
+    { key: 'pilze', name: 'Pilze' }, { key: 'grabstein', name: 'Grabstein' }, { key: 'skelett', name: 'Skelett' }
   ];
+  var CATS = [
+    { key: 'bau', name: 'Gebäude', objs: ['tuer', 'treppe', 'bruecke', 'saeule', 'ruine', 'zaun'] },
+    { key: 'raum', name: 'Einrichtung', objs: ['tisch', 'bett', 'truhe', 'fass', 'kisten', 'regal', 'thron', 'altar', 'statue', 'spiegel', 'gemaelde', 'feuer', 'kessel', 'amboss'] },
+    { key: 'natur', name: 'Draußen', objs: ['baum', 'tanne', 'busch', 'stumpf', 'fels', 'kristall', 'pilze', 'brunnen', 'grabstein', 'skelett'] },
+    { key: 'reise', name: 'Lager und Wege', objs: ['kutsche', 'karren', 'schlitten', 'boot', 'zelt', 'marktstand', 'wegweiser'] }
+  ];
+  var STATUES = [{ key: 'ruestung', name: 'Rüstung' }, { key: 'drache', name: 'Drache' }, { key: 'stein', name: 'Steinstatue' }, { key: 'eisen', name: 'Eisenstatue' }];
+  var VARIANTS = { statue: STATUES };
   var BRIDGES = [{ key: 'haenge', name: 'Hängebrücke' }, { key: 'magie', name: 'Magische Brücke' }, { key: 'baum', name: 'Baumstamm' }];
-  function isSquare(t) { return t === 'baum' || t === 'fels' || t === 'truhe' || t === 'statue'; }
+  function isSquare(t) { return ['baum', 'fels', 'truhe', 'statue', 'kutsche', 'karren', 'schlitten', 'boot', 'zelt', 'marktstand', 'ruine', 'tanne', 'kristall'].indexOf(t) >= 0; }
+  function variantOf(t, v) { var list = t === 'bruecke' ? BRIDGES : VARIANTS[t]; if (!list) return undefined; return list.some(function (b) { return b.key === v; }) ? v : list[0].key; }
   function isLong(t) { return t === 'treppe' || t === 'bruecke'; }
   function sizeFor(t, z) { return isSquare(t) ? clamp(z | 0 || 1, 1, 4) : t === 'treppe' ? clamp(z | 0 || 1, 1, 4) : t === 'bruecke' ? clamp(z | 0 || 1, 1, 8) : 1; }
 
@@ -106,7 +122,7 @@
     return {
       id: s.id, name: s.name, cols: s.cols, rows: s.rows, m: s.m, diag: s.diag, grid: s.grid,
       terrain: Array.prototype.map.call(s.terrain, function (v) { return v.toString(36); }).join(''), /* Basis 36: Ziffern und Buchstaben */
-      objects: s.objects.map(function (o) { var q = { x: o.x, y: o.y, t: o.t, r: o.r || 0, z: o.z || 1 }; if (o.closed) q.closed = true; if (o.t === 'treppe' && (o.w || 1) > 1) q.w = o.w; if (o.t === 'treppe' && typeof o.to === 'number' && o.to >= 0) q.to = o.to; if (o.t === 'bruecke') { q.v = o.v; q.up = !!o.up; if ((o.w || 1) > 1) q.w = o.w; } return q; }),
+      objects: s.objects.map(function (o) { var q = { x: o.x, y: o.y, t: o.t, r: o.r || 0, z: o.z || 1 }; if (o.closed) q.closed = true; if (o.t === 'treppe' && (o.w || 1) > 1) q.w = o.w; if (o.t === 'treppe' && typeof o.to === 'number' && o.to >= 0) q.to = o.to; if (o.v) q.v = o.v; if (o.t === 'bruecke') { q.up = !!o.up; if ((o.w || 1) > 1) q.w = o.w; } return q; }),
       tokens: s.tokens.map(function (t) { return JSON.parse(JSON.stringify(t)); }),
       combat: { active: !!s.combat.active, round: s.combat.round, turnId: s.combat.turnId, start: s.combat.start },
       counters: { player: s.counters.player, enemy: s.counters.enemy, npc: s.counters.npc | 0 }, starts: s.starts.map(function (p) { return { x: p.x, y: p.y }; }), updated: s.updated,
@@ -136,7 +152,7 @@
     }
     s.objects = (d.objects || []).filter(function (o) {
       return o && o.x >= 0 && o.y >= 0 && o.x < cols && o.y < rows && OBJECTS.some(function (k) { return k.key === o.t; });
-    }).map(function (o) { return { x: o.x | 0, y: o.y | 0, t: o.t, r: (o.r | 0) & 3, z: sizeFor(o.t, o.z), w: isLong(o.t) ? clamp(o.w | 0 || 1, 1, 2) : 1, v: o.t === 'bruecke' ? (BRIDGES.some(function (b) { return b.key === o.v; }) ? o.v : 'haenge') : undefined, up: o.t === 'bruecke' && !!o.up, to: (o.t === 'treppe' && typeof o.to === 'number' && o.to >= 0) ? o.to | 0 : null, closed: o.t === 'tuer' && !!o.closed }; });
+    }).map(function (o) { return { x: o.x | 0, y: o.y | 0, t: o.t, r: (o.r | 0) & 3, z: sizeFor(o.t, o.z), w: isLong(o.t) ? clamp(o.w | 0 || 1, 1, 2) : 1, v: variantOf(o.t, o.v), up: o.t === 'bruecke' && !!o.up, to: (o.t === 'treppe' && typeof o.to === 'number' && o.to >= 0) ? o.to | 0 : null, closed: o.t === 'tuer' && !!o.closed }; });
     s.tokens = (d.tokens || []).map(function (t) {
       return {
         id: t.id || uid(), lv: t.lv | 0, kind: t.kind === 'enemy' ? 'enemy' : t.kind === 'npc' ? 'npc' : 'player', hidden: !!t.hidden, name: String(t.name || 'Figur'),
@@ -184,7 +200,7 @@
   function inBounds(s, x, y) { return x >= 0 && y >= 0 && x < s.cols && y < s.rows; }
   function terrainAt(s, x, y) { return inBounds(s, x, y) ? s.terrain[idx(s, x, y)] : 0; }
   /* Hindernis fürs Bewegen: Wand und Klippe */
-  function isWall(s, x, y) { var c = blockCache(s), i = y * s.cols + x; if (c.br[i] === 1 && inBounds(s, x, y)) return false; var t = terrainAt(s, x, y); return (t !== 25 && wallT(t)) || t === ABYSS || c.set[i] === 1; }
+  function isWall(s, x, y) { var c = blockCache(s), i = y * s.cols + x; if (c.br[i] === 1 && inBounds(s, x, y)) return false; var t = terrainAt(s, x, y); if (isThin(t) && inBounds(s, x, y)) { var oi = objectIndexAt(s, x, y); if (oi >= 0 && s.objects[oi].t === 'tuer') return !!s.objects[oi].closed; } return (t !== 25 && wallT(t)) || t === ABYSS || c.set[i] === 1; }
   /* Türen: Objekt 'tuer' mit closed=true sperrt das Feld; ältere Türen ohne Angabe sind offen. */
   function doorAt(s, x, y) { for (var i = 0; i < s.objects.length; i++) { var o = s.objects[i]; if (o.t === 'tuer' && o.x === x && o.y === y) return o; } return null; }
   /* set: sperrende Objekte (geschlossene Tür, gekappte Brücke); br: begehbare Brückenfelder */
@@ -233,7 +249,8 @@
 
   /* ---------- Automatische Sicht ---------- */
   /* Blickdicht: Wände, Klippe, Schrägwand, Höhlenwand, Kletterwand und geschlossene Türen; Fenster und Objekte nicht */
-  function opaque(s, x, y) { var t = terrainAt(s, x, y); return t === 6 || t === 8 || t === 16 || t === 25 || isDiag(t) || blockCache(s).door[y * s.cols + x] === 1; }
+  function opaque(s, x, y) { var t = terrainAt(s, x, y); if (isThin(t) && objectIndexAt(s, x, y) >= 0 && s.objects[objectIndexAt(s, x, y)].t === 'tuer') return blockCache(s).door[y * s.cols + x] === 1;
+    return t === 6 || t === 8 || t === 16 || t === 25 || isDiag(t) || isThin(t) || blockCache(s).door[y * s.cols + x] === 1; }
   function lineClear(s, x0, y0, x1, y1) {
     var tx = Math.floor(x1), ty = Math.floor(y1), sx = Math.floor(x0), sy = Math.floor(y0), n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / .2);
     for (var k = 1; k < n; k++) {
@@ -300,6 +317,19 @@
     var b = wallT(terrainAt(s, x, y - 1)) || wallT(terrainAt(s, x, y + 1));
     return (a || !b) ? 1 : 2;
   }
+  /* Dünne Wand: wohin sie läuft (n, o, s, w) und welcher Boden in jeder der vier Ecken liegt. */
+  function thinInfo(s, x, y) {
+    function joins(dx, dy) { var t = terrainAt(s, x + dx, y + dy); if (wallT(t)) return true; var i = inBounds(s, x + dx, y + dy) ? objectIndexAt(s, x + dx, y + dy) : -1; return i >= 0 && s.objects[i].t === 'tuer'; }
+    function floor(dx, dy) { var t = inBounds(s, x + dx, y + dy) ? terrainAt(s, x + dx, y + dy) : 0; return t && !wallT(t) ? t : 0; }
+    var n = joins(0, -1), e = joins(1, 0), so = joins(0, 1), w = joins(-1, 0);
+    var cnt = n + e + so + w;
+    if (!cnt) { e = w = true; }
+    else if (cnt === 1) { if (n) so = true; else if (so) n = true; else if (e) w = true; else e = true; } /* freies Ende läuft bis zum Feldrand */
+    var q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(function (d) {
+      return floor(0, d[1]) || floor(d[0], 0) || floor(d[0], d[1]) || floor(0, -d[1]) || floor(-d[0], 0);
+    });
+    return { n: n, e: e, s: so, w: w, q: q };
+  }
   /* Fußabdruck eines Objekts in Feldern: Baum/Fels z x z; Treppe: Länge z in Blickrichtung, Breite w. */
   function fp(o) {
     var z = o.z || 1;
@@ -313,7 +343,7 @@
   }
   function setObject(s, x, y, type, rot, size, width, to, variant) {
     if (!inBounds(s, x, y)) return false;
-    var z = sizeFor(type, size), vr = type === 'bruecke' ? (variant || 'haenge') : undefined;
+    var z = sizeFor(type, size), vr = variantOf(type, variant);
     var tt = (type === 'treppe' && typeof to === 'number' && to >= 0) ? to | 0 : null;
     var w = isLong(type) ? clamp(width | 0 || 1, 1, 2) : 1, f = fp({ t: type, r: rot & 3, z: z, w: w });
     x = Math.min(x, s.cols - f.w); y = Math.min(y, s.rows - f.h); /* Fußabdruck bleibt auf der Karte */
@@ -699,7 +729,7 @@
     CELL: CELL, TERRAIN: TERRAIN, WALL: WALL, CLIFF: CLIFF, OBJECTS: OBJECTS, CONDITIONS: CONDITIONS, TOKEN_COLORS: TOKEN_COLORS,
     uid: uid, clamp: clamp, newScene: newScene, serialize: serialize, deserialize: deserialize,
     switchLevel: switchLevel, addLevel: addLevel, removeLevel: removeLevel, stairsUnder: stairsUnder, takeStairs: takeStairs,
-    appendInit: appendInit, SLOW: SLOW, BRIDGES: BRIDGES, isSquare: isSquare, moveMult: moveMult, bridgeAt: bridgeAt, toggleBridge: toggleBridge, fellTree: fellTree, updateSight: updateSight, fogArr: fogArr,
+    appendInit: appendInit, SLOW: SLOW, BRIDGES: BRIDGES, isSquare: isSquare, moveMult: moveMult, bridgeAt: bridgeAt, toggleBridge: toggleBridge, isThin: isThin, thinInfo: thinInfo, CATS: CATS, STATUES: STATUES, fellTree: fellTree, updateSight: updateSight, fogArr: fogArr,
     idx: idx, inBounds: inBounds, terrainAt: terrainAt, isWall: isWall, doorAt: doorAt, diagFloor: diagFloor, isDiag: isDiag, wallT: wallT, fp: fp, windowDir: windowDir, toggleDoor: toggleDoor, DIAG0: DIAG0,
     setObject: setObject, removeObject: removeObject, objectIndexAt: objectIndexAt, setTerrain: setTerrain,
     floodFill: floodFill, fillRect: fillRect, resize: resize,

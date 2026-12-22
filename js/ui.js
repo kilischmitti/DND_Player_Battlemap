@@ -4,7 +4,7 @@
   var M = window.RFModel, R = window.RFRender, Store = window.RFStore, C = M.CELL;
 
   var S = {
-    scene: null, mode: 'build', tool: 'brush', terrain: 1, brush: 1, objType: 'tuer', objRot: 0, objSize: 1, objW: 1, eraseMode: 'both', diagRot: 0, objTo: null, brVar: 'haenge', flip: (function () { try { return localStorage.getItem('kr-flip') === '1'; } catch (e) { return false; } })(), tokKind: 'player', tokColor: null,
+    scene: null, mode: 'build', tool: 'brush', terrain: 1, brush: 1, objType: 'tuer', objRot: 0, objSize: 1, objW: 1, eraseMode: 'both', diagRot: 0, objTo: null, brVar: 'haenge', stVar: 'ruestung', objCat: 'bau', flip: (function () { try { return localStorage.getItem('kr-flip') === '1'; } catch (e) { return false; } })(), tokKind: 'player', tokColor: null,
     rectBorder: false, sel: null, action: null, reach: null, path: null, pathLabel: '', view: { x: 0, y: 0, z: 1 }, pres: false, panel: false,
     penSeen: false, undo: [], redo: [], fx: {}, effects: [], anims: [], hover: null, rectPrev: null, atkStyle: 'melee', busy: false, menuTok: null,
     buildTool: 'brush', prevMode: 'build', pvTool: 'reveal', spell: { shape: 'single', sizes: { sphere: 6, cone: 4.5, line: 9, cube: 4.5 }, width: 1.5, fx: 'fire' },
@@ -247,11 +247,14 @@
     else if (t === 'rect') p.appendChild(h('div', { class: 'row' }, terrainChips(), h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: S.rectBorder, onchange: function (e) { S.rectBorder = e.target.checked; } }), 'Mit Wandrand'), h('span', { class: 'hintline' }, 'Ziehen')));
     else if (t === 'object') {
       var box = h('div', { class: 'chips' });
-      M.OBJECTS.forEach(function (o) {
-        var c2 = chipCanvas(function (gx, n) { gx.save(); gx.translate(n / 2, n / 2); gx.scale(n * .86, n * .86); R.drawObject(gx, o.key, 0); gx.restore(); });
-        box.appendChild(h('button', { class: 'chip', 'data-obj': o.key, 'aria-pressed': String(S.objType === o.key), onclick: function () { S.objType = o.key; renderPalette(); } }, c2, h('span', null, o.name)));
+      var cat = M.CATS.filter(function (c) { return c.key === S.objCat; })[0] || M.CATS[0];
+      cat.objs.map(function (k) { return M.OBJECTS.filter(function (o) { return o.key === k; })[0]; }).forEach(function (o) {
+        var c2 = chipCanvas(function (gx, n) { gx.save(); gx.translate(n / 2, n / 2); gx.scale(n * .86, n * .86); R.drawObject(gx, o.key, 0, o.key === 'statue' ? S.stVar : undefined); gx.restore(); });
+        box.appendChild(h('button', { class: 'chip', 'data-obj': o.key, 'aria-pressed': String(S.objType === o.key), onclick: function () { S.objType = o.key; if (['kutsche', 'zelt', 'marktstand', 'ruine', 'boot', 'schlitten', 'karren'].indexOf(o.key) >= 0 && S.objSize < 2) S.objSize = 2; renderPalette(); } }, c2, h('span', null, o.name)));
       });
       p.appendChild(h('div', { class: 'row objrow' }, h('button', { class: 'btn', id: 'rotBtn', onclick: function () { S.objRot = (S.objRot + 1) & 3; renderPalette(); } }, icon('rotate', 20), 'Drehen ' + (S.objRot * 90) + '°'),
+        h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Bereich'), seg(M.CATS.map(function (c) { return { v: c.key, l: c.name }; }), cat.key, function (v) { S.objCat = v; S.objType = M.CATS.filter(function (c) { return c.key === v; })[0].objs[0]; S.objSize = 1; renderPalette(); })),
+        S.objType === 'statue' ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Art'), seg(M.STATUES.map(function (b) { return { v: b.key, l: b.name }; }), S.stVar, function (v) { S.stVar = v; renderPalette(); })) : null,
         S.objType === 'treppe' ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Länge'), seg([{ v: 1, l: '1' }, { v: 2, l: '2' }, { v: 3, l: '3' }, { v: 4, l: '4' }], S.objSize, function (v) { S.objSize = v; renderPalette(); })) : null,
         (S.objType === 'treppe' && S.scene.levels) ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Führt zu'), seg([{ v: -1, l: 'kein Ziel' }].concat(S.scene.levels.map(function (l, i) { return { v: i, l: l.name }; })), S.objTo === null ? -1 : S.objTo, function (v) { S.objTo = v < 0 ? null : v; renderPalette(); })) : null,
         S.objType === 'treppe' ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Breite'), seg([{ v: 1, l: '1' }, { v: 2, l: '2' }], S.objW, function (v) { S.objW = v; renderPalette(); })) : null,
@@ -400,7 +403,7 @@
     } else if (isFogBrush()) {
       n = S.brush; o = Math.floor((n - 1) / 2);
       for (y = cy - o; y < cy - o + n; y++) for (x = cx - o; x < cx - o + n; x++) if (M.fogSet(s, x, y, S.tool === 'reveal' ? 1 : S.tool === 'dim' ? 2 : S.tool === 'known' ? 3 : 0)) ch = true;
-    } else if (S.tool === 'object') { if (M.setObject(s, cx, cy, S.objType, S.objRot, S.objSize, S.objW, S.objTo, S.brVar)) ch = true; }
+    } else if (S.tool === 'object') { if (M.setObject(s, cx, cy, S.objType, S.objRot, S.objSize, S.objW, S.objTo, S.objType === 'statue' ? S.stVar : S.brVar)) ch = true; }
     if (ch) sight();
     return ch;
   }
@@ -473,7 +476,7 @@
   }
   /* Baum antippen: fällen und als Brücke nutzen */
   function tryTree(cell) {
-    var s = S.scene, i = M.objectIndexAt(s, cell.x, cell.y); if (i < 0 || s.objects[i].t !== 'baum') return false;
+    var s = S.scene, i = M.objectIndexAt(s, cell.x, cell.y); if (i < 0 || (s.objects[i].t !== 'baum' && s.objects[i].t !== 'tanne')) return false;
     var tree = s.objects[i];
     confirmBox('Baum als Brücke fällen?', 'Danach das Feld antippen, bis zu dem der Stamm reichen soll.', 'Fällen').then(function (ok) {
       if (!ok) return; cancelAction(); S.action = { type: 'fell', tree: tree }; S.sel = null; renderHud(); invalidate();
