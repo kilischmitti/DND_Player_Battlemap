@@ -497,7 +497,7 @@
     radiant: { name: 'Gleißend', col: '#f0c23a', glow: '#fff8d8', rgb: '240,194,58' },
     necrotic: { name: 'Nekrotisch', col: '#4d3a5e', glow: '#a6e06a', rgb: '60,44,74' },
     psychic: { name: 'Psychisch', col: '#e055b0', glow: '#ffd0ee', rgb: '224,85,176' },
-    thunder: { name: 'Schall (Thunder)', col: '#3f7f9a', glow: '#e8fbff', rgb: '63,127,154' }
+    thunder: { name: 'Schall', col: '#3f7f9a', glow: '#e8fbff', rgb: '63,127,154' }
   };
   function isRound(shape) { return shape === 'sphere' || shape === 'cylinder' || shape === 'emanation'; }
   function areaPath(g, a, grow) {
