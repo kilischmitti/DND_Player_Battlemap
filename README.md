@@ -67,3 +67,14 @@ In der Kartenbibliothek: **Große Beispielkarte** (64 × 32). Sie zeigt alle Kac
 ## Initiative automatisch hinten anhängen
 - Beim Hinzufügen von Figuren im Kampf ist „Automatisch hinten anhängen“ standardmäßig an: Jede neue Figur bekommt einen Wert unter dem bisher niedrigsten und steht damit am Ende der Reihenfolge. Abschalten, um selbst einen Wert einzugeben.
 - In der Reihenfolge-Ansicht hängt **Rest hinten an** alle Figuren ohne Wert (auch NPCs) der Reihe nach hinten an.
+
+## Schneeabenteuer: Gelände, Sicht, Brücken
+
+- **Neues Gelände:** Schnee, Tiefer Schnee, Eis, Sumpf, Wüste, Rutschige Steine, Schwieriges Gelände, Kletterwand, Schotterweg, Abgrund (nicht begehbar, für Brücken).
+- **Bewegungskosten:** Tiefer Schnee, Sumpf, Wasser, Eis, Rutschige Steine, Kletterwand und Schwieriges Gelände kosten doppelt. Faktor und Gruppen sind je Karte in den Einstellungen änderbar.
+- **Neue Objekte:** Statue, Spiegel, Gemälde, Altar, Thron, Regal, Brunnen, Brücke. Truhen und Statuen gibt es in Größe 1 bis 4.
+- **Brücken:** Hängebrücke (kappbar), magische Brücke und Baumstamm (entstehen erst). Im Kampf oder mit der Hand antippen.
+- **Treppen und Brücken ändern:** Im Bauen-Modus mit der Hand antippen (Zielebene, Art, Drehung, Länge, Breite).
+- **Sichtweite:** In den Einstellungen "Automatisch aufdecken" einschalten. Scharf 8 m, schemenhaft 10 m, Rundblick 15 m, Gezielte Linie 18 m (alle Werte änderbar). Blickrichtung, Rundblick und Linie im Menü der Spielerfigur.
+- **180°:** Dreht die Karte für Spieler auf der anderen Tischseite.
+- **Unsichtbare Gegner:** Werden sie entdeckt, rücken sie ans Ende der Reihenfolge. Greifen sie selbst an, behalten sie ihren Platz.
