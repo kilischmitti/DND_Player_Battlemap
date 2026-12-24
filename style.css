@@ -292,3 +292,9 @@ input.num { width: 56px; text-align: center; padding: 0 4px; min-height: 40px; f
 .wxb[aria-pressed="true"] { border-color: var(--brass); background: #4a3f2a; box-shadow: 0 0 0 2px var(--brass-dim); }
 .wxi { display: flex; }
 #wxBtn { width: auto; min-width: 44px; padding: 0 8px; gap: 4px; }
+
+/* iPad als Home-Bildschirm-App: Mit durchscheinender Statusleiste meldet iPadOS die Höhe zu klein, unten bliebe ein leerer Streifen. 100vh füllt ihn. */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html, body { height: 100vh; }
+  #app, #welcome { bottom: auto; height: 100vh; }
+}

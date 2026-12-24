@@ -1,6 +1,6 @@
 /* Offline-Cache: Dateien werden beim ersten Öffnen gespeichert, online wird immer die neueste Version geladen.
    Bei einer neuen Version hier die Nummer erhöhen, dann lädt das iPad die neuen Dateien. */
-var CACHE = 'kriegsrat-v42';
+var CACHE = 'kriegsrat-v43';
 var FILES = ['./', 'index.html', 'style.css', 'manifest.json', 'js/dice.js', 'js/model.js', 'js/store.js', 'js/deko.js', 'js/abenteuer.js', 'js/render.js', 'js/welt.js', 'js/figuren.js', 'js/spellfx.js', 'js/ui.js', 'js/start.js', 'js/uebergang.js', 'js/wetter.js', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return Promise.all(FILES.map(function (f) { return fetch(f, { cache: 'reload' }).then(function (r) { if (!r.ok) throw new Error(f); return c.put(f, r); }); })); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener('activate', function (e) {
