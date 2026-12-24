@@ -1,0 +1,163 @@
+/* Kriegsrat: Online-Modus. Der Spielleiter öffnet ein Spiel (Gastgeber), das Gerät in der Tischmitte verbindet sich per Code (Gast).
+   Übertragen werden nur Änderungen am Spielstand und kurze Animationsbefehle. Verbindung: PeerJS (WebRTC). */
+(function (root) {
+  'use strict';
+  var LV = ['terrain', 'objects', 'fog', 'starts', 'bg', 'marks', 'zones', 'dark', 'roof'];
+  var PRE = 'kriegsrat-', ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+  /* ---------- Spielstand so umformen, dass Änderungen klein bleiben und Ebenenwechsel nichts verschiebt ---------- */
+  function copy(v) { return v === undefined ? v : JSON.parse(JSON.stringify(v)); }
+  function flatten(d) {
+    d = copy(d); delete d.updated;
+    if (d.levels) {
+      var lv = {};
+      d.levels.forEach(function (l, i) {
+        if (i === d.lv) { l.data = {}; LV.forEach(function (k) { l.data[k] = d[k]; }); }
+        lv[i] = l;
+      });
+      LV.forEach(function (k) { delete d[k]; });
+      d.nlv = d.levels.length; d.levels = lv;
+    }
+    var by = {}; d.order = d.tokens.map(function (t) { by[t.id] = t; return t.id; }); d.tokens = by;
+    return d;
+  }
+  function unflatten(f) {
+    var d = copy(f), seen = {};
+    d.tokens = (d.order || []).concat(Object.keys(d.tokens)).filter(function (id) { if (seen[id] || !d.tokens[id]) return false; seen[id] = 1; return true; }).map(function (id) { return f.tokens[id]; }).map(copy);
+    delete d.order;
+    if (d.levels) {
+      var list = [], i;
+      for (i = 0; i < d.nlv; i++) list.push(d.levels[i]);
+      var cur = list[d.lv]; LV.forEach(function (k) { d[k] = cur.data[k]; }); cur.data = null;
+      d.levels = list; delete d.nlv;
+    }
+    return d;
+  }
+  function isObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+  /* Änderungen: [Pfad, Wert] setzen, [Pfad] löschen, [Pfad, null, Zeichen] einzelne Felder in Gelände/Nebel */
+  function diff(a, b, path, out) {
+    out = out || []; path = path || [];
+    Object.keys(a).forEach(function (k) { if (b[k] === undefined && a[k] !== undefined) out.push([path.concat(k)]); });
+    Object.keys(b).forEach(function (k) {
+      var x = a[k], y = b[k], p = path.concat(k);
+      if (y === undefined || x === y) return;
+      if (isObj(x) && isObj(y)) diff(x, y, p, out);
+      else if (typeof x === 'string' && typeof y === 'string' && x.length === y.length && y.length > 32) {
+        var ch = [], i; for (i = 0; i < y.length; i++) if (x[i] !== y[i]) ch.push([i, y[i]]);
+        out.push([p, null, ch]);
+      } else if (JSON.stringify(x) !== JSON.stringify(y)) out.push([p, y]);
+    });
+    return out;
+  }
+  function patch(doc, ops) {
+    ops.forEach(function (op) {
+      var p = op[0], o = doc, i;
+      if (p.some(function (k) { return k === '__proto__' || k === 'constructor' || k === 'prototype'; })) return;
+      for (i = 0; i < p.length - 1; i++) { if (!isObj(o[p[i]])) return; o = o[p[i]]; }
+      var k = p[p.length - 1];
+      if (op.length === 1) delete o[k];
+      else if (op.length === 3) { if (typeof o[k] !== 'string') return; var a = o[k].split(''); op[2].forEach(function (c) { if (c[0] < a.length) a[c[0]] = c[1]; }); o[k] = a.join(''); }
+      else o[k] = copy(op[1]);
+    });
+    return doc;
+  }
+
+  /* ---------- Verbindung ---------- */
+  var app = null, peer = null, role = null, code = '', conns = [], base = null, timer = 0, retry = 0, state = 'aus';
+  function store(box, k, v) { try { if (v === undefined) return box.getItem(k); if (v === null) box.removeItem(k); else box.setItem(k, v); } catch (e) { return null; } }
+  function newCode() { var a = new Uint32Array(5); root.crypto.getRandomValues(a); return Array.prototype.map.call(a, function (n) { return ABC[n % ABC.length]; }).join(''); }
+  function setState(s) { if (s === state) return; state = s; app.changed(); }
+  function send(c, msg) { if (c.open) c.send(msg); }
+  function all(msg) { conns.forEach(function (c) { send(c, msg); }); }
+  function current() { var d = app.doc(); return d ? flatten(d) : null; }
+
+  /* Eigene Änderungen seit dem letzten Abgleich verschicken */
+  function flush() {
+    if (!base || !conns.length) return;
+    var now = current(); if (!now) return;
+    if (now.id !== base.id) { if (role === 'host') { base = now; all({ t: 'full', doc: now }); } return; }
+    var ops = diff(base, now); if (!ops.length) return;
+    base = now; all({ t: 'patch', ops: ops });
+  }
+  function onData(c, m) {
+    if (!m || typeof m !== 'object') return;
+    if (role === 'host') {
+      if (m.t === 'hello') { flush(); base = current(); send(c, { t: 'full', doc: base }); }
+      else if (m.t === 'patch') {
+        flush();
+        if (!base) return;
+        base = patch(base, m.ops); app.adopt(unflatten(base));
+        all({ t: 'patch', ops: m.ops }); /* an alle zurück: so gilt überall die Reihenfolge des Spielleiters */
+      } else if (m.t === 'fx') { app.replay(m.e); conns.forEach(function (o) { if (o !== c) send(o, m); }); }
+      else if (m.t === 'img') app.image(m.id).then(function (d) { if (d) send(c, { t: 'imgData', id: m.id, data: d }); });
+    } else {
+      if (m.t === 'full') { base = m.doc; app.adopt(unflatten(base)); setState('verbunden'); wantImages(c); }
+      else if (m.t === 'patch' && base) { flush(); base = patch(base, m.ops); app.adopt(unflatten(base)); wantImages(c); }
+      else if (m.t === 'fx') app.replay(m.e);
+      else if (m.t === 'imgData') app.putImage(m.id, m.data);
+    }
+  }
+  function wantImages(c) { app.missingImages().then(function (ids) { ids.forEach(function (id) { send(c, { t: 'img', id: id }); }); }); }
+  function wire(c) {
+    var drop = function () {
+      var i = conns.indexOf(c); if (i < 0) return;
+      conns.splice(i, 1);
+      if (role === 'host') { setState(conns.length ? 'verbunden' : 'wartet'); app.changed(); }
+      else if (role === 'guest') { base = null; setState('getrennt'); again(); }
+    };
+    c.on('open', function () {
+      if (conns.indexOf(c) < 0) conns.push(c);
+      if (role === 'guest') send(c, { t: 'hello' }); else { setState('verbunden'); app.changed(); }
+    });
+    c.on('data', function (m) { onData(c, m); });
+    c.on('close', drop); c.on('error', drop);
+    c.on('iceStateChanged', function (s) { if (s === 'failed' || s === 'closed' || s === 'disconnected') { c.close(); drop(); } });
+  }
+  function again() { clearTimeout(retry); if (role) retry = setTimeout(open, 3000); }
+  function open() {
+    clearTimeout(retry);
+    if (!role) return;
+    if (peer) { var old = peer; peer = null; conns = []; old.destroy(); }
+    var opts = root.RF_PEER || {}, p;
+    p = peer = role === 'host' ? new root.Peer(PRE + code.toLowerCase(), opts) : new root.Peer(opts);
+    p.on('open', function () {
+      if (p !== peer) return;
+      if (role === 'host') setState(conns.length ? 'verbunden' : 'wartet');
+      else wire(p.connect(PRE + code.toLowerCase(), { reliable: true }));
+    });
+    p.on('connection', function (c) { if (role === 'host') wire(c); else c.close(); });
+    p.on('disconnected', function () { if (p !== peer) return; if (!conns.length) { setState('getrennt'); again(); } else if (!p.destroyed) p.reconnect(); });
+    p.on('error', function (e) {
+      if (p !== peer) return;
+      if (conns.length && role === 'host') return;
+      setState(e && e.type === 'peer-unavailable' ? 'nicht gefunden' : 'getrennt'); again();
+    });
+  }
+  function start(r, c) {
+    if (!root.Peer) return false;
+    stop(true); role = r; code = c; state = 'verbindet'; base = null;
+    if (r === 'host') { store(root.localStorage, 'kr-host', c); store(root.sessionStorage, 'kr-hosting', '1'); base = current(); }
+    else store(root.localStorage, 'kr-join', c);
+    timer = setInterval(flush, 150);
+    open(); app.changed(); return true;
+  }
+  function stop(silent) {
+    var was = role; role = null; clearTimeout(retry); clearInterval(timer); conns = []; base = null; state = 'aus';
+    if (peer) { var p = peer; peer = null; p.destroy(); }
+    if (was === 'host') store(root.sessionStorage, 'kr-hosting', null);
+    if (!silent && app) app.changed(was);
+  }
+
+  root.RFOnline = {
+    flatten: flatten, unflatten: unflatten, diff: diff, patch: patch,
+    init: function (a) { app = a; },
+    host: function () { return start('host', store(root.localStorage, 'kr-host') || newCode()); },
+    join: function (c) { return start('guest', c.toUpperCase().replace(/[^A-Z0-9]/g, '')); },
+    resume: function () { if (store(root.sessionStorage, 'kr-hosting')) this.host(); },
+    stop: function () { stop(false); },
+    flush: flush,
+    fx: function (e) { if (role && conns.length) all({ t: 'fx', e: e }); },
+    lastCode: function () { return store(root.localStorage, 'kr-join') || ''; },
+    get role() { return role; }, get code() { return code; }, get state() { return state; }, get guests() { return conns.length; }
+  };
+})(window);

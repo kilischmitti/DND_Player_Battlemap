@@ -298,3 +298,9 @@ input.num { width: 56px; text-align: center; padding: 0 4px; min-height: 40px; f
   html, body { height: 100vh; }
   #app, #welcome { bottom: auto; height: 100vh; }
 }
+
+/* Online-Modus */
+#onlineBtn.online-on { border-color: #d2a95f; color: #f2d27a; }
+.netcode { font-family: var(--num); font-size: 48px; font-weight: 700; letter-spacing: 10px; text-align: center; color: #f2d27a; user-select: all; }
+#netInput { font-size: 26px; letter-spacing: 6px; text-transform: uppercase; text-align: center; }
+#app.guest #presExit { display: none; }

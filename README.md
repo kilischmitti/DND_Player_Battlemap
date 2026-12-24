@@ -131,3 +131,13 @@ Jede Figur ist eine selbst gezeichnete Spielfigur im Stil der Objekte (12 Klasse
 - Gedächtnis: Am Tag Erkundetes bleibt nachts erkennbar, nur im Dunkeln Gesehenes bleibt auch tagsüber dunkler.
 
 - Entdecken: Figur antippen, Zielfeld antippen, bestätigen. Ohne Bewegungsgrenze; Wände und geschlossene Türen halten weiter auf.
+
+## Online-Modus (zwei Geräte)
+
+1. Spielleiter (z. B. Windows-Browser): **Online → Spiel öffnen**. Es erscheint ein Code mit 5 Zeichen.
+2. Gerät in der Tischmitte (iPad): **Online → Code eingeben → Verbinden**. Es zeigt nur die Spieleransicht.
+
+- Änderungen und Animationen laufen in beide Richtungen. Die Karte liegt beim Spielleiter; das iPad überschreibt keine eigenen Karten.
+- Beide sehen immer dieselbe Ebene.
+- Braucht Internet: Den Verbindungsaufbau übernimmt der kostenlose Server von [PeerJS](https://peerjs.com) (ohne Konto, ohne Garantie auf Erreichbarkeit). Bibliothek liegt in `js/vendor/` (MIT-Lizenz).
+- Der Tab des Spielleiters muss geöffnet bleiben.

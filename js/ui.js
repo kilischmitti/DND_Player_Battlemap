@@ -46,6 +46,7 @@
     close: 'M6 6l12 12 M18 6L6 18', check: 'M5 12l5 5 9-10', swords: 'M5 4l9 9 M19 4l-9 9 M4 18l3 3 M20 18l-3 3 M8 14l-4 4 M16 14l4 4',
     eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z M12 15a3 3 0 100-6 3 3 0 000 6z', eyeoff: 'M3 3l18 18 M10.6 5.1A10 10 0 0112 5c6 0 10 7 10 7a17 17 0 01-3.2 4 M6.6 6.7A17 17 0 002 12s4 7 10 7a9.7 9.7 0 004.4-1 M9.9 9.9a3 3 0 004.2 4.2',
     flag: 'M6 21V4 M6 5h11l-2.5 4L17 13H6', map2: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z',
+    link: 'M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.6-5.6l-1.5 1.5 M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.6 5.6l1.5-1.5',
     image: 'M4 5h16v14H4z M4 16l5-5 4 4 3-3 4 4 M9 9.5h.01'
   };
   function icon(name, size) {
@@ -87,7 +88,7 @@
   }
   function saveNow() {
     clearTimeout(saveTimer); saveTimer = 0;
-    if (!S.scene) return Promise.resolve();
+    if (!S.scene || S.guest) return Promise.resolve();
     return Store.putScene(M.serialize(S.scene)).then(function () { return Store.setMeta('current', S.scene.id); }).catch(function () { toast('Speichern fehlgeschlagen'); });
   }
 
@@ -166,8 +167,8 @@
     });
     bar.appendChild(h('button', { class: 'pchip gm', id: 'weaponsBtn', onclick: weaponsDialog }, h('small', null, 'Waffen')));
     /* Nur für den Spielleiter: erst Warnhinweis, dann Ebene wählen oder NPC/Gegner bewegen */
-    if (S.pres && s.levels) bar.appendChild(h('button', { class: 'pchip gm', id: 'gmLevel', onclick: gmPickLevel }, h('small', null, 'Ebene 🔒')));
-    if (S.pres && s.tokens.some(function (t) { return t.kind !== 'player' && !t.dead; })) bar.appendChild(h('button', { class: 'pchip gm', id: 'gmMove', onclick: gmPickFigure }, h('small', null, 'NPC / Gegner 🔒')));
+    if (S.pres && !S.guest && s.levels) bar.appendChild(h('button', { class: 'pchip gm', id: 'gmLevel', onclick: gmPickLevel }, h('small', null, 'Ebene 🔒')));
+    if (S.pres && !S.guest && s.tokens.some(function (t) { return t.kind !== 'player' && !t.dead; })) bar.appendChild(h('button', { class: 'pchip gm', id: 'gmMove', onclick: gmPickFigure }, h('small', null, 'NPC / Gegner 🔒')));
     bar.appendChild(h('button', { class: 'pchip all', 'aria-label': 'Ganze Karte zeigen', onclick: function () { fit(); } }, h('small', null, 'Ganze Karte')));
     $('stage').appendChild(bar);
   }
@@ -281,6 +282,7 @@
       top.appendChild(h('button', { class: 'btn icon-only', id: 'redoBtn', 'aria-label': 'Wiederholen', disabled: !S.redo.length, onclick: redo }, icon('redo')));
     }
     top.appendChild(h('button', { class: 'btn icon-only', 'aria-label': 'Einstellungen der Karte', onclick: openSettings }, icon('gear')));
+    top.appendChild(h('button', { class: 'btn' + (window.RFOnline.role ? ' online-on' : ''), id: 'onlineBtn', 'aria-label': 'Online-Modus', onclick: openOnline }, icon('link', 20), h('span', { class: 'plabel' }, 'Online')));
     top.appendChild(h('button', { class: 'btn', id: 'presBtn', 'aria-label': 'Spieleransicht: Menüs und Nebel für die Spieler ausblenden', onclick: function () { setPres(true); } }, icon('pres', 20), h('span', { class: 'plabel' }, 'Spieleransicht')));
   }
 
@@ -357,11 +359,12 @@
     function btn(id, ic, label, pressed, fn, short) { return h('button', { class: 'btn pvbtn', id: id, title: label, 'aria-label': label, 'aria-pressed': String(!!pressed), onclick: fn }, icon(ic, 30), h('span', null, short || label)); }
     bar.appendChild(btn('pvCombat', 'swords', 'Kampf', !ex, function () { pvSetMode('combat'); }));
     bar.appendChild(btn('pvExplore', 'eye', 'Entdecken', ex, function () { pvSetMode('explore'); }));
-    bar.appendChild(btn('pvMaps', 'map', 'Karte laden', false, openPickScene, 'Karten'));
+    if (!S.guest) bar.appendChild(btn('pvMaps', 'map', 'Karte laden', false, openPickScene, 'Karten'));
     bar.appendChild(btn('pvSight', 'target', 'Automatische Sicht', S.scene.sight.on, toggleSight, 'Auto-Sicht'));
     var wx = btn('pvWx', 'eye', 'Tageszeit und Wetter', false, openWeather, 'Wetter');
     wx.firstChild.outerHTML = '<span class="wxi">' + window.RFWetter.icon(s.weather === 'klar' ? s.time : s.weather, 30, s.moon) + '</span>';
     bar.appendChild(wx);
+    if (window.RFOnline.role) bar.appendChild(btn('pvOnline', 'link', 'Online-Verbindung', window.RFOnline.state === 'verbunden', openOnline, window.RFOnline.state === 'verbunden' ? 'Online' : 'Getrennt'));
     if (ex) {
       bar.appendChild(h('i', { class: 'pvsep' }));
       if (!s.fog.on) bar.appendChild(btn('pvFogOn', 'eyeoff', 'Nebel aktivieren', false, function () { s.fog.on = true; s.fog.v++; touch(); renderFogFab(); invalidate(); }, 'Nebel an'));
@@ -444,7 +447,7 @@
   }
   function applyChrome() {
     var app = $('app');
-    app.className = 'mode-' + S.mode + (S.pres ? ' pres' : '') + (S.panel && S.mode === 'combat' ? ' panel-open' : '');
+    app.className = 'mode-' + S.mode + (S.pres ? ' pres' : '') + (S.guest ? ' guest' : '') + (S.panel && S.mode === 'combat' ? ' panel-open' : '');
     sight(); renderHeader(); renderToolbar(); renderPalette(); renderViewBtns(); renderHud(); renderPanel(); renderFogFab(); renderLvbar();
     resize();
   }
@@ -463,6 +466,7 @@
     S.sel = null; applyChrome(); fit(); invalidate();
   }
   async function exitPlayerView() {
+    if (S.guest) return; /* das Gerät in der Mitte bleibt in der Spieleransicht */
     if (await confirmBox('Zur Spielleiter-Ansicht wechseln?', 'Wird dein Bildschirm gespiegelt, sehen die Spieler danach Menüs und verdeckte Bereiche.', 'Zur Spielleiter-Ansicht')) setPres(false);
   }
 
@@ -772,6 +776,7 @@
     var riders = M.ridersOf(s, v), pts = [[v.x, v.y]].concat(path), total = pts.length - 1, x0 = v.x, y0 = v.y;
     if (a.range !== FREE) v.speed = a.range;
     S.busy = true; S.reach = null; S.path = null; S.pathLabel = ''; S.action = null; renderHud();
+    window.RFOnline.fx({ k: 'veh', id: v.id, pts: pts, riders: riders.map(function (t) { return t.id; }) });
     var f = S.fx['obj:' + v.id] = { px: x0, py: y0 }, offs = riders.map(function (t) { return [t.x - x0, t.y - y0]; }), seen = 0;
     riders.forEach(function (t, i) { S.fx[t.id] = { px: t.x, py: t.y }; });
     await anim(Math.max(260, total * 150), function (p) {
@@ -807,7 +812,7 @@
     if (res.broken) toast(res.broken + (res.broken === 1 ? ' Sache zerstört' : ' Sachen zerstört'));
     else if (res.burning) toast('Es brennt');
   }
-  function tickWorld() { if (!S.scene || S.busy) return; var ch = M.pruneZones(S.scene); if (M.douse(S.scene)) ch = true; lightningTick(); if (M.burning(S.scene) && M.tickMarks(S.scene, Date.now())) ch = true; if (ch) worldChanged(); }
+  function tickWorld() { if (!S.scene || S.busy || S.guest) return; var ch = M.pruneZones(S.scene); if (M.douse(S.scene)) ch = true; lightningTick(); if (M.burning(S.scene) && M.tickMarks(S.scene, Date.now())) ch = true; if (ch) worldChanged(); }
 
   /* ---------- Aktionen: Bewegen und Angriff ---------- */
   function cancelAction() { S.aim = null; S.area = null; S.areaHits = null; S.action = null; S.reach = null; S.path = null; S.pathLabel = ''; renderHud(); invalidate(); }
@@ -850,6 +855,7 @@
     if (trap >= 0) { path = path.slice(0, trap + 1); tg = { x: path[trap][0], y: path[trap][1] }; cost = fullCost[M.idx(s, tg.x, tg.y)]; }
     var pts = [[t.x, t.y]].concat(path), total = pts.length - 1, f = S.fx[t.id] = { px: t.x, py: t.y, hop: 0 };
     var x0 = t.x, y0 = t.y, reached = -1;
+    window.RFOnline.fx({ k: 'move', id: t.id, pts: pts });
     /* Spieler decken schon unterwegs auf, mit Blick in Laufrichtung */
     function look(k) {
       var from = pts[k], to = pts[k + 1];
@@ -1209,7 +1215,7 @@
   }
   function spellScale() { return M.clamp(.9 / S.view.z, 1, 1.9); }
   /* Einzelzauber: Wirkkreis, Flug, Einschlag. Trefferwirkung beginnt mit dem Einschlag. */
-  async function spellAttack(att, tgt, hit, ax, ay, tx, ty, ux, uy, nx, ny) {
+  async function spellAttack(att, tgt, hit, ax, ay, tx, ty, ux, uy, nx, ny, remote) {
     var kind = S.spell.fx, k = spellScale(), jobs = [];
     var ex = hit ? tx : tx + nx * C * .75 + ux * C * 2.2, ey = hit ? ty : ty + ny * C * .75 + uy * C * 2.2;
     var sx = ax + ux * C * .4, sy = ay + uy * C * .4;
@@ -1221,14 +1227,15 @@
     if (hit) {
       jobs.push(effect(950, function (gx, p) { RFSpell.impact(gx, kind, tx, ty, p, k); })); jobs.push(shake(tgt, 520, 9));
       jobs.push(floatText(tx, ty - C * .55, 'Treffer', '#ffd98a', 1100));
-      concCheck(tgt);
+      if (!remote) concCheck(tgt);
       var foot = []; for (var j = 0; j < tgt.size; j++) for (var i = 0; i < tgt.size; i++) foot.push([tgt.x + i, tgt.y + j]);
-      leaveTraces(kind, foot);
+      if (!remote) leaveTraces(kind, foot);
     } else jobs.push(floatText(tx, ty - C * .4, 'Verfehlt', '#d9d3bf', 1100));
     await Promise.all(jobs);
   }
   /* Angriffsanimation. style: melee | ranged | spell. hit: true = Treffer, false = geht vorbei. */
-  async function playAttack(att, tgt, style, hit) {
+  async function playAttack(att, tgt, style, hit, remote) {
+    if (!remote) window.RFOnline.fx({ k: 'atk', a: att.id, t: tgt.id, style: style, hit: hit, fx: S.spell.fx });
     var ax = (att.x + att.size / 2) * C, ay = (att.y + att.size / 2) * C, tx = (tgt.x + tgt.size / 2) * C, ty = (tgt.y + tgt.size / 2) * C;
     var dx = tx - ax, dy = ty - ay, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
     var ef = R.EFFECTS[S.spell.fx] || R.EFFECTS.arcane, col = style === 'spell' ? ef.col : (style === 'ranged' ? '#f2d49a' : '#ffe9a8');
@@ -1251,7 +1258,7 @@
       fa.ox = fa.oy = 0; fa.scale = 1; if (!Object.keys(fa).some(function (k) { return k !== 'ox' && k !== 'oy' && k !== 'scale'; })) delete S.fx[att.id];
       await Promise.all(jobs); return;
     }
-    if (style === 'spell') { await spellAttack(att, tgt, hit, ax, ay, tx, ty, ux, uy, nx, ny); return; }
+    if (style === 'spell') { await spellAttack(att, tgt, hit, ax, ay, tx, ty, ux, uy, nx, ny, remote); return; }
     /* Geschoss */
     var sx = ax + ux * C * .35, sy = ay + uy * C * .35, ex, ey;
     if (hit) { ex = tx - ux * C * .2; ey = ty - uy * C * .2; } else { ex = tx + nx * C * .62 + ux * C * 2.4; ey = ty + ny * C * .62 + uy * C * 2.4; }
@@ -1346,6 +1353,15 @@
     var s = S.scene, att = M.tokenById(s, S.action.tokId), spec = S.area.spec, kind = S.area.kind, sp = S.spell;
     var hits = M.areaHits(s, spec, selfShape(sp.shape) ? att.id : null), cells = M.areaCells(s, spec, att);
     S.busy = true; S.aim = null; S.area = null; S.areaHits = null; S.action = null; renderHud();
+    window.RFOnline.fx({ k: 'area', a: att.id, spec: spec, fx: kind, hits: hits.map(function (q) { return q.id; }) });
+    await areaVisual(att, spec, kind, hits);
+    if (sp.keep) { M.addZone(s, att, sp.keep, kind, cells); worldChanged(); }
+    if (sp.keep !== 'nebel') leaveTraces(kind, cells);
+    S.busy = false; invalidate();
+    if (sp.keep !== 'nebel') await hitDialog(att, hits);
+    S.sel = att.id; if (S.mode === 'combat') openMenu(att);
+  }
+  async function areaVisual(att, spec, kind, hits) {
     var k0 = spellScale(), ax = (att.x + att.size / 2) * C, ay = (att.y + att.size / 2) * C, ox = spec.ox * C, oy = spec.oy * C;
     var circle = effect(650, function (gx, p) { RFSpell.cast(gx, kind, ax, ay, p, k0); });
     await anim(430, function () { });
@@ -1360,11 +1376,6 @@
     await anim(250, function () { });
     hits.forEach(function (k) { shake(k, 620, 9); });
     await Promise.all([circle, main, first]);
-    if (sp.keep) { M.addZone(s, att, sp.keep, kind, cells); worldChanged(); }
-    if (sp.keep !== 'nebel') leaveTraces(kind, cells);
-    S.busy = false; invalidate();
-    if (sp.keep !== 'nebel') await hitDialog(att, hits);
-    S.sel = att.id; if (S.mode === 'combat') openMenu(att);
   }
   function hitDialog(att, hits) {
     return new Promise(function (resolve) {
@@ -1705,15 +1716,123 @@
     var s = S.scene; if (s.weather !== 'gewitter' || document.hidden || Math.random() > .13) return;
     strike(Math.floor(Math.random() * s.cols), Math.floor(Math.random() * s.rows));
   }
+  function boltFx(x, y, seed) { var s = S.scene; effect(700, function (gx, p) { window.RFWetter.bolt(gx, (x + .5) * C, (y + .5) * C, p, seed, s.cols * C, s.rows * C); }); }
   function strike(x, y) {
     var s = S.scene; if (M.isIndoor(s, y * s.cols + x) || !M.terrainAt(s, x, y)) return false;
     var seed = Math.random() * 1000;
-    effect(700, function (gx, p) { window.RFWetter.bolt(gx, (x + .5) * C, (y + .5) * C, p, seed, s.cols * C, s.rows * C); });
+    window.RFOnline.fx({ k: 'bolt', x: x, y: y, seed: seed });
+    boltFx(x, y, seed);
     var hit = s.tokens.filter(function (t) { return !t.dead && (t.lv | 0) === (s.lv | 0) && x >= t.x && x < t.x + t.size && y >= t.y && y < t.y + t.size && !(S.pres && !M.tokenVisible(s, t)); });
     if (hit.length) toast('Blitzeinschlag bei ' + dname(hit[0]) + '!');
     return true;
   }
 
+  /* ---------- Online-Modus ---------- */
+  var O = window.RFOnline, onlineDlg = null, beforeGuest = null;
+  var STATE_TEXT = { aus: 'Aus', verbindet: 'Verbindung wird aufgebaut …', wartet: 'Bereit. Warte auf das Gerät in der Mitte.', verbunden: 'Verbunden.', getrennt: 'Keine Verbindung. Neuer Versuch läuft …', 'nicht gefunden': 'Kein Spiel mit diesem Code gefunden. Neuer Versuch läuft …' };
+  /* Beim Gast: Spielstand des Spielleiters übernehmen. Vorhandene Figuren und Objekte bleiben dieselben, damit offene Menüs gültig bleiben. */
+  function adopt(doc) {
+    var n = M.deserialize(doc), s = S.scene;
+    if (S.guest && !S.pres) setPres(true);
+    if (!s || s.id !== n.id) { S.scene = n; sceneChanged(); return; }
+    function keep(old, list) {
+      var by = {}; old.forEach(function (o) { if (o.id) by[o.id] = o; });
+      return list.map(function (q) { var o = q.id && by[q.id]; if (!o) return q; Object.keys(o).forEach(function (k) { if (!(k in q)) delete o[k]; }); return Object.assign(o, q); });
+    }
+    var lv = s.lv, bg = s.bg && s.bg.imgId, fv = s.fog.v | 0, rv = s.roofv | 0, dv = s.dv | 0;
+    n.tokens = keep(s.tokens, n.tokens); n.objects = keep(s.objects, n.objects);
+    Object.keys(n).forEach(function (k) { s[k] = n[k]; });
+    s.fog.v = fv + 1; s.roofv = rv + 1; s.dv = dv + 1; S.sightSig = null;
+    var moved = s.lv !== lv;
+    if (moved) { S.undo = []; S.redo = []; S.sel = null; cancelAction(); closeMenu(); }
+    if (S.action && S.action.tokId && !M.tokenById(s, S.action.tokId)) cancelAction();
+    if (bg !== (s.bg && s.bg.imgId)) S.bgImgId = null;
+    sight(); syncBgImage(); renderHeader(); renderViewBtns(); renderPanel(); renderFogFab(); renderLvbar(); if (!S.busy) renderHud();
+    if (moved) fit();
+    invalidate();
+    if (!S.guest) { S.scene.updated = Date.now(); clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 450); }
+  }
+  /* Figur entlang eines Wegs gleiten lassen; danach am Ziel halten, bis der neue Stand angekommen ist */
+  async function glide(key, pts, extra) {
+    var f = S.fx[key] = { px: pts[0][0], py: pts[0][1], hop: 0 }, total = pts.length - 1, end = pts[total];
+    var others = extra.map(function (t) { return { t: t, f: S.fx[t.id] = { px: t.x, py: t.y }, dx: t.x - pts[0][0], dy: t.y - pts[0][1] }; });
+    await anim(Math.max(260, total * 150), function (p) {
+      var q = ease(p) * total, i = Math.min(total - 1, Math.floor(q)), u = q - i;
+      f.px = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * u; f.py = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u; if (!extra.length) f.hop = Math.abs(Math.sin(q * Math.PI)) * 7;
+      others.forEach(function (o) { o.f.px = f.px + o.dx; o.f.py = f.py + o.dy; });
+    });
+    var arrived = function () { var o = key.indexOf('obj:') === 0 ? M.vehicleById(S.scene, key.slice(4)) : M.tokenById(S.scene, key); return !o || (o.x === end[0] && o.y === end[1]); };
+    for (var i = 0; i < 40 && !arrived(); i++) await new Promise(function (r) { setTimeout(r, 50); });
+    if (S.fx[key] === f) delete S.fx[key];
+    others.forEach(function (o) { if (S.fx[o.t.id] === o.f) delete S.fx[o.t.id]; });
+    invalidate();
+  }
+  /* Animation vom anderen Gerät nachspielen (ändert den Spielstand nicht) */
+  function replay(e) {
+    var s = S.scene; if (!s || !e || document.hidden) return;
+    var tok = function (id) { return M.tokenById(s, id); };
+    if (e.k === 'bolt') boltFx(e.x, e.y, e.seed);
+    else if (e.k === 'move' && tok(e.id) && e.pts.length > 1) glide(e.id, e.pts, []);
+    else if (e.k === 'veh' && M.vehicleById(s, e.id) && e.pts.length > 1) glide('obj:' + e.id, e.pts, e.riders.map(tok).filter(Boolean));
+    else if (e.k === 'atk' && tok(e.a) && tok(e.t)) { var own = S.spell.fx; S.spell.fx = e.fx; playAttack(tok(e.a), tok(e.t), e.style, e.hit, true); S.spell.fx = own; }
+    else if (e.k === 'area' && tok(e.a)) areaVisual(tok(e.a), e.spec, e.fx, e.hits.map(tok).filter(Boolean));
+  }
+  function bgIds() { var s = S.scene, ids = []; if (!s) return ids; if (s.bg) ids.push(s.bg.imgId); (s.levels || []).forEach(function (l) { if (l.data && l.data.bg) ids.push(l.data.bg.imgId); }); return ids; }
+  O.init({
+    doc: function () { if (!S.scene) return null; if (!S.busy) syncSight(S.scene); return M.serialize(S.scene); },
+    adopt: adopt, replay: replay,
+    image: function (id) { return Store.getImage(id); },
+    missingImages: function () { return Promise.all(bgIds().map(function (id) { return Store.getImage(id).then(function (d) { return d ? null : id; }); })).then(function (a) { return a.filter(Boolean); }); },
+    putImage: function (id, data) { Store.putImage(id, data).then(function () { S.bgImgId = null; syncBgImage(); }); },
+    changed: function (ended) {
+      if (ended === 'guest') { S.guest = false; keepAwake(false); if (beforeGuest) { var id = beforeGuest; beforeGuest = null; setPres(false); S.scene = null; Store.getScene(id).then(function (d) { S.scene = d ? M.deserialize(d) : M.newScene('Neue Karte', 30, 30); sceneChanged(); }); return; } }
+      if (S.scene) { renderHeader(); renderFogFab(); renderParty(); }
+      if (onlineDlg) onlineDlg.draw();
+    }
+  });
+  /* Gerät in der Mitte: Bildschirm nach Möglichkeit wach halten */
+  var lock = null, awake = false;
+  function keepAwake(on) {
+    awake = on;
+    if (!on) { if (lock) lock.release().catch(function () {}); lock = null; return; }
+    if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (l) { lock = l; }).catch(function () {});
+  }
+  document.addEventListener('visibilitychange', function () { if (awake && !document.hidden) keepAwake(true); });
+  async function joinGame(c) {
+    await saveNow();
+    if (!S.guest) beforeGuest = S.scene && S.scene.id;
+    S.guest = true;
+    if (!O.join(c)) { S.guest = false; toast('Online-Modus nicht verfügbar'); return; }
+    keepAwake(true);
+  }
+  function openOnline() {
+    if (onlineDlg) return;
+    cancelAction(); closeMenu();
+    var box = h('div', { class: 'form' }), m;
+    function draw() {
+      box.innerHTML = '';
+      if (O.role === 'host') {
+        box.appendChild(h('p', null, 'Auf dem iPad in der Mitte auf „Online“ tippen und diesen Code eingeben:'));
+        box.appendChild(h('div', { class: 'netcode', id: 'netCode' }, O.code));
+        box.appendChild(h('p', { class: 'muted', id: 'netState' }, STATE_TEXT[O.state]));
+        box.appendChild(h('button', { type: 'button', class: 'btn', id: 'netStop', onclick: function () { O.stop(); draw(); } }, 'Online-Spiel beenden'));
+      } else if (O.role === 'guest') {
+        box.appendChild(h('p', null, 'Verbunden mit Code ' + O.code + '.'));
+        box.appendChild(h('p', { class: 'muted', id: 'netState' }, STATE_TEXT[O.state]));
+        box.appendChild(h('button', { type: 'button', class: 'btn', id: 'netStop', onclick: function () { m.close(); O.stop(); } }, 'Verbindung trennen'));
+      } else {
+        var inp = h('input', { type: 'text', id: 'netInput', maxlength: 8, autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', value: O.lastCode() });
+        box.appendChild(h('h3', null, 'Ich bin der Spielleiter'));
+        box.appendChild(h('p', { class: 'muted' }, 'Deine geöffnete Karte wird gespielt. Du siehst alles, das andere Gerät nur die Spieleransicht.'));
+        box.appendChild(h('button', { type: 'button', class: 'btn primary', id: 'netHost', onclick: function () { if (!O.host()) toast('Online-Modus nicht verfügbar'); draw(); } }, 'Spiel öffnen'));
+        box.appendChild(h('h3', null, 'Dieses Gerät liegt in der Mitte'));
+        box.appendChild(field('Code vom Spielleiter', inp));
+        box.appendChild(h('button', { type: 'button', class: 'btn primary', id: 'netJoin', onclick: function () { if (inp.value.trim().length < 5) { toast('Code hat 5 Zeichen'); return; } m.close(); joinGame(inp.value); } }, 'Verbinden'));
+      }
+    }
+    onlineDlg = { draw: draw }; draw();
+    m = modal('Online-Modus', box, [{ label: 'Schließen' }], { onClose: function () { onlineDlg = null; } });
+  }
   function openSettings() {
     var s = S.scene, name = h('input', { type: 'text', value: s.name, maxlength: 40, id: 's-name' }), cols = h('input', { type: 'number', value: s.cols, min: 5, max: 120, id: 's-cols' }), rows = h('input', { type: 'number', value: s.rows, min: 5, max: 120, id: 's-rows' });
     var ft = h('input', { type: 'number', value: s.m, min: .5, max: 20, step: .5, id: 's-ft' }), diag = s.diag, grid = h('input', { type: 'checkbox', checked: s.grid, id: 's-grid' });
@@ -1943,6 +2062,7 @@
     if (S.scene.combat.active) S.mode = 'combat';
     syncBgImage(); applyChrome(); fit(); invalidate();
     setInterval(tickWorld, 1000);
+    O.resume();
     if (fresh) { await saveNow(); toast('Willkommen bei Kriegsrat: Pinsel wählen und loslegen'); }
     if (await Store.isMemoryOnly()) toast('Speicher nicht verfügbar: Änderungen gehen beim Schließen verloren');
     if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(function () { /* offline-Cache optional */ });
