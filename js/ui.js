@@ -322,13 +322,13 @@
       var cat = M.CATS.filter(function (c) { return c.key === S.objCat; })[0] || M.CATS[0];
       cat.objs.map(function (k) { return M.OBJECTS.filter(function (o) { return o.key === k; })[0]; }).forEach(function (o) {
         var c2 = chipCanvas(function (gx, n) { gx.save(); gx.translate(n / 2, n / 2); gx.scale(n * .86, n * .86); R.drawObject(gx, o.key, 0, o.key === 'statue' ? S.stVar : undefined); gx.restore(); });
-        box.appendChild(h('button', { class: 'chip', 'data-obj': o.key, 'aria-pressed': String(S.objType === o.key), onclick: function () { S.objType = o.key; if (['kutsche', 'zelt', 'marktstand', 'ruine', 'boot', 'schlitten', 'karren'].indexOf(o.key) >= 0 && S.objSize < 2) S.objSize = 2; renderPalette(); } }, c2, h('span', null, o.name)));
+        box.appendChild(h('button', { class: 'chip', 'data-obj': o.key, 'aria-pressed': String(S.objType === o.key), onclick: function () { if (S.objType !== o.key) S.objTo = null; S.objType = o.key; if (['kutsche', 'zelt', 'marktstand', 'ruine', 'boot', 'schlitten', 'karren'].indexOf(o.key) >= 0 && S.objSize < 2) S.objSize = 2; renderPalette(); } }, c2, h('span', null, o.name)));
       });
       p.appendChild(h('div', { class: 'row objrow' }, h('button', { class: 'btn', id: 'rotBtn', onclick: function () { S.objRot = (S.objRot + 1) & 3; renderPalette(); } }, icon('rotate', 20), 'Drehen ' + (S.objRot * 90) + '°'),
-        h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Bereich'), seg(M.CATS.map(function (c) { return { v: c.key, l: c.name }; }), cat.key, function (v) { S.objCat = v; S.objType = M.CATS.filter(function (c) { return c.key === v; })[0].objs[0]; S.objSize = 1; renderPalette(); })),
+        h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Bereich'), seg(M.CATS.map(function (c) { return { v: c.key, l: c.name }; }), cat.key, function (v) { S.objCat = v; S.objTo = null; S.objType = M.CATS.filter(function (c) { return c.key === v; })[0].objs[0]; S.objSize = 1; renderPalette(); })),
         S.objType === 'statue' ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Art'), seg(M.STATUES.map(function (b) { return { v: b.key, l: b.name }; }), S.stVar, function (v) { S.stVar = v; renderPalette(); })) : null,
         S.objType === 'treppe' ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Länge'), seg([{ v: 1, l: '1' }, { v: 2, l: '2' }, { v: 3, l: '3' }, { v: 4, l: '4' }], S.objSize, function (v) { S.objSize = v; renderPalette(); })) : null,
-        (S.objType === 'treppe' && S.scene.levels) ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Führt zu'), seg([{ v: -1, l: 'kein Ziel' }].concat(S.scene.levels.map(function (l, i) { return { v: i, l: l.name }; })), S.objTo === null ? -1 : S.objTo, function (v) { S.objTo = v < 0 ? null : v; renderPalette(); })) : null,
+        (M.hasTarget(S.objType) && S.scene.levels) ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, S.objType === 'falle' ? 'Falltür nach' : 'Führt zu'), seg([{ v: -1, l: S.objType === 'falle' ? 'keine Falltür' : 'kein Ziel' }].concat(S.scene.levels.map(function (l, i) { return { v: i, l: l.name }; })), S.objTo === null ? -1 : S.objTo, function (v) { S.objTo = v < 0 ? null : v; renderPalette(); })) : null,
         S.objType === 'treppe' ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Breite'), seg([{ v: 1, l: '1' }, { v: 2, l: '2' }], S.objW, function (v) { S.objW = v; renderPalette(); })) : null,
         S.objType === 'bruecke' ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Art'), seg(M.BRIDGES.map(function (b) { return { v: b.key, l: b.name }; }), S.brVar, function (v) { S.brVar = v; renderPalette(); })) : null,
         S.objType === 'bruecke' ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Länge'), seg([1, 2, 3, 4, 5, 6, 8].map(function (n) { return { v: n, l: String(n) }; }), S.objSize, function (v) { S.objSize = v; renderPalette(); })) : null,
@@ -618,10 +618,22 @@
     if (typeof r === 'string') { toast(r); return; }
     pushUndo(sn); S.action = null; touch(); renderHud(); invalidate(); toast('Der Stamm liegt als Brücke');
   }
+  /* Ziel einer Falle (Falltür) oder Geheimtür */
+  function targetDialog(o) {
+    var s = S.scene, pit = o.t === 'falle', to = typeof o.to === 'number' ? o.to : -1;
+    var body = h('div', { class: 'form' }, s.levels
+      ? field(pit ? 'Falltür nach' : 'Führt zu', seg([{ v: -1, l: pit ? 'keine Falltür' : 'kein Ziel' }].concat(s.levels.map(function (l, k) { return { v: k, l: l.name }; }).filter(function (q) { return q.v !== s.lv; })), to, function (v) { to = v; }))
+      : h('p', { class: 'muted' }, 'Ein Ziel gibt es, sobald die Karte eine zweite Ebene hat.'));
+    modal(pit ? 'Falle ändern' : 'Geheimtür ändern', body, [{ label: 'Abbrechen' }, { label: 'Speichern', kind: 'primary', icon: 'check', onclick: function () {
+      var sn = snapshot(); o.to = to >= 0 ? to : null; s.dv = (s.dv | 0) + 1; pushUndo(sn); touch(); invalidate();
+    } }]);
+    return true;
+  }
   /* Bauen, Hand-Werkzeug: Treppe oder Brücke nachträglich ändern */
   function objectDialog(cell) {
     var s = S.scene, i = M.objectIndexAt(s, cell.x, cell.y); if (i < 0) return false;
-    var o = s.objects[i]; if (o.t !== 'treppe' && o.t !== 'bruecke') return false;
+    var o = s.objects[i]; if (o.t !== 'bruecke' && !M.hasTarget(o.t)) return false;
+    if (o.t === 'falle' || o.t === 'geheimtuer') return targetDialog(o);
     var st = o.t === 'treppe', rot = o.r, len = o.z || 1, wid = o.w || 1, to = typeof o.to === 'number' ? o.to : -1, vr = o.v;
     function num(list) { return list.map(function (n) { return { v: n, l: String(n) }; }); }
     var body = h('div', { class: 'form' },
@@ -890,9 +902,16 @@
     if (total > 0) { t.face = Math.round(Math.atan2(pts[total][1] - pts[total - 1][1], pts[total][0] - pts[total - 1][0]) * 180 / Math.PI); t.look = 'normal'; }
     if (M.fightOf(s, t.id)) t.moveLeft = Math.max(0, (t.moveLeft !== null ? t.moveLeft : t.speed) - cost);
     S.busy = false; touch(); renderPanel(); renderHud(); invalidate();
-    if (trap >= 0) toast('Halt! ' + dname(t) + ' bleibt hier stehen.');
-    var so = M.stairsUnder(s, t);
-    var changed = !!so && (await askStairs(t, so));
+    if (trap >= 0 && !M.pitUnder(s, t)) toast('Halt! ' + dname(t) + ' bleibt hier stehen.');
+    var pit = t.kind === 'player' && !t.dead ? M.pitUnder(s, t) : null, changed = false;
+    if (pit) { /* Falltür: die Figur fällt, die Ansicht folgt ihr */
+      var into = s.levels[pit.to].name;
+      await new Promise(function (r) { setTimeout(r, 700); });
+      M.fallThrough(s, t, pit); afterLevelSwitch(); toast(t.name + ' fällt durch eine Falltür → ' + into); changed = true;
+    } else {
+      var so = M.stairsUnder(s, t);
+      changed = !!so && (await askStairs(t, so));
+    }
     if (S.gmBack) { gmReturn(); return; }
     if (!changed && S.mode === 'combat') openMenu(t);
   }
@@ -904,7 +923,8 @@
         if (toks.indexOf(t) < 0) toks.push(t);
         M.takeStairs(s, toks, o); afterLevelSwitch(); toast(t.name + (all ? ' und die Gruppe' : '') + ' → ' + name); done = true; resolve(true);
       };
-      modal('Treppe nach ' + name, h('p', null, dname(t) + ' steht auf einer Treppe. In die Ebene „' + name + '“ wechseln?'), [
+      var door = o.t === 'geheimtuer';
+      modal((door ? 'Geheimtür nach ' : 'Treppe nach ') + name, h('p', null, dname(t) + (door ? ' steht in der Geheimtür' : ' steht auf einer Treppe') + '. In die Ebene „' + name + '“ wechseln?'), [
         { label: 'Bleiben', onclick: function () { done = true; resolve(false); } },
         { label: 'Alle Spieler', onclick: function () { go(true); } },
         { label: 'Nur ' + dname(t), kind: 'primary', onclick: function () { go(false); } }

@@ -66,7 +66,12 @@
     if (!o.known && playerView) return;
     var x = o.x * C, y = o.y * C;
     g.save(); g.translate(x + C / 2, y + C / 2); g.lineJoin = 'round';
-    if (o.t === 'falle') {
+    if (o.t === 'falle' && typeof o.to === 'number' && o.to >= 0) { /* Falltür: Holzluke; entdeckt steht sie offen */
+      g.globalAlpha = o.known ? 1 : .55; g.strokeStyle = '#1c1208'; g.lineWidth = 3;
+      g.fillStyle = o.known ? '#120c06' : '#8a6136'; g.fillRect(-C * .38, -C * .38, C * .76, C * .76); g.strokeRect(-C * .38, -C * .38, C * .76, C * .76);
+      if (o.known) { g.fillStyle = '#8a6136'; g.fillRect(-C * .38, -C * .38, C * .16, C * .76); g.strokeRect(-C * .38, -C * .38, C * .16, C * .76); }
+      else { g.beginPath(); for (var p = -1; p <= 1; p++) { g.moveTo(p * C * .19, -C * .38); g.lineTo(p * C * .19, C * .38); } g.stroke(); g.strokeStyle = '#c9a15a'; g.beginPath(); g.arc(C * .22, 0, C * .08, 0, 7); g.stroke(); }
+    } else if (o.t === 'falle') {
       g.globalAlpha = o.known ? 1 : .55; g.fillStyle = '#4a3a2a'; g.fillRect(-C * .38, -C * .38, C * .76, C * .76); g.strokeStyle = '#1c1208'; g.lineWidth = 3; g.strokeRect(-C * .38, -C * .38, C * .76, C * .76);
       g.fillStyle = '#c9ced4'; for (var i = -1; i <= 1; i++) for (var j = -1; j <= 1; j++) { g.beginPath(); g.moveTo(i * 15 - 5, j * 15 + 5); g.lineTo(i * 15, j * 15 - 8); g.lineTo(i * 15 + 5, j * 15 + 5); g.closePath(); g.fill(); g.stroke(); }
     } else if (o.known) {

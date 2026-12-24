@@ -126,7 +126,7 @@
     return {
       id: s.id, name: s.name, cols: s.cols, rows: s.rows, m: s.m, diag: s.diag, grid: s.grid,
       terrain: Array.prototype.map.call(s.terrain, function (v) { return v.toString(36); }).join(''), /* Basis 36: Ziffern und Buchstaben */
-      objects: s.objects.map(function (o) { var q = { x: o.x, y: o.y, t: o.t, r: o.r || 0, z: o.z || 1 }; if (o.id) q.id = o.id; if (o.burn) q.burn = JSON.parse(JSON.stringify(o.burn)); if (o.speed) q.speed = o.speed; if (o.known) q.known = true; if (o.open) q.open = true; if (o.under) q.under = o.under; if (o.closed) q.closed = true; if (o.t === 'treppe' && (o.w || 1) > 1) q.w = o.w; if (o.t === 'treppe' && typeof o.to === 'number' && o.to >= 0) q.to = o.to; if (o.v) q.v = o.v; if (o.t === 'bruecke') { q.up = !!o.up; if ((o.w || 1) > 1) q.w = o.w; } return q; }),
+      objects: s.objects.map(function (o) { var q = { x: o.x, y: o.y, t: o.t, r: o.r || 0, z: o.z || 1 }; if (o.id) q.id = o.id; if (o.burn) q.burn = JSON.parse(JSON.stringify(o.burn)); if (o.speed) q.speed = o.speed; if (o.known) q.known = true; if (o.open) q.open = true; if (o.under) q.under = o.under; if (o.closed) q.closed = true; if (o.t === 'treppe' && (o.w || 1) > 1) q.w = o.w; if (hasTarget(o.t) && typeof o.to === 'number' && o.to >= 0) q.to = o.to; if (o.v) q.v = o.v; if (o.t === 'bruecke') { q.up = !!o.up; if ((o.w || 1) > 1) q.w = o.w; } return q; }),
       tokens: s.tokens.map(function (t) { return JSON.parse(JSON.stringify(t)); }),
       fights: JSON.parse(JSON.stringify(s.fights || {})),
       counters: { player: s.counters.player, enemy: s.counters.enemy, npc: s.counters.npc | 0 }, starts: s.starts.map(function (p) { return { x: p.x, y: p.y }; }), updated: s.updated, marks: JSON.parse(JSON.stringify(s.marks || [])), zones: JSON.parse(JSON.stringify(s.zones || [])), dark: !!s.dark, time: s.time || 'mittag', moon: s.moon || 'neu', weather: s.weather || 'klar', range: JSON.parse(JSON.stringify(s.range || {})), roof: s.roof ? Array.prototype.join.call(s.roof, '') : '',
@@ -156,7 +156,7 @@
     }
     s.objects = (d.objects || []).filter(function (o) {
       return o && o.x >= 0 && o.y >= 0 && o.x < cols && o.y < rows && OBJECTS.some(function (k) { return k.key === o.t; });
-    }).map(function (o) { return { x: o.x | 0, y: o.y | 0, t: o.t, r: (o.r | 0) & 3, z: sizeFor(o.t, o.z), w: isLong(o.t) ? clamp(o.w | 0 || 1, 1, 2) : 1, v: variantOf(o.t, o.v), up: o.t === 'bruecke' && !!o.up, to: (o.t === 'treppe' && typeof o.to === 'number' && o.to >= 0) ? o.to | 0 : null, closed: o.t === 'tuer' && !!o.closed, id: typeof o.id === 'string' ? o.id : undefined, burn: o.burn ? { r: o.burn.r === null || o.burn.r === undefined ? null : +o.burn.r, t: +o.burn.t || 0, f: typeof o.burn.f === 'string' ? o.burn.f : undefined } : undefined, speed: o.speed ? clamp(o.speed | 0, 1, 60) : undefined, known: o.known ? true : undefined, open: o.open ? true : undefined, under: o.under > 0 ? o.under | 0 : undefined }; });
+    }).map(function (o) { return { x: o.x | 0, y: o.y | 0, t: o.t, r: (o.r | 0) & 3, z: sizeFor(o.t, o.z), w: isLong(o.t) ? clamp(o.w | 0 || 1, 1, 2) : 1, v: variantOf(o.t, o.v), up: o.t === 'bruecke' && !!o.up, to: (hasTarget(o.t) && typeof o.to === 'number' && o.to >= 0) ? o.to | 0 : null, closed: o.t === 'tuer' && !!o.closed, id: typeof o.id === 'string' ? o.id : undefined, burn: o.burn ? { r: o.burn.r === null || o.burn.r === undefined ? null : +o.burn.r, t: +o.burn.t || 0, f: typeof o.burn.f === 'string' ? o.burn.f : undefined } : undefined, speed: o.speed ? clamp(o.speed | 0, 1, 60) : undefined, known: o.known ? true : undefined, open: o.open ? true : undefined, under: o.under > 0 ? o.under | 0 : undefined }; });
     s.tokens = (d.tokens || []).map(function (t) {
       return {
         id: t.id || uid(), lv: t.lv | 0, kind: t.kind === 'enemy' ? 'enemy' : t.kind === 'npc' ? 'npc' : 'player', hidden: !!t.hidden, name: String(t.name || 'Figur'),
@@ -391,11 +391,11 @@
   function setObject(s, x, y, type, rot, size, width, to, variant) {
     if (!inBounds(s, x, y)) return false;
     var z = sizeFor(type, size), vr = variantOf(type, variant);
-    var tt = (type === 'treppe' && typeof to === 'number' && to >= 0) ? to | 0 : null;
+    var tt = (hasTarget(type) && typeof to === 'number' && to >= 0) ? to | 0 : null;
     var w = isLong(type) ? clamp(width | 0 || 1, 1, 2) : 1, f = fp({ t: type, r: rot & 3, z: z, w: w });
     x = Math.min(x, s.cols - f.w); y = Math.min(y, s.rows - f.h); /* Fußabdruck bleibt auf der Karte */
     var i = objectIndexAt(s, x, y);
-    if (type === 'geheimtuer' && wallT(terrainAt(s, x, y))) { var under = terrainAt(s, x, y); s.terrain[idx(s, x, y)] = 1; if (i >= 0) s.objects.splice(i, 1); s.objects.push({ x: x, y: y, t: type, r: rot & 3, z: 1, w: 1, under: under }); s.dv = (s.dv | 0) + 1; return true; }
+    if (type === 'geheimtuer' && wallT(terrainAt(s, x, y))) { var under = terrainAt(s, x, y); s.terrain[idx(s, x, y)] = 1; if (i >= 0) s.objects.splice(i, 1); s.objects.push({ x: x, y: y, t: type, r: rot & 3, z: 1, w: 1, under: under, to: tt }); s.dv = (s.dv | 0) + 1; return true; }
     if (i >= 0) {
       var o = s.objects[i];
       if (o.t === type && o.r === (rot & 3) && (o.z || 1) === z && (o.w || 1) === w && (o.to === undefined ? null : o.to) === tt && o.v === vr && o.x === x && o.y === y) return false;
@@ -1124,7 +1124,7 @@
   function removeLevel(s, i) {
     if (!s.levels || s.levels.length < 2 || i < 0 || i >= s.levels.length) return false;
     if (i === s.lv) switchLevel(s, i === 0 ? 1 : i - 1);
-    var fix = function (objs) { objs.forEach(function (o) { if (o.t === 'treppe' && o.to !== null && o.to !== undefined) o.to = o.to === i ? null : o.to > i ? o.to - 1 : o.to; }); };
+    var fix = function (objs) { objs.forEach(function (o) { if (hasTarget(o.t) && o.to !== null && o.to !== undefined) o.to = o.to === i ? null : o.to > i ? o.to - 1 : o.to; }); };
     s.levels.forEach(function (l, k) { fix(k === s.lv ? s.objects : l.data.objects); });
     s.tokens = s.tokens.filter(function (t) { return (t.lv | 0) !== i; });
     s.tokens.forEach(function (t) { if (t.lv > i) t.lv--; });
@@ -1133,12 +1133,26 @@
     s.fog.v++; s.dv = (s.dv | 0) + 1;
     return true;
   }
-  /* Treppe unter der Figur, die in eine andere Ebene führt */
+  /* Objekte, die in eine andere Ebene führen können: Treppe, Falle (= Falltür) und Geheimtür */
+  function hasTarget(t) { return t === 'treppe' || t === 'falle' || t === 'geheimtuer'; }
+  function leadsAway(s, o) { return !!s.levels && typeof o.to === 'number' && o.to >= 0 && o.to < s.levels.length && o.to !== s.lv; }
+  /* Falltür unter der Figur */
+  function pitUnder(s, t) {
+    for (var j = 0; j < t.size; j++) for (var i = 0; i < t.size; i++) { var o = secretAt(s, t.x + i, t.y + j); if (o && o.t === 'falle' && leadsAway(s, o)) return o; }
+    return null;
+  }
+  /* Durch die Falltür fallen: dasselbe Feld in der Zielebene, sonst das nächste freie. Die Falltür ist danach bekannt. */
+  function fallThrough(s, t, o) {
+    var x = t.x, y = t.y, to = o.to; o.known = true; s.dv = (s.dv | 0) + 1;
+    t.lv = to; switchLevel(s, to);
+    var spot = findSpot(s, x, y, t.size, t.id); if (spot) { t.x = spot.x; t.y = spot.y; }
+  }
+  /* Treppe oder offene Geheimtür unter der Figur, die in eine andere Ebene führt */
   function stairsUnder(s, t) {
     if (!s.levels) return null;
     for (var j = 0; j < t.size; j++) for (var i = 0; i < t.size; i++) {
       var k = objectIndexAt(s, t.x + i, t.y + j);
-      if (k >= 0) { var o = s.objects[k]; if (o.t === 'treppe' && typeof o.to === 'number' && o.to >= 0 && o.to < s.levels.length && o.to !== s.lv) return o; }
+      if (k >= 0) { var o = s.objects[k]; if ((o.t === 'treppe' || (o.t === 'geheimtuer' && o.known && o.open)) && leadsAway(s, o)) return o; }
     }
     return null;
   }
@@ -1147,8 +1161,8 @@
     var from = s.lv, to = o.to;
     toks.forEach(function (t) { t.lv = to; });
     switchLevel(s, to);
-    var cp = null, best = Infinity; /* bei mehreren Treppen die nächstgelegene Gegentreppe */
-    s.objects.forEach(function (q) { var d = Math.abs(q.x - o.x) + Math.abs(q.y - o.y); if (q.t === 'treppe' && q.to === from && d < best) { cp = q; best = d; } });
+    var cp = null, best = Infinity; /* bei mehreren Treppen die nächstgelegene Gegentreppe; durch Geheimtüren: dasselbe Feld */
+    if (o.t === 'treppe') s.objects.forEach(function (q) { var d = Math.abs(q.x - o.x) + Math.abs(q.y - o.y); if (q.t === 'treppe' && q.to === from && d < best) { cp = q; best = d; } });
     toks.forEach(function (t) {
       var sx = cp ? cp.x : t.x, sy = cp ? cp.y : t.y, spot = findSpot(s, sx, sy, t.size, t.id);
       if (spot) { t.x = spot.x; t.y = spot.y; } else { t.x = sx; t.y = sy; }
@@ -1158,7 +1172,7 @@
   var api = {
     CELL: CELL, TERRAIN: TERRAIN, WALL: WALL, CLIFF: CLIFF, OBJECTS: OBJECTS, CONDITIONS: CONDITIONS, TOKEN_COLORS: TOKEN_COLORS,
     uid: uid, clamp: clamp, newScene: newScene, serialize: serialize, deserialize: deserialize,
-    switchLevel: switchLevel, addLevel: addLevel, removeLevel: removeLevel, stairsUnder: stairsUnder, takeStairs: takeStairs,
+    switchLevel: switchLevel, addLevel: addLevel, removeLevel: removeLevel, stairsUnder: stairsUnder, takeStairs: takeStairs, hasTarget: hasTarget, pitUnder: pitUnder, fallThrough: fallThrough,
     appendInit: appendInit, SLOW: SLOW, BRIDGES: BRIDGES, isSquare: isSquare, moveMult: moveMult, bridgeAt: bridgeAt, toggleBridge: toggleBridge, meleeDistance: meleeDistance, RANGED: RANGED, rangedOf: rangedOf, rangedCheck: rangedCheck, rangedZone: rangedZone, setSight: setSight, WEAPONS: WEAPONS, weaponOf: weaponOf, reachOf: reachOf, TIMES: TIMES, WEATHER: WEATHER, timeDef: timeDef, weatherDef: weatherDef, outLight: outLight, isNight: isNight, isIndoor: isIndoor, weatherRange: weatherRange, roofToggle: roofToggle, roofAll: roofAll, douse: douse, flameOut: flameOut, LIGHTS: LIGHTS, lightMap: lightMap, fogCells: fogCells, isSecret: isSecret, secretAt: secretAt, toggleSecret: toggleSecret, trapOnPath: trapOnPath, endZone: endZone, addZone: addZone, pruneZones: pruneZones, provokes: provokes, cover: cover, reachCells: reachCells, inReach: inReach, reachZone: reachZone, isBrittle: isBrittle, isThin: isThin, thinInfo: thinInfo, CATS: CATS, STATUES: STATUES, fellTree: fellTree, updateSight: updateSight, fogArr: fogArr,
     idx: idx, inBounds: inBounds, terrainAt: terrainAt, isWall: isWall, doorAt: doorAt, diagFloor: diagFloor, isDiag: isDiag, wallT: wallT, fp: fp, windowDir: windowDir, toggleDoor: toggleDoor, DIAG0: DIAG0,
     setObject: setObject, removeObject: removeObject, objectIndexAt: objectIndexAt, setTerrain: setTerrain,

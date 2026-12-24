@@ -816,8 +816,8 @@
     }
     /* Zielebene der Treppen als Plakette unter der Treppe, erst nach allen Objekten, damit nichts sie verdeckt */
     if (s.levels && !st.playerView) s.objects.forEach(function (o) {
-      if (o.t !== 'treppe' || typeof o.to !== 'number' || o.to < 0) return;
-      var bf = M.fp(o), lab = '→ ' + (s.levels[o.to] ? s.levels[o.to].name : '?'), bx = (o.x + bf.w / 2) * C;
+      if (!M.hasTarget(o.t) || typeof o.to !== 'number' || o.to < 0) return;
+      var bf = M.fp(o), lab = (o.t === 'falle' ? '↓ ' : '→ ') + (s.levels[o.to] ? s.levels[o.to].name : '?'), bx = (o.x + bf.w / 2) * C;
       var by = o.y + bf.h < s.rows ? (o.y + bf.h) * C + C * .18 : o.y * C - C * .18; /* am unteren Kartenrand darüber */
       g.save(); g.font = '700 ' + Math.round(C * .22) + 'px "Avenir Next Condensed","Arial Narrow",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
       var tw = g.measureText(lab).width + C * .2; bx = Math.max(tw / 2, Math.min(s.cols * C - tw / 2, bx));

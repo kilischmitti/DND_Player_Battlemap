@@ -150,3 +150,9 @@ Am Tischgerät gibt es nur, was die Figuren tun: bewegen, Blickrichtung, Erkunde
 - Bei mehreren Kämpfen schalten die Knöpfe **Kampf 1, Kampf 2 …** um, auf jedem Gerät für sich.
 - Figuren ohne Kampf bewegen sich währenddessen ohne Bewegungsgrenze.
 - Das **Rechteck** beim Entdecken kann Aufdecken, Schemenhaft, Bekannt oder Verdecken.
+
+## Falltür und Geheimtür mit Ziel
+
+- Zielebene beim Bauen wählen („Falltür nach“ bzw. „Führt zu“) oder später: Werkzeug Hand, Objekt antippen.
+- **Falltür** (Falle mit Ziel): Spielerfiguren fallen beim Betreten auf dasselbe Feld der Zielebene (ist es belegt, auf das nächste freie). Eine schon entdeckte Falltür löst nur aus, wenn der Zug darauf endet.
+- **Geheimtür mit Ziel**: Offen funktioniert sie wie eine Treppe, mit Rückfrage.
