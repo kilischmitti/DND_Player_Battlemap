@@ -909,5 +909,5 @@
     g.restore();
   }
 
-  root.RFRender = { EFFECTS: EFFECTS, drawAreaFx: drawAreaFx, render: render, drawObject: drawObject, previewSprite: previewSprite, hash: hash, tokenPos: tokenPos, INK: INK };
+  root.RFRender = { EFFECTS: EFFECTS, drawAreaFx: drawAreaFx, render: render, drawObject: drawObject, previewSprite: previewSprite, drawToken: drawToken, hash: hash, tokenPos: tokenPos, INK: INK };
 })(window);

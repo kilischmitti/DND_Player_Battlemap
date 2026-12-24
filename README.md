@@ -134,6 +134,8 @@ Jede Figur ist eine selbst gezeichnete Spielfigur im Stil der Objekte (12 Klasse
 
 ## Online-Modus (zwei Geräte)
 
+Am Tischgerät gibt es nur, was die Figuren tun: bewegen, Blickrichtung, Erkunden, gezielte Linie, kämpfen und die Umgebung nutzen (Türen, Brücken, Bäume, Wände, Gefährte). Aufdecken, Nebel, Wetter, Kartenwahl und automatische Sicht bleiben beim Spielleiter.
+
 1. Spielleiter (z. B. Windows-Browser): **Online → Spiel öffnen**. Es erscheint ein Code mit 5 Zeichen.
 2. Gerät in der Tischmitte (iPad): **Online → Code eingeben → Verbinden**. Es zeigt nur die Spieleransicht.
 

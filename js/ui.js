@@ -360,12 +360,12 @@
     bar.appendChild(btn('pvCombat', 'swords', 'Kampf', !ex, function () { pvSetMode('combat'); }));
     bar.appendChild(btn('pvExplore', 'eye', 'Entdecken', ex, function () { pvSetMode('explore'); }));
     if (!S.guest) bar.appendChild(btn('pvMaps', 'map', 'Karte laden', false, openPickScene, 'Karten'));
-    bar.appendChild(btn('pvSight', 'target', 'Automatische Sicht', S.scene.sight.on, toggleSight, 'Auto-Sicht'));
+    if (!S.guest) bar.appendChild(btn('pvSight', 'target', 'Automatische Sicht', S.scene.sight.on, toggleSight, 'Auto-Sicht'));
     var wx = btn('pvWx', 'eye', 'Tageszeit und Wetter', false, openWeather, 'Wetter');
     wx.firstChild.outerHTML = '<span class="wxi">' + window.RFWetter.icon(s.weather === 'klar' ? s.time : s.weather, 30, s.moon) + '</span>';
-    bar.appendChild(wx);
+    if (!S.guest) bar.appendChild(wx);
     if (window.RFOnline.role) bar.appendChild(btn('pvOnline', 'link', 'Online-Verbindung', window.RFOnline.state === 'verbunden', openOnline, window.RFOnline.state === 'verbunden' ? 'Online' : 'Getrennt'));
-    if (ex) {
+    if (ex && !S.guest) {
       bar.appendChild(h('i', { class: 'pvsep' }));
       if (!s.fog.on) bar.appendChild(btn('pvFogOn', 'eyeoff', 'Nebel aktivieren', false, function () { s.fog.on = true; s.fog.v++; touch(); renderFogFab(); invalidate(); }, 'Nebel an'));
       [['reveal', 'eye', 'Aufdecken', 1], ['dim', 'grid', 'Schemenhaft', 1], ['known', 'map', 'Bekannt (Kartenwissen)', 1], ['cover', 'eyeoff', 'Verdecken', 1], ['rectfog', 'rect', 'Rechteck aufdecken', 1], ['foe', 'skull', 'Gegner, Fallen und Geheimtüren aufdecken', 0]].forEach(function (t) {
@@ -380,7 +380,7 @@
   }
   function pvSetMode(m) {
     if (S.mode === m) return;
-    cancelAction(); closeMenu(); S.mode = m; S.tool = m === 'explore' ? (S.pvTool || 'reveal') : 'hand'; S.sel = null; S.rectPrev = null;
+    cancelAction(); closeMenu(); S.mode = m; S.tool = m === 'explore' && !S.guest ? (S.pvTool || 'reveal') : 'hand'; S.sel = null; S.rectPrev = null;
     applyChrome(); invalidate();
   }
   /* Karte in der Spieleransicht laden; danach Rückfrage zur Aufstellung auf den Startfeldern. */
@@ -538,7 +538,15 @@
     var dvIn = h('input', { type: 'number', id: 'f-dv', value: t.dv || 0, min: 0, max: 36, step: 1.5 }), torchIn = h('input', { type: 'checkbox', id: 'f-torch', checked: !!t.torch });
     /* Dunkelsicht nach Volk vorschlagen (SRD): 18 m, bei Zwerg und Ork 36 m */
     raceSel.addEventListener('change', function () { dvIn.value = { elf: 18, halbelf: 18, gnom: 18, halbork: 18, tiefling: 18, drachenblut: 18, zwerg: 36, ork: 36 }[raceSel.value] || 0; });
+    /* Vorschau: genau so sieht die Figur danach auf der Karte aus */
+    var prev = h('canvas', { id: 'f-preview', width: 240, height: 240, 'aria-label': 'Vorschau der Figur' });
+    function drawPrev() {
+      var g2 = prev.getContext('2d'), d = Object.assign({}, t, { x: 0, y: 0, size: 1, kind: kind, color: color, name: name.value, abbr: abbr.value.trim().slice(0, 3), fig: figSel.value, race: raceSel.value, dead: false, hidden: false, conds: [], conc: null });
+      g2.setTransform(1, 0, 0, 1, 0, 0); g2.clearRect(0, 0, 240, 240); g2.setTransform(2.9, 0, 0, 2.9, 120 - C * 1.45, 122 - C * 1.45);
+      R.drawToken(g2, d, { fx: {}, time: 0 });
+    }
     var body = h('div', { class: 'form' },
+      h('div', { class: 'figprev' }, prev),
       h('div', { class: 'grid2' }, field('Name', name), field('Kürzel (max. 3)', abbr)),
       field('Art', seg([{ v: 'player', l: 'Spieler' }, { v: 'enemy', l: 'Gegner' }, { v: 'npc', l: 'NPC' }], kind, function (v) { kind = v; if (M.TOKEN_COLORS.player.concat(M.TOKEN_COLORS.enemy, M.TOKEN_COLORS.npc).indexOf(color) >= 0 && M.TOKEN_COLORS[v].indexOf(color) < 0) color = M.TOKEN_COLORS[v][0]; drawSw(); })),
       h('div', { class: 'grid2' }, field('Figur', figSel, '„Automatisch“ richtet sich nach dem Namen'), field('Volk', raceSel, 'wirkt bei den 12 Klassen')),
@@ -549,6 +557,8 @@
       h('div', { class: 'grid3' }, field('Bewegung (Felder)', speed, '6 Felder = 9 m'), field('Initiative-Modifikator', imod), field('Initiative-Wert', init, 'leer = noch nicht gewürfelt')),
       h('div', { class: 'grid2' }, field('Nahkampfwaffe', wsel), field('Reichweite (m)', rch)),
       field('Fernkampfwaffe', rsel));
+    ['input', 'change', 'click'].forEach(function (ev) { body.addEventListener(ev, function () { setTimeout(drawPrev, 0); }); });
+    drawPrev();
     modal('Figur bearbeiten', body, [
       { label: 'Duplizieren', icon: 'copy', onclick: function () { duplicateToken(t); } },
       { label: 'Entfernen', icon: 'trash', kind: 'danger', onclick: function () { removeToken(t); } },
@@ -732,7 +742,7 @@
       items.push(['cond', 'Zustände' + (t.conds.length ? ' (' + t.conds.length + ')' : ''), function () { closeMenu(); conditionsDialog(t); }]);
       items.push(['skull', 'Tot', function () { setDead(t, true); }]);
     } else items.push(['heart', 'Wiederbeleben', function () { setDead(t, false); }]);
-    if (t.kind !== 'player') items.push([t.hidden ? 'eye' : 'eyeoff', t.hidden ? 'Aufdecken' : 'Verstecken', function () { toggleHidden(t); closeMenu(); }]);
+    if (t.kind !== 'player' && !S.guest) items.push([t.hidden ? 'eye' : 'eyeoff', t.hidden ? 'Aufdecken' : 'Verstecken', function () { toggleHidden(t); closeMenu(); }]);
     items.push(['edit', 'Bearbeiten', function () { closeMenu(); tokenEdit(t); }]);
     m.className = 'on';
     m.appendChild(h('div', { class: 'menu-title' }, dname(t)));
@@ -1455,11 +1465,26 @@
     var who = M.provokes(S.scene, t, S.path).filter(function (e) { return !S.pres || M.tokenVisible(S.scene, e); });
     return who.length ? h('div', { class: 'warnline', id: 'oaHint' }, 'Gelegenheitsangriff durch ' + who.map(dname).join(', ')) : null;
   }
+  /* Entdecken: was die gewählte Figur außer Gehen tun kann */
+  function exploreActions(a, t) {
+    var s = S.scene, items = [];
+    function add(id, ic, label, fn) { items.push(h('button', { class: 'btn', id: id, onclick: fn }, icon(ic, 20), label)); }
+    if (a.veh) M.ridersOf(s, a.veh).forEach(function (r) { add('exOff', 'move', 'Aussteigen: ' + dname(r), function () { cancelAction(); getOff(r); }); });
+    else {
+      if (t.kind === 'player' && s.sight.on) {
+        add('exFace', 'eye', 'Blickrichtung', function () { startFace(t, 'face'); });
+        add('exAround', 'rotate', t.look === 'around' ? 'Erkunden beenden' : 'Erkunden', function () { if (t.look !== 'around') { startFace(t, 'around'); return; } cancelAction(); t.look = 'normal'; touch(); invalidate(); });
+        add('exLine', 'target', 'Gezielte Linie', function () { startFace(t, 'line'); });
+      }
+      M.vehiclesNear(s, t).forEach(function (v) { add('exOn', 'move', 'Einsteigen: ' + M.VEHICLES[v.t].name, function () { cancelAction(); getOn(t, v); }); });
+    }
+    return items.length ? h('div', { class: 'hud-btns wrap' }, items) : null;
+  }
   function renderHud() {
     renderParty();
     var hud = $('hud'); hud.innerHTML = ''; var s = S.scene; if (!s) return;
     if (S.roofMode && !S.pres) { roofHud(hud); return; }
-    if (S.mode !== 'combat' && !(S.mode === 'explore' && S.action && S.action.type === 'move')) { hud.className = 'off'; return; }
+    if (S.mode !== 'combat' && !(S.mode === 'explore' && S.action && /^(move|face|line|around|fell)$/.test(S.action.type))) { hud.className = 'off'; return; }
     hud.className = '';
     var a = S.action;
     if (a) {
@@ -1497,6 +1522,7 @@
             h('span', { class: 'val', id: 'rangeVal' }, a.range + ' Felder (' + meters(a.range) + ' m)'),
             h('button', { class: 'btn icon-only', 'aria-label': 'Reichweite erhöhen', onclick: function () { a.range = Math.min(60, a.range + 1); recomputeReach(); renderHud(); } }, icon('plus', 20))),
           h('div', { class: 'hud-sub' }, a.target ? 'Ziel gewählt. Nochmal antippen oder bestätigen.' : 'Ein blaues Feld antippen.'), a.range === FREE ? null : oaHint(a, t),
+          S.mode === 'explore' ? exploreActions(a, t) : null,
           h('div', { class: 'hud-btns' }, h('button', { class: 'btn primary', id: 'moveOk', disabled: !a.target, onclick: confirmMove }, icon('check', 20), 'Bewegen'), h('button', { class: 'btn', id: 'actCancel', onclick: cancelAction }, 'Abbrechen'))));
       } else {
         var sp = S.spell, area = aimActive(), isSpell = S.atkStyle === 'spell';
@@ -1983,15 +2009,33 @@
   }
   function onCancel(e) { ptrs.delete(e.pointerId); if (ptrs.size < 2) gest = null; if (drag && drag.kind !== 'pan') cancelStroke(); }
 
+  /* Umgebung antippen (Geheimtür, Falle, Gefährt, Tür, Brücke, Baum, brüchige Wand). true = es ist etwas passiert */
+  function worldTap(cell) {
+    var s = S.scene, sc = M.secretAt(s, cell.x, cell.y);
+    /* am Tischgerät lässt sich nur eine entdeckte Geheimtür öffnen und schließen, nichts wieder verstecken */
+    if (sc && (sc.known || !S.pres) && !(S.guest && sc.t === 'falle')) { cancelAction(); useSecret(sc); return true; }
+    var oi = M.objectIndexAt(s, cell.x, cell.y); if (oi >= 0 && M.isVehicle(s.objects[oi])) { cancelAction(); vehicleMenu(s.objects[oi]); return true; }
+    if (tryDoor(cell) || tryBridge(cell) || tryTree(cell) || tryWall(cell)) { if (S.action && S.action.type === 'move') cancelAction(); invalidate(); return true; }
+    return false;
+  }
   function handleTap(cell, pt) {
     var s = S.scene;
     if (S.roofMode) { var sn = snapshot(); if (M.roofToggle(s, cell.x, cell.y, S.roofMode === 'room')) { pushUndo(sn); wxApply(); } return; }
     if (S.mode === 'build' && S.tool === 'bg' && S.calib && pt) { addCalibPoint(toWorld(pt.x, pt.y)); return; }
     if (!M.inBounds(s, cell.x, cell.y)) { if (S.mode === 'combat' && !S.action) { S.sel = null; invalidate(); } return; }
     if (S.mode === 'explore') {
-      var mover = exploreMover(cell), moving = S.action && S.action.type === 'move';
+      var act = S.action && S.action.type;
+      if (act === 'face' || act === 'line' || act === 'around') { onFaceTap(cell); return; }
+      if (act === 'fell') { onFellTap(cell); return; }
+      var mover = exploreMover(cell), moving = act === 'move';
       if (mover && (!moving || mover.id !== S.action.tokId)) { if (moving) cancelAction(); startMove(mover); return; }
-      if (moving) { if (mover) cancelAction(); else onMoveTap(cell); return; }
+      if (moving) {
+        if (mover) { cancelAction(); return; }
+        var tg = moveTarget(cell);
+        if (S.tool === 'hand' && !M.canStopAt(s, S.reach.tok, S.reach.res, tg.x, tg.y) && !M.tokenAt(s, cell.x, cell.y) && worldTap(cell)) return;
+        onMoveTap(cell); return;
+      }
+      if (S.tool === 'hand') { if (!M.tokenAt(s, cell.x, cell.y)) worldTap(cell); invalidate(); return; }
     }
     if (S.mode === 'explore' && S.tool === 'foe') {
       var ft = M.tokenAt(s, cell.x, cell.y), sec = M.secretAt(s, cell.x, cell.y);
@@ -2008,8 +2052,7 @@
       if (S.action && S.action.type === 'attack') { onAttackTap(cell); return; }
       var t = M.tokenAt(s, cell.x, cell.y);
       if (t && S.pres && !M.tokenVisible(s, t)) t = null;
-      if (!t) { var sc = M.secretAt(s, cell.x, cell.y); if (sc && (sc.known || !S.pres)) { useSecret(sc); return; } var oi = M.objectIndexAt(s, cell.x, cell.y); if (oi >= 0 && M.isVehicle(s.objects[oi])) { vehicleMenu(s.objects[oi]); return; } }
-      if (!t && (tryDoor(cell) || tryBridge(cell) || tryTree(cell) || tryWall(cell))) { invalidate(); return; }
+      if (!t && worldTap(cell)) return;
       if (t) { openMenu(t); } else { S.sel = null; }
       invalidate(); return;
     }
