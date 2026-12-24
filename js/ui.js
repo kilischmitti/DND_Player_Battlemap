@@ -776,7 +776,7 @@
     var riders = M.ridersOf(s, v), pts = [[v.x, v.y]].concat(path), total = pts.length - 1, x0 = v.x, y0 = v.y;
     if (a.range !== FREE) v.speed = a.range;
     S.busy = true; S.reach = null; S.path = null; S.pathLabel = ''; S.action = null; renderHud();
-    window.RFOnline.fx({ k: 'veh', id: v.id, pts: pts, riders: riders.map(function (t) { return t.id; }) });
+    window.RFOnline.fx({ k: 'veh', lv: s.lv | 0, id: v.id, pts: pts, riders: riders.map(function (t) { return t.id; }) });
     var f = S.fx['obj:' + v.id] = { px: x0, py: y0 }, offs = riders.map(function (t) { return [t.x - x0, t.y - y0]; }), seen = 0;
     riders.forEach(function (t, i) { S.fx[t.id] = { px: t.x, py: t.y }; });
     await anim(Math.max(260, total * 150), function (p) {
@@ -812,7 +812,7 @@
     if (res.broken) toast(res.broken + (res.broken === 1 ? ' Sache zerstört' : ' Sachen zerstört'));
     else if (res.burning) toast('Es brennt');
   }
-  function tickWorld() { if (!S.scene || S.busy || S.guest) return; var ch = M.pruneZones(S.scene); if (M.douse(S.scene)) ch = true; lightningTick(); if (M.burning(S.scene) && M.tickMarks(S.scene, Date.now())) ch = true; if (ch) worldChanged(); }
+  function tickWorld() { if (!S.scene || S.busy) return; var ch = M.pruneZones(S.scene); if (M.douse(S.scene)) ch = true; if (!S.guest) lightningTick(); if (M.burning(S.scene) && M.tickMarks(S.scene, Date.now())) ch = true; if (ch) worldChanged(); }
 
   /* ---------- Aktionen: Bewegen und Angriff ---------- */
   function cancelAction() { S.aim = null; S.area = null; S.areaHits = null; S.action = null; S.reach = null; S.path = null; S.pathLabel = ''; renderHud(); invalidate(); }
@@ -1731,24 +1731,21 @@
   var O = window.RFOnline, onlineDlg = null, beforeGuest = null;
   var STATE_TEXT = { aus: 'Aus', verbindet: 'Verbindung wird aufgebaut …', wartet: 'Bereit. Warte auf das Gerät in der Mitte.', verbunden: 'Verbunden.', getrennt: 'Keine Verbindung. Neuer Versuch läuft …', 'nicht gefunden': 'Kein Spiel mit diesem Code gefunden. Neuer Versuch läuft …' };
   /* Beim Gast: Spielstand des Spielleiters übernehmen. Vorhandene Figuren und Objekte bleiben dieselben, damit offene Menüs gültig bleiben. */
-  function adopt(doc) {
-    var n = M.deserialize(doc), s = S.scene;
+  function adopt(doc, lvHint) {
+    var s = S.scene, n = M.deserialize(O.unflatten(doc, s && s.id === doc.id ? s.lv : lvHint));
     if (S.guest && !S.pres) setPres(true);
     if (!s || s.id !== n.id) { S.scene = n; sceneChanged(); return; }
     function keep(old, list) {
       var by = {}; old.forEach(function (o) { if (o.id) by[o.id] = o; });
       return list.map(function (q) { var o = q.id && by[q.id]; if (!o) return q; Object.keys(o).forEach(function (k) { if (!(k in q)) delete o[k]; }); return Object.assign(o, q); });
     }
-    var lv = s.lv, bg = s.bg && s.bg.imgId, fv = s.fog.v | 0, rv = s.roofv | 0, dv = s.dv | 0;
+    var bg = s.bg && s.bg.imgId, fv = s.fog.v | 0, rv = s.roofv | 0, dv = s.dv | 0;
     n.tokens = keep(s.tokens, n.tokens); n.objects = keep(s.objects, n.objects);
     Object.keys(n).forEach(function (k) { s[k] = n[k]; });
     s.fog.v = fv + 1; s.roofv = rv + 1; s.dv = dv + 1; S.sightSig = null;
-    var moved = s.lv !== lv;
-    if (moved) { S.undo = []; S.redo = []; S.sel = null; cancelAction(); closeMenu(); }
     if (S.action && S.action.tokId && !M.tokenById(s, S.action.tokId)) cancelAction();
     if (bg !== (s.bg && s.bg.imgId)) S.bgImgId = null;
     sight(); syncBgImage(); renderHeader(); renderViewBtns(); renderPanel(); renderFogFab(); renderLvbar(); if (!S.busy) renderHud();
-    if (moved) fit();
     invalidate();
     if (!S.guest) { S.scene.updated = Date.now(); clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 450); }
   }
@@ -1770,17 +1767,17 @@
   /* Animation vom anderen Gerät nachspielen (ändert den Spielstand nicht) */
   function replay(e) {
     var s = S.scene; if (!s || !e || document.hidden) return;
-    var tok = function (id) { return M.tokenById(s, id); };
+    var tok = function (id) { var t = M.tokenById(s, id); return t && (t.lv | 0) === (s.lv | 0) ? t : null; };
     if (e.k === 'bolt') boltFx(e.x, e.y, e.seed);
     else if (e.k === 'move' && tok(e.id) && e.pts.length > 1) glide(e.id, e.pts, []);
-    else if (e.k === 'veh' && M.vehicleById(s, e.id) && e.pts.length > 1) glide('obj:' + e.id, e.pts, e.riders.map(tok).filter(Boolean));
+    else if (e.k === 'veh' && e.lv === (s.lv | 0) && M.vehicleById(s, e.id) && e.pts.length > 1) glide('obj:' + e.id, e.pts, e.riders.map(tok).filter(Boolean));
     else if (e.k === 'atk' && tok(e.a) && tok(e.t)) { var own = S.spell.fx; S.spell.fx = e.fx; playAttack(tok(e.a), tok(e.t), e.style, e.hit, true); S.spell.fx = own; }
     else if (e.k === 'area' && tok(e.a)) areaVisual(tok(e.a), e.spec, e.fx, e.hits.map(tok).filter(Boolean));
   }
   function bgIds() { var s = S.scene, ids = []; if (!s) return ids; if (s.bg) ids.push(s.bg.imgId); (s.levels || []).forEach(function (l) { if (l.data && l.data.bg) ids.push(l.data.bg.imgId); }); return ids; }
   O.init({
     doc: function () { if (!S.scene) return null; if (!S.busy) syncSight(S.scene); return M.serialize(S.scene); },
-    adopt: adopt, replay: replay,
+    adopt: adopt, replay: replay, level: function () { return S.scene ? S.scene.lv | 0 : 0; },
     image: function (id) { return Store.getImage(id); },
     missingImages: function () { return Promise.all(bgIds().map(function (id) { return Store.getImage(id).then(function (d) { return d ? null : id; }); })).then(function (a) { return a.filter(Boolean); }); },
     putImage: function (id, data) { Store.putImage(id, data).then(function () { S.bgImgId = null; syncBgImage(); }); },

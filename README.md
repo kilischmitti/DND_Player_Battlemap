@@ -138,6 +138,6 @@ Jede Figur ist eine selbst gezeichnete Spielfigur im Stil der Objekte (12 Klasse
 2. Gerät in der Tischmitte (iPad): **Online → Code eingeben → Verbinden**. Es zeigt nur die Spieleransicht.
 
 - Änderungen und Animationen laufen in beide Richtungen. Die Karte liegt beim Spielleiter; das iPad überschreibt keine eigenen Karten.
-- Beide sehen immer dieselbe Ebene.
+- Jedes Gerät zeigt seine eigene Ebene. Am Tischgerät wechselt man über die Spielerknöpfe rechts oder beim Benutzen einer Treppe.
 - Braucht Internet: Den Verbindungsaufbau übernimmt der kostenlose Server von [PeerJS](https://peerjs.com) (ohne Konto, ohne Garantie auf Erreichbarkeit). Bibliothek liegt in `js/vendor/` (MIT-Lizenz).
 - Der Tab des Spielleiters muss geöffnet bleiben.

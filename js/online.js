@@ -16,18 +16,20 @@
         lv[i] = l;
       });
       LV.forEach(function (k) { delete d[k]; });
+      delete d.lv;
       d.nlv = d.levels.length; d.levels = lv;
     }
     var by = {}; d.order = d.tokens.map(function (t) { by[t.id] = t; return t.id; }); d.tokens = by;
     return d;
   }
-  function unflatten(f) {
+  function unflatten(f, lv) {
     var d = copy(f), seen = {};
     d.tokens = (d.order || []).concat(Object.keys(d.tokens)).filter(function (id) { if (seen[id] || !d.tokens[id]) return false; seen[id] = 1; return true; }).map(function (id) { return f.tokens[id]; }).map(copy);
     delete d.order;
     if (d.levels) {
       var list = [], i;
       for (i = 0; i < d.nlv; i++) list.push(d.levels[i]);
+      d.lv = Math.max(0, Math.min(d.nlv - 1, lv | 0));
       var cur = list[d.lv]; LV.forEach(function (k) { d[k] = cur.data[k]; }); cur.data = null;
       d.levels = list; delete d.nlv;
     }
@@ -75,24 +77,24 @@
   function flush() {
     if (!base || !conns.length) return;
     var now = current(); if (!now) return;
-    if (now.id !== base.id) { if (role === 'host') { base = now; all({ t: 'full', doc: now }); } return; }
+    if (now.id !== base.id) { if (role === 'host') { base = now; all({ t: 'full', doc: now, lv: app.level() }); } return; }
     var ops = diff(base, now); if (!ops.length) return;
     base = now; all({ t: 'patch', ops: ops });
   }
   function onData(c, m) {
     if (!m || typeof m !== 'object') return;
     if (role === 'host') {
-      if (m.t === 'hello') { flush(); base = current(); send(c, { t: 'full', doc: base }); }
+      if (m.t === 'hello') { flush(); base = current(); send(c, { t: 'full', doc: base, lv: app.level() }); }
       else if (m.t === 'patch') {
         flush();
         if (!base) return;
-        base = patch(base, m.ops); app.adopt(unflatten(base));
+        base = patch(base, m.ops); app.adopt(base);
         all({ t: 'patch', ops: m.ops }); /* an alle zurück: so gilt überall die Reihenfolge des Spielleiters */
       } else if (m.t === 'fx') { app.replay(m.e); conns.forEach(function (o) { if (o !== c) send(o, m); }); }
       else if (m.t === 'img') app.image(m.id).then(function (d) { if (d) send(c, { t: 'imgData', id: m.id, data: d }); });
     } else {
-      if (m.t === 'full') { base = m.doc; app.adopt(unflatten(base)); setState('verbunden'); wantImages(c); }
-      else if (m.t === 'patch' && base) { flush(); base = patch(base, m.ops); app.adopt(unflatten(base)); wantImages(c); }
+      if (m.t === 'full') { base = m.doc; app.adopt(base, m.lv); setState('verbunden'); wantImages(c); }
+      else if (m.t === 'patch' && base) { flush(); base = patch(base, m.ops); app.adopt(base); wantImages(c); }
       else if (m.t === 'fx') app.replay(m.e);
       else if (m.t === 'imgData') app.putImage(m.id, m.data);
     }
