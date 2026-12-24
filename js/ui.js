@@ -69,6 +69,7 @@
   /* Sicht neu rechnen, sobald sich etwas geändert hat, das sie beeinflusst (auch wenn ein Weg touch() nicht erreicht) */
   function sightSig(s) {
     if (!s.fog.on || !s.sight.on) return 'aus' + (s.fog.eff ? '!' : '');
+    var wx = [s.time, s.moon, s.weather, M.weatherRange(s), s.dark, s.roofv].join();
     var h = 0, i; for (i = 0; i < s.terrain.length; i++) h = (h * 31 + s.terrain[i] + 1) | 0;
     return [s.id, s.lv, s.dv, s.fog.v, h, s.objects.length, JSON.stringify(s.sight)].concat(s.tokens.map(function (t) { return t.kind === 'player' ? [t.x, t.y, t.lv, t.face, t.look, t.dead, t.size].join() : ''; })).join('|');
   }
@@ -190,7 +191,7 @@
     });
     S.anims = keep.concat(S.anims);
     var sc = S.scene; if (!sc) return;
-    syncSight(sc);
+    syncSight(sc); wxButton(sc);
     var targets = null, area = null, zone = null, rzone = null;
     if (aimActive()) { if (S.aim && S.area) { area = S.area; targets = new Set(S.areaHits || []); } }
     else if (S.action && S.action.type === 'attack') { var at = M.tokenById(sc, S.action.tokId), mel = S.atkStyle === 'melee' && at; if (mel) zone = M.reachZone(sc, at); if (S.atkStyle === 'ranged' && at) rzone = shotZone(sc, at); targets = new Set(); sc.tokens.forEach(function (t) { if (!t.dead && (t.lv | 0) === (sc.lv | 0) && t.id !== S.action.tokId && !(S.pres && !M.tokenVisible(sc, t)) && !(mel && !M.inReach(sc, at, t)) && !(S.atkStyle === 'ranged' && at && !/ok|nachteil/.test(M.rangedCheck(sc, at, t)))) targets.add(t.id); }); }
@@ -201,18 +202,20 @@
       else if (S.tool === 'object' && (S.objType === 'treppe' || S.objType === 'bruecke')) { var sf = M.fp({ t: S.objType, r: S.objRot, z: S.objSize, w: S.objW }); hc = { x: Math.min(S.hover.x, S.scene.cols - sf.w), y: Math.min(S.hover.y, S.scene.rows - sf.h), s: 1, w: sf.w, h: sf.h }; }
       else if (S.tool === 'object' || S.tool === 'fill' || S.tool === 'token') hc = { x: S.hover.x, y: S.hover.y, s: 1 };
     }
+    window.RFWetter.showRoof = !!S.roofMode;
     R.render(g, {
       scene: sc, zone: zone, rzone: rzone, view: S.view, W: W, H: H, dpr: DPR, fx: S.fx, reach: S.reach, path: S.path, pathLabel: S.pathLabel, targets: targets,
       selId: S.sel, turnId: sc.combat.active ? sc.combat.turnId : null, effects: S.effects, rectPrev: S.rectPrev, hoverCell: hc, showHover: !!S.hover, time: now,
       playerView: S.pres, fogAlpha: !sc.fog.on ? 0 : S.pres ? 1 : S.mode === 'explore' ? .55 : S.mode === 'combat' ? .4 : 0,
       bgImg: S.bgImg, calib: S.calib ? S.calib.pts : null, area: area, showStarts: S.mode === 'build' && !S.pres
     });
+    if (sc.weather !== 'klar' && sc.weather !== 'hitze' && sc.weather !== 'kaelte') invalidate();
     if (M.burning(sc) || S.anims.length || S.reach || zone || rzone || targets || sc.combat.active || S.rectPrev || S.aim) invalidate();
   }
 
   /* ---------- Rückgängig ---------- */
-  function snapshot() { return { terrain: new Uint8Array(S.scene.terrain), objects: JSON.parse(JSON.stringify(S.scene.objects)), marks: JSON.parse(JSON.stringify(S.scene.marks || [])), zones: JSON.parse(JSON.stringify(S.scene.zones || [])), fog: new Uint8Array(S.scene.fog.r), cols: S.scene.cols, rows: S.scene.rows }; }
-  function restore(snap) { if (snap.fog) { S.scene.fog.r = new Uint8Array(snap.fog); S.scene.fog.v++; } S.scene.terrain = new Uint8Array(snap.terrain); S.scene.objects = JSON.parse(JSON.stringify(snap.objects)); S.scene.marks = JSON.parse(JSON.stringify(snap.marks || [])); S.scene.zones = JSON.parse(JSON.stringify(snap.zones || [])); M.syncRiders(S.scene); }
+  function snapshot() { return { terrain: new Uint8Array(S.scene.terrain), objects: JSON.parse(JSON.stringify(S.scene.objects)), marks: JSON.parse(JSON.stringify(S.scene.marks || [])), zones: JSON.parse(JSON.stringify(S.scene.zones || [])), roof: new Uint8Array(S.scene.roof || S.scene.cols * S.scene.rows), fog: new Uint8Array(S.scene.fog.r), cols: S.scene.cols, rows: S.scene.rows }; }
+  function restore(snap) { if (snap.fog) { S.scene.fog.r = new Uint8Array(snap.fog); S.scene.fog.v++; } S.scene.terrain = new Uint8Array(snap.terrain); S.scene.objects = JSON.parse(JSON.stringify(snap.objects)); S.scene.marks = JSON.parse(JSON.stringify(snap.marks || [])); S.scene.zones = JSON.parse(JSON.stringify(snap.zones || [])); if (snap.roof) { S.scene.roof = new Uint8Array(snap.roof); S.scene.roofv = (S.scene.roofv | 0) + 1; } M.syncRiders(S.scene); }
   function pushUndo(snap) { S.undo.push(snap); if (S.undo.length > 60) S.undo.shift(); S.redo = []; renderHeader(); }
   function undo() {
     var sn = S.undo.pop(); if (!sn || sn.cols !== S.scene.cols || sn.rows !== S.scene.rows) { renderHeader(); return; }
@@ -432,6 +435,7 @@
     v.appendChild(h('button', { class: 'btn icon-only', 'aria-label': 'Vergrößern', onclick: function () { zoomAt(W / 2, H / 2, 1.3); } }, icon('plus')));
     v.appendChild(h('button', { class: 'btn icon-only', 'aria-label': 'Verkleinern', onclick: function () { zoomAt(W / 2, H / 2, 1 / 1.3); } }, icon('minus')));
     v.appendChild(h('button', { class: 'btn icon-only flipbtn', id: 'flipBtn', 'aria-label': 'Ansicht um 180° drehen', title: 'Ansicht um 180° drehen', 'aria-pressed': String(S.flip), onclick: toggleFlip }, '180°'));
+    v.appendChild(h('button', { class: 'btn icon-only', id: 'wxBtn', 'aria-label': 'Tageszeit und Wetter', title: 'Tageszeit und Wetter', onclick: openWeather }));
     v.appendChild(h('button', { class: 'btn icon-only', id: 'fitBtn', 'aria-label': 'Karte einpassen', onclick: fit }, icon('fit')));
     v.appendChild(h('button', { class: 'btn icon-only', 'aria-label': 'Raster ein/aus', 'aria-pressed': String(S.scene.grid), onclick: function () { S.scene.grid = !S.scene.grid; touch(); renderViewBtns(); invalidate(); } }, icon('grid')));
   }
@@ -757,13 +761,13 @@
   function startVehicle(v) {
     closeMenu();
     if (!v.id) v.id = Math.random().toString(36).slice(2, 10);
-    S.action = { type: 'move', tokId: 'veh', veh: v, range: v.speed || 6, target: null }; S.sel = null;
+    S.action = { type: 'move', tokId: 'veh', veh: v, range: S.mode === 'explore' ? FREE : v.speed || 6, target: null }; S.sel = null;
     recomputeReach(); renderHud();
   }
   async function confirmVehicle() {
     var a = S.action, s = S.scene, v = a.veh, tg = a.target, path = M.pathTo(S.reach.res, tg.x, tg.y);
     var riders = M.ridersOf(s, v), pts = [[v.x, v.y]].concat(path), total = pts.length - 1, x0 = v.x, y0 = v.y;
-    v.speed = a.range;
+    if (a.range !== FREE) v.speed = a.range;
     S.busy = true; S.reach = null; S.path = null; S.pathLabel = ''; S.action = null; renderHud();
     var f = S.fx['obj:' + v.id] = { px: x0, py: y0 }, offs = riders.map(function (t) { return [t.x - x0, t.y - y0]; }), seen = 0;
     riders.forEach(function (t, i) { S.fx[t.id] = { px: t.x, py: t.y }; });
@@ -800,14 +804,20 @@
     if (res.broken) toast(res.broken + (res.broken === 1 ? ' Sache zerstört' : ' Sachen zerstört'));
     else if (res.burning) toast('Es brennt');
   }
-  function tickWorld() { if (!S.scene || S.busy) return; var ch = M.pruneZones(S.scene); if (M.burning(S.scene) && M.tickMarks(S.scene, Date.now())) ch = true; if (ch) worldChanged(); }
+  function tickWorld() { if (!S.scene || S.busy) return; var ch = M.pruneZones(S.scene); if (M.douse(S.scene)) ch = true; lightningTick(); if (M.burning(S.scene) && M.tickMarks(S.scene, Date.now())) ch = true; if (ch) worldChanged(); }
 
   /* ---------- Aktionen: Bewegen und Angriff ---------- */
   function cancelAction() { S.aim = null; S.area = null; S.areaHits = null; S.action = null; S.reach = null; S.path = null; S.pathLabel = ''; renderHud(); invalidate(); }
+  var FREE = 9999;
+  /* Entdecken: Figur, die ein Antippen bewegen würde (Spieler; ohne Spieleransicht auch NPC und Gegner außer mit dem Verstecken-Werkzeug) */
+  function exploreMover(cell) {
+    var t = M.tokenAt(S.scene, cell.x, cell.y); if (!t || t.dead) return null;
+    return t.kind === 'player' || (!S.pres && S.tool !== 'foe') ? t : null;
+  }
   function startMove(t) {
     if (t.veh) { var v = M.vehicleById(S.scene, t.veh); if (v) { startVehicle(v); return; } }
     closeMenu(); var s = S.scene;
-    var range = s.combat.active && t.moveLeft !== null ? t.moveLeft : t.speed;
+    var range = S.mode === 'explore' ? FREE : s.combat.active && t.moveLeft !== null ? t.moveLeft : t.speed; /* beim Entdecken ohne Bewegungsgrenze */
     S.action = { type: 'move', tokId: t.id, range: range, target: null }; S.sel = t.id;
     recomputeReach(); renderHud();
   }
@@ -850,7 +860,7 @@
     });
     t.x = tg.x; t.y = tg.y; delete S.fx[t.id];
     if (total > 0) { t.face = Math.round(Math.atan2(pts[total][1] - pts[total - 1][1], pts[total][0] - pts[total - 1][0]) * 180 / Math.PI); t.look = 'normal'; }
-    if (s.combat.active) t.moveLeft = Math.max(0, (t.moveLeft !== null ? t.moveLeft : t.speed) - cost);
+    if (s.combat.active && S.mode === 'combat') t.moveLeft = Math.max(0, (t.moveLeft !== null ? t.moveLeft : t.speed) - cost);
     S.busy = false; touch(); renderPanel(); renderHud(); invalidate();
     if (trap >= 0) toast('Halt! ' + dname(t) + ' bleibt hier stehen.');
     var so = M.stairsUnder(s, t);
@@ -994,6 +1004,7 @@
     S.busy = true;
     var cov = style === 'melee' ? 0 : M.cover(s, att, tgt);
     var body = h('div', { class: 'ask' }, h('p', { class: 'big' }, 'Wurf geschafft?'), cov ? h('p', { class: 'warnline', id: 'coverHint' }, cov === 1 ? 'Halbe Deckung: Ziel +2 auf RK' : cov === 2 ? 'Dreivierteldeckung: Ziel +5 auf RK' : 'Vollständige Deckung: nicht direkt angreifbar') : null, h('p', { class: 'muted' }, 'Entfernung: ' + fmtDist(d)),
+      style === 'ranged' && M.weatherDef(s.weather).wind ? h('p', { class: 'warnline', id: 'windHint' }, 'Starker Wind: Fernkampfangriff mit Waffen im Nachteil.') : null,
       shot === 'nachteil' ? h('p', { class: 'muted', id: 'farHint' }, 'Über der Grundreichweite: Angriff mit Nachteil.') : null,
       style === 'melee' && att.weapon === 'lanze' && d <= 1 ? h('p', { class: 'muted', id: 'lanceHint' }, 'Lanze innerhalb von 1,5 m: nach 5e 2014 (SRD 5.1) Angriff mit Nachteil.') : null);
     var chosen = false;
@@ -1433,7 +1444,8 @@
   function renderHud() {
     renderParty();
     var hud = $('hud'); hud.innerHTML = ''; var s = S.scene; if (!s) return;
-    if (S.mode !== 'combat') { hud.className = 'off'; return; }
+    if (S.roofMode && !S.pres) { roofHud(hud); return; }
+    if (S.mode !== 'combat' && !(S.mode === 'explore' && S.action && S.action.type === 'move')) { hud.className = 'off'; return; }
     hud.className = '';
     var a = S.action;
     if (a) {
@@ -1466,11 +1478,11 @@
       if (a.type === 'move') {
         hud.appendChild(h('div', { class: 'hud-card' },
           h('div', { class: 'hud-t' }, icon('move', 22), h('b', null, dname(t)), ' bewegt sich'),
-          h('div', { class: 'stepper' }, h('span', { class: 'lbl' }, 'Reichweite'),
+          a.range === FREE ? h('div', { class: 'hud-sub', id: 'freeMove' }, 'Entdecken: freie Bewegung') : h('div', { class: 'stepper' }, h('span', { class: 'lbl' }, 'Reichweite'),
             h('button', { class: 'btn icon-only', 'aria-label': 'Reichweite verringern', onclick: function () { a.range = Math.max(1, a.range - 1); recomputeReach(); renderHud(); } }, icon('minus', 20)),
             h('span', { class: 'val', id: 'rangeVal' }, a.range + ' Felder (' + meters(a.range) + ' m)'),
             h('button', { class: 'btn icon-only', 'aria-label': 'Reichweite erhöhen', onclick: function () { a.range = Math.min(60, a.range + 1); recomputeReach(); renderHud(); } }, icon('plus', 20))),
-          h('div', { class: 'hud-sub' }, a.target ? 'Ziel gewählt. Nochmal antippen oder bestätigen.' : 'Ein blaues Feld antippen.'), oaHint(a, t),
+          h('div', { class: 'hud-sub' }, a.target ? 'Ziel gewählt. Nochmal antippen oder bestätigen.' : 'Ein blaues Feld antippen.'), a.range === FREE ? null : oaHint(a, t),
           h('div', { class: 'hud-btns' }, h('button', { class: 'btn primary', id: 'moveOk', disabled: !a.target, onclick: confirmMove }, icon('check', 20), 'Bewegen'), h('button', { class: 'btn', id: 'actCancel', onclick: cancelAction }, 'Abbrechen'))));
       } else {
         var sp = S.spell, area = aimActive(), isSpell = S.atkStyle === 'spell';
@@ -1638,12 +1650,69 @@
         await saveNow(); S.scene = M.newScene(name.value.trim() || 'Neue Karte', +cols.value, +rows.value); await saveNow(); sceneChanged();
       } }]);
   }
+  /* ---------- Tageszeit und Wetter ---------- */
+  function wxButton(s) {
+    var b = $('wxBtn'); if (!b) return;
+    var key = s.time + '|' + s.weather + '|' + s.moon; if (b.getAttribute('data-k') === key) return;
+    b.setAttribute('data-k', key); b.innerHTML = window.RFWetter.icon(s.time, 24, s.moon) + (s.weather !== 'klar' ? window.RFWetter.icon(s.weather, 24) : '');
+  }
+  function wxApply() {
+    var s = S.scene;
+    if (M.douse(s)) toast('Wind und Wetter löschen Feuer oder vertreiben Nebel');
+    sight(); s.fog.v++; touch(); renderViewBtns(); renderHud(); invalidate();
+  }
+  function openWeather() {
+    cancelAction(); closeMenu();
+    var s = S.scene, box = h('div', { class: 'form' });
+    function ib(key, label, on, fn, moon, text) { return h('button', { type: 'button', class: 'wxb', 'data-wx': key, 'aria-pressed': String(on), 'aria-label': label, title: label, onclick: function () { fn(); wxApply(); draw(); } }, h('span', { class: 'wxi', html: window.RFWetter.icon(key, 34, moon) }), text ? h('span', null, label) : null); }
+    function draw() {
+      var w = M.weatherDef(s.weather), lim = M.weatherRange(s), L = M.outLight(s);
+      box.innerHTML = '';
+      box.appendChild(h('h3', null, 'Tageszeit: ' + M.timeDef(s.time)[1]));
+      box.appendChild(h('div', { class: 'wxrow' }, M.TIMES.map(function (t) { return ib(t[0], t[1], s.time === t[0], function () { s.time = t[0]; }, s.moon); })));
+      if (M.isNight(s)) box.appendChild(field('Mond', seg([{ v: 'neu', l: 'Neumond (dunkel)' }, { v: 'voll', l: 'Vollmond (Dämmerlicht)' }], s.moon, function (v) { s.moon = v; wxApply(); draw(); })));
+      box.appendChild(h('p', { class: 'muted' }, L === 2 ? 'Draußen: helles Licht.' : L === 1 ? 'Draußen: Dämmerlicht (Wahrnehmung per Sicht im Nachteil).' : 'Draußen: Dunkelheit. Nur Lichtquellen und Dunkelsicht zeigen etwas.'));
+      box.appendChild(h('h3', null, 'Wetter: ' + w.name));
+      box.appendChild(h('div', { class: 'wxrow' }, M.WEATHER.map(function (d) { return ib(d.key, d.name, s.weather === d.key, function () { s.weather = d.key; }, null, true); })));
+      var hint = window.RFWetter.hint(s); if (hint) box.appendChild(h('p', { class: 'warnline', id: 'wxHint' }, hint));
+      if (s.weather !== 'klar') box.appendChild(h('div', { class: 'stepper' }, h('span', { class: 'lbl' }, 'Sichtweite (Hausregel)'),
+        h('button', { type: 'button', class: 'btn icon-only', id: 'wxLess', 'aria-label': 'Sicht kürzer', onclick: function () { s.range[s.weather] = lim ? Math.max(3, lim - 3) : 30; wxApply(); draw(); } }, icon('minus', 20)),
+        h('span', { class: 'ftbox', id: 'wxRange' }, lim ? lim + ' m' : 'unbegrenzt'),
+        h('button', { type: 'button', class: 'btn icon-only', id: 'wxMore', 'aria-label': 'Sicht weiter', onclick: function () { s.range[s.weather] = !lim || lim >= 60 ? 0 : lim + 3; wxApply(); draw(); } }, icon('plus', 20))));
+      box.appendChild(h('h3', null, 'Höhlen und Innenräume'));
+      box.appendChild(h('p', { class: 'muted' }, 'Markierte Felder bleiben von Uhrzeit und Wetter unberührt.'));
+      box.appendChild(h('button', { type: 'button', class: 'btn', id: 'roofBtn', onclick: function () { m.close(); S.roofMode = 'room'; renderHud(); invalidate(); } }, 'Innenräume markieren'));
+      box.appendChild(h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!s.dark, id: 'wxDark', onchange: function (e) { s.dark = e.target.checked; if (s.dark) M.setSight(s, true); wxApply(); } }), 'Innen ist dunkel (nur Lichtquellen und Dunkelsicht)'));
+    }
+    draw();
+    var m = modal('Tageszeit und Wetter', box, [{ label: 'Fertig', kind: 'primary', icon: 'check' }]);
+  }
+  function roofHud(hud) {
+    var s = S.scene, card = h('div', { class: 'hud-card row' });
+    card.appendChild(h('span', null, 'Innen: antippen'));
+    card.appendChild(seg([{ v: 'room', l: 'Raum' }, { v: 'cell', l: 'Feld' }], S.roofMode, function (v) { S.roofMode = v; }));
+    card.appendChild(h('button', { class: 'btn', id: 'roofAll', onclick: function () { var sn = snapshot(), on = !s.roof.every(function (v) { return v; }); M.roofAll(s, on); pushUndo(sn); wxApply(); } }, 'Ganze Ebene'));
+    card.appendChild(h('button', { class: 'btn primary', id: 'roofDone', onclick: function () { S.roofMode = null; renderHud(); invalidate(); } }, 'Fertig'));
+    hud.appendChild(card); hud.className = '';
+  }
+  function lightningTick() {
+    var s = S.scene; if (s.weather !== 'gewitter' || document.hidden || Math.random() > .13) return;
+    strike(Math.floor(Math.random() * s.cols), Math.floor(Math.random() * s.rows));
+  }
+  function strike(x, y) {
+    var s = S.scene; if (M.isIndoor(s, y * s.cols + x) || !M.terrainAt(s, x, y)) return false;
+    var seed = Math.random() * 1000;
+    effect(700, function (gx, p) { window.RFWetter.bolt(gx, (x + .5) * C, (y + .5) * C, p, seed, s.cols * C, s.rows * C); });
+    var hit = s.tokens.filter(function (t) { return !t.dead && (t.lv | 0) === (s.lv | 0) && x >= t.x && x < t.x + t.size && y >= t.y && y < t.y + t.size && !(S.pres && !M.tokenVisible(s, t)); });
+    if (hit.length) toast('Blitzeinschlag bei ' + dname(hit[0]) + '!');
+    return true;
+  }
+
   function openSettings() {
     var s = S.scene, name = h('input', { type: 'text', value: s.name, maxlength: 40, id: 's-name' }), cols = h('input', { type: 'number', value: s.cols, min: 5, max: 120, id: 's-cols' }), rows = h('input', { type: 'number', value: s.rows, min: 5, max: 120, id: 's-rows' });
     var ft = h('input', { type: 'number', value: s.m, min: .5, max: 20, step: .5, id: 's-ft' }), diag = s.diag, grid = h('input', { type: 'checkbox', checked: s.grid, id: 's-grid' });
     var slowF = s.slowF, slowBoxes = M.SLOW.map(function (g) { return { key: g.key, name: g.name, box: h('input', { type: 'checkbox', checked: s.slowOff.indexOf(g.key) < 0, 'data-slow': g.key }) }; });
     var sOn = h('input', { type: 'checkbox', checked: s.sight.on, id: 's-sight' }), angle = s.sight.angle, keep = s.sight.keep, dist = {};
-    var sDark = h('input', { type: 'checkbox', checked: !!S.scene.dark, id: 's-dark' });
     ['n', 'd', 'r', 'l'].forEach(function (k) { dist[k] = h('input', { type: 'number', value: s.sight[k], min: 1, max: 60, step: .5, id: 's-sight-' + k }); });
     modal('Einstellungen der Karte', h('div', { class: 'form' }, field('Name', name),
       h('div', { class: 'grid2' }, field('Spalten', cols, 'Neue Felder links/oben bleiben leer'), field('Zeilen', rows)),
@@ -1654,8 +1723,6 @@
       h('div', { class: 'checks' }, slowBoxes.map(function (b) { return h('label', { class: 'check' }, b.box, b.name); })),
       h('h3', null, 'Zauberspuren'),
       h('button', { type: 'button', class: 'btn', id: 's-clear', onclick: function (e) { var sn = snapshot(); M.clearMarks(s); pushUndo(sn); touch(); invalidate(); e.target.textContent = 'Spuren gelöscht'; } }, 'Spuren und Feuer löschen (alle Ebenen)'),
-      h('h3', null, 'Licht'),
-      h('label', { class: 'check' }, sDark, 'Dunkelheit auf dieser Ebene (nur Lichtquellen und Dunkelsicht zeigen etwas)'),
       h('h3', null, 'Sichtweite'),
       h('label', { class: 'check' }, sOn, 'Automatisch aufdecken (Blickrichtung der Spieler, schaltet den Nebel ein)'),
       h('div', { class: 'grid2' }, field('Blickwinkel', seg([{ v: 60, l: '60°' }, { v: 90, l: '90°' }, { v: 120, l: '120°' }, { v: 180, l: '180°' }], angle, function (v) { angle = v; })), field('Schon Gesehenes', seg([{ v: 'known', l: 'graue Karte' }, { v: 'open', l: 'bleibt offen' }], keep, function (v) { keep = v; }))),
@@ -1665,7 +1732,6 @@
         if ((nc < s.cols || nr < s.rows) && !(await confirmBox('Karte verkleinern?', 'Gelände und Objekte außerhalb der neuen Größe gehen verloren.', 'Verkleinern', true))) return false;
         s.name = name.value.trim() || s.name; s.m = Math.max(.5, +ft.value || 1.5); s.diag = diag; s.grid = grid.checked;
         s.slowF = slowF; s.slowOff = slowBoxes.filter(function (b) { return !b.box.checked; }).map(function (b) { return b.key; });
-        s.dark = sDark.checked; if (s.dark) sOn.checked = true;
         s.sight.on = sOn.checked; s.sight.angle = angle; s.sight.keep = keep; ['n', 'd', 'r', 'l'].forEach(function (k) { s.sight[k] = M.clamp(+dist[k].value || s.sight[k], 1, 60); });
         M.setSight(s, s.sight.on);
         s.fog.v++;
@@ -1709,7 +1775,9 @@
     drag = { sx: p.x, sy: p.y, lx: p.x, ly: p.y, type: e.pointerType, kind: 'pan', cell: cell, moved: false };
     if (S.busy || btn === 1 || btn === 2 || spaceDown) return;
     var fingerPan = e.pointerType === 'touch' && S.penSeen;
+    if (S.roofMode) { if (fingerPan) return; drag.kind = 'tap'; return; }
     if (aimActive()) { drag.kind = 'aim'; setAimFromScreen(p.x, p.y); return; }
+    if (S.mode === 'explore' && ((S.action && S.action.type === 'move') || exploreMover(cell))) { drag.kind = 'tap'; return; }
     if (S.mode === 'explore' && S.tool === 'foe') { drag.kind = 'tap'; return; }
     if (S.mode === 'build' && S.tool === 'start') { drag.kind = 'tap'; return; }
     if (S.mode === 'explore' && S.tool !== 'hand' && !S.scene.fog.on) { toast('Erst den Nebel aktivieren'); return; }
@@ -1795,8 +1863,14 @@
 
   function handleTap(cell, pt) {
     var s = S.scene;
+    if (S.roofMode) { var sn = snapshot(); if (M.roofToggle(s, cell.x, cell.y, S.roofMode === 'room')) { pushUndo(sn); wxApply(); } return; }
     if (S.mode === 'build' && S.tool === 'bg' && S.calib && pt) { addCalibPoint(toWorld(pt.x, pt.y)); return; }
     if (!M.inBounds(s, cell.x, cell.y)) { if (S.mode === 'combat' && !S.action) { S.sel = null; invalidate(); } return; }
+    if (S.mode === 'explore') {
+      var mover = exploreMover(cell), moving = S.action && S.action.type === 'move';
+      if (mover && (!moving || mover.id !== S.action.tokId)) { if (moving) cancelAction(); startMove(mover); return; }
+      if (moving) { if (mover) cancelAction(); else onMoveTap(cell); return; }
+    }
     if (S.mode === 'explore' && S.tool === 'foe') {
       var ft = M.tokenAt(s, cell.x, cell.y), sec = M.secretAt(s, cell.x, cell.y);
       if (sec && (sec.known || !S.pres)) useSecret(sec);
@@ -1869,6 +1943,6 @@
   }
 
   window.RF = { S: S, M: M, boot: boot, fit: fit, saveNow: saveNow, loadShowcase: function () { S.scene = window.buildAdventure(M); sceneChanged(); touch(); }, loadSample: function () { S.scene = buildSample(); sceneChanged(); touch(); },
-    startMove: startMove, startAttack: startAttack, confirmMove: confirmMove, playAttack: playAttack, setDead: setDead, startCombat: startCombat, nextTurn: nextTurn, setMode: setMode, setTool: setTool, cellAt: cellAt, toScreen: toScreen, openLibrary: openLibrary, openSettings: openSettings, tokenEdit: tokenEdit, conditionsDialog: conditionsDialog, anim: anim };
+    startMove: startMove, startAttack: startAttack, openWeather: openWeather, strike: strike, confirmMove: confirmMove, playAttack: playAttack, setDead: setDead, startCombat: startCombat, nextTurn: nextTurn, setMode: setMode, setTool: setTool, cellAt: cellAt, toScreen: toScreen, openLibrary: openLibrary, openSettings: openSettings, tokenEdit: tokenEdit, conditionsDialog: conditionsDialog, anim: anim };
   document.addEventListener('DOMContentLoaded', boot);
 })();

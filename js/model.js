@@ -100,14 +100,14 @@
       m: 1.5, diag: 2, grid: true, slowF: 2, slowOff: [], sight: { ver: 2, on: true, angle: 90, keep: 'open', n: 6, d: 10, r: 15, l: 18 }, lv: 0, levels: null, /* Ebenen: levels = [{ name, data }], data nur für inaktive Ebenen */
       terrain: new Uint8Array(cols * rows), objects: [], tokens: [],
       combat: { active: false, round: 1, turnId: null, start: null },
-      counters: { player: 0, enemy: 0, npc: 0 }, starts: [], marks: [], zones: [], dark: false, updated: Date.now(),
+      counters: { player: 0, enemy: 0, npc: 0 }, starts: [], marks: [], zones: [], dark: false, time: 'mittag', moon: 'neu', weather: 'klar', range: {}, roof: new Uint8Array(cols * rows), updated: Date.now(),
       fog: { on: true, r: new Uint8Array(cols * rows), v: 0 }, /* r: 1 = aufgedeckt, 2 = schemenhaft (Gelände halbtransparent sichtbar, Gegner verborgen), 3 = bekannt (flache Graustufenkarte aus Erzählungen), 0 = verdeckt */
       bg: null /* Hintergrundbild: { imgId, w, h, x, y, s, op, on } */
     };
   }
 
   /* Speicherformat: Gelände als Ziffernfolge, alles andere als einfache Objekte. */
-  var LV_KEYS = ['terrain', 'objects', 'fog', 'starts', 'bg', 'marks', 'zones', 'dark'];
+  var LV_KEYS = ['terrain', 'objects', 'fog', 'starts', 'bg', 'marks', 'zones', 'dark', 'roof'];
   function serialize(s) {
     var out = serializeOne(s);
     if (s.levels) {
@@ -129,8 +129,8 @@
       objects: s.objects.map(function (o) { var q = { x: o.x, y: o.y, t: o.t, r: o.r || 0, z: o.z || 1 }; if (o.id) q.id = o.id; if (o.burn) q.burn = { r: o.burn.r, t: o.burn.t }; if (o.speed) q.speed = o.speed; if (o.known) q.known = true; if (o.open) q.open = true; if (o.under) q.under = o.under; if (o.closed) q.closed = true; if (o.t === 'treppe' && (o.w || 1) > 1) q.w = o.w; if (o.t === 'treppe' && typeof o.to === 'number' && o.to >= 0) q.to = o.to; if (o.v) q.v = o.v; if (o.t === 'bruecke') { q.up = !!o.up; if ((o.w || 1) > 1) q.w = o.w; } return q; }),
       tokens: s.tokens.map(function (t) { return JSON.parse(JSON.stringify(t)); }),
       combat: { active: !!s.combat.active, round: s.combat.round, turnId: s.combat.turnId, start: s.combat.start },
-      counters: { player: s.counters.player, enemy: s.counters.enemy, npc: s.counters.npc | 0 }, starts: s.starts.map(function (p) { return { x: p.x, y: p.y }; }), updated: s.updated, marks: JSON.parse(JSON.stringify(s.marks || [])), zones: JSON.parse(JSON.stringify(s.zones || [])), dark: !!s.dark,
-      fog: { on: !!s.fog.on, r: Array.prototype.join.call(s.fog.r, ''), seen: s.fog.seen ? Array.prototype.join.call(s.fog.seen, '') : '' },
+      counters: { player: s.counters.player, enemy: s.counters.enemy, npc: s.counters.npc | 0 }, starts: s.starts.map(function (p) { return { x: p.x, y: p.y }; }), updated: s.updated, marks: JSON.parse(JSON.stringify(s.marks || [])), zones: JSON.parse(JSON.stringify(s.zones || [])), dark: !!s.dark, time: s.time || 'mittag', moon: s.moon || 'neu', weather: s.weather || 'klar', range: JSON.parse(JSON.stringify(s.range || {})), roof: s.roof ? Array.prototype.join.call(s.roof, '') : '',
+      fog: { on: !!s.fog.on, r: Array.prototype.join.call(s.fog.r, ''), seen: s.fog.seen ? Array.prototype.join.call(s.fog.seen, '') : '', day: s.fog.day ? Array.prototype.join.call(s.fog.day, '') : '' },
       slowF: s.slowF, slowOff: s.slowOff.slice(), sight: JSON.parse(JSON.stringify(s.sight)),
       bg: s.bg ? { imgId: s.bg.imgId, w: s.bg.w, h: s.bg.h, x: s.bg.x, y: s.bg.y, s: s.bg.s, op: s.bg.op, on: s.bg.on !== false } : null
     };
@@ -178,6 +178,11 @@
     s.starts = (d.starts || []).filter(function (p) { return p && p.x >= 0 && p.y >= 0 && p.x < cols && p.y < rows; }).map(function (p) { return { x: p.x | 0, y: p.y | 0 }; });
     s.updated = d.updated || Date.now();
     s.dark = !!d.dark;
+    s.time = timeDef(d.time)[0]; s.moon = d.moon === 'voll' ? 'voll' : 'neu'; s.weather = weatherDef(d.weather).key;
+    s.range = d.range && typeof d.range === 'object' ? d.range : {};
+    s.roof = new Uint8Array(cols * rows);
+    var rf = String(d.roof || ''); for (i = 0; i < s.roof.length; i++) s.roof[i] = rf.charCodeAt(i) === 49 ? 1 : 0;
+    if (d.roof === undefined && d.dark) s.roof.fill(1); /* ältere dunkle Karte: alles Innenraum */
     s.zones = (d.zones || []).filter(function (z) { return z && Array.isArray(z.cells); }).map(function (z) { return { id: String(z.id), by: String(z.by), type: z.type === 'nebel' ? 'nebel' : 'effekt', kind: String(z.kind), cells: z.cells.filter(function (c) { return c[0] >= 0 && c[1] >= 0 && c[0] < cols && c[1] < rows; }) }; });
     s.marks = (d.marks || []).filter(function (m) { return m && m.x >= 0 && m.y >= 0 && m.x < cols && m.y < rows && typeof m.k === 'string'; }).map(function (m) { var q = { x: m.x | 0, y: m.y | 0, k: m.k }; if (m.k === 'brand') { q.r = m.r === null || m.r === undefined ? null : +m.r; q.t = +m.t || 0; } return q; });
     if (d.fog) {
@@ -186,6 +191,8 @@
       for (i = 0; i < s.fog.r.length; i++) s.fog.r[i] = fs.charCodeAt(i) === 49 ? 1 : fs.charCodeAt(i) === 50 ? 2 : fs.charCodeAt(i) === 51 ? 3 : 0;
       var sn = String(d.fog.seen || '');
       if (sn) { s.fog.seen = new Uint8Array(s.fog.r.length); for (i = 0; i < s.fog.seen.length; i++) s.fog.seen[i] = sn.charCodeAt(i) === 49 ? 1 : sn.charCodeAt(i) === 50 ? 2 : 0; }
+      var dy = String(d.fog.day || '');
+      if (dy) { s.fog.day = new Uint8Array(s.fog.r.length); for (i = 0; i < s.fog.day.length; i++) s.fog.day[i] = dy.charCodeAt(i) === 49 ? 1 : 0; }
     }
     if (!(d.sight && d.sight.ver >= 2)) s.fog.on = true; /* ältere Karte: automatische Sicht ist jetzt Standard */
     var b = d.bg;
@@ -194,7 +201,7 @@
       s.levels = d.levels.slice(0, 8).map(function (l, i) {
         var nm = String((l && l.name) || ('Ebene ' + (i + 1))).slice(0, 24), data = null;
         if (l && l.data) {
-          var ts = deserialize({ sight: d.sight, name: nm, cols: cols, rows: rows, m: s.m, terrain: l.data.terrain, objects: l.data.objects, fog: l.data.fog, starts: l.data.starts, bg: l.data.bg, marks: l.data.marks, zones: l.data.zones, dark: l.data.dark });
+          var ts = deserialize({ sight: d.sight, name: nm, cols: cols, rows: rows, m: s.m, terrain: l.data.terrain, objects: l.data.objects, fog: l.data.fog, starts: l.data.starts, bg: l.data.bg, marks: l.data.marks, zones: l.data.zones, dark: l.data.dark, roof: l.data.roof });
           data = {}; LV_KEYS.forEach(function (k) { data[k] = ts[k]; });
         }
         return { name: nm, over: !!(l && l.over), data: data };
@@ -277,7 +284,7 @@
     var o = s.sight, m = s.m, ox = t.x + t.size / 2, oy = t.y + t.size / 2;
     var face = (t.face === undefined ? 90 : t.face) * Math.PI / 180, half = o.angle * Math.PI / 360;
     var max = Math.max(o.d, t.look === 'around' ? o.r : 0, t.look === 'line' ? o.l : 0) / m, R = Math.ceil(max) + t.size;
-    var lm = s.dark ? lightMap(s) : null, fz = fogCells(s), dv = +t.dv || 0;
+    var lm = lightMap(s), fz = fogCells(s), dv = +t.dv || 0, lim = weatherRange(s);
     for (var y = Math.max(0, Math.floor(oy - R)); y <= Math.min(s.rows - 1, Math.ceil(oy + R)); y++) {
       for (var x = Math.max(0, Math.floor(ox - R)); x <= Math.min(s.cols - 1, Math.ceil(ox + R)); x++) {
         var dx = x + .5 - ox, dy = y + .5 - oy, dist = Math.hypot(dx, dy) * m, i = y * s.cols + x, v = 0;
@@ -291,7 +298,8 @@
         if (!v || (out[i] && out[i] <= v)) continue;
         if (!lineClear(s, ox, oy, x + .5, y + .5)) continue;
         var near = Math.max(Math.abs(dx), Math.abs(dy)) <= t.size / 2 + 1;
-        if (lm && !lm[i] && !(dist <= dv + .01) && !(Math.max(Math.abs(dx), Math.abs(dy)) <= t.size / 2)) continue; /* dunkel und außerhalb der Dunkelsicht */
+        if (lim && !isIndoor(s, i) && dist > lim + .01 && Math.max(Math.abs(dx), Math.abs(dy)) > t.size / 2 + 1) continue; /* Wetter verkürzt die Sicht */
+        if (!lm[i] && !(dist <= dv + .01) && !(Math.max(Math.abs(dx), Math.abs(dy)) <= t.size / 2)) continue; /* dunkel und außerhalb der Dunkelsicht */
         if (!near && throughFog(s, fz, ox, oy, x + .5, y + .5)) continue;
         out[i] = v;
       }
@@ -304,11 +312,19 @@
     var N = s.cols * s.rows, vis = new Uint8Array(N), eff = new Uint8Array(N), i, changed = !had || had.length !== N;
     if (!f.seen || f.seen.length !== N) f.seen = new Uint8Array(N);
     s.tokens.forEach(function (t) { if (t.kind === 'player' && !t.dead && (t.lv | 0) === (s.lv | 0)) visionOf(s, t, vis); });
+    /* day: bei Tageslicht (drinnen: hellem Licht) gesehen. Danach richtet sich, wie gut man es sich gemerkt hat. */
+    if (!f.day || f.day.length !== N) { f.day = new Uint8Array(N); for (i = 0; i < N; i++) f.day[i] = f.seen[i] ? 1 : 0; }
+    var lm = lightMap(s), night = isNight(s), open = s.sight.keep === 'open';
     for (i = 0; i < N; i++) {
+      if (!f.seen[i]) f.day[i] = 0;
+      if (vis[i] && (isIndoor(s, i) ? lm[i] === 2 : !night)) f.day[i] = 1;
       if (vis[i] === 1) f.seen[i] = 1; else if (vis[i] === 2 && !f.seen[i]) f.seen[i] = 2; /* 1 scharf gesehen, 2 nur schemenhaft */
-      var r = f.r[i];
-      var open = s.sight.keep === 'open' && !s.dark;
-      eff[i] = (vis[i] === 1 || r === 1 || (open && f.seen[i] === 1)) ? 1 : (vis[i] === 2 || r === 2 || (open && f.seen[i] === 2)) ? 2 : (f.seen[i] === 1 || r === 3) ? 3 : 0;
+      var r = f.r[i], v;
+      if (vis[i] === 1 || r === 1) v = 1;
+      else if (vis[i] === 2 || r === 2) v = 2;
+      else if (open && f.seen[i]) v = !f.day[i] ? 5 : ambient(s, i) < 2 ? 4 : f.seen[i]; /* 4 vom Tag bekannt, 5 nur im Dunkeln gesehen */
+      else v = (f.seen[i] === 1 || r === 3) ? 3 : 0;
+      eff[i] = v;
       if (!changed && eff[i] !== had[i]) changed = true;
     }
     if (changed) { f.eff = eff; f.v++; }
@@ -426,7 +442,10 @@
     for (y = 0; y < Math.min(rows, s.rows); y++) for (x = 0; x < Math.min(cols, s.cols); x++) t[y * cols + x] = s.terrain[y * s.cols + x];
     var fr = new Uint8Array(cols * rows);
     for (y = 0; y < Math.min(rows, s.rows); y++) for (x = 0; x < Math.min(cols, s.cols); x++) fr[y * cols + x] = s.fog.r[y * s.cols + x];
-    s.fog.r = fr; s.fog.eff = null; s.fog.seen = null; s.fog.v++;
+    s.fog.r = fr; s.fog.eff = null; s.fog.seen = null; s.fog.day = null; s.fog.v++;
+    var rf = new Uint8Array(cols * rows);
+    for (y = 0; y < Math.min(rows, s.rows); y++) for (x = 0; x < Math.min(cols, s.cols); x++) rf[y * cols + x] = s.roof ? s.roof[y * s.cols + x] : 0;
+    s.roof = rf;
     s.starts = s.starts.filter(function (p) { return p.x < cols && p.y < rows; });
     s.terrain = t; s.cols = cols; s.rows = rows;
     s.objects = s.objects.filter(function (o) { var f = fp(o); return o.x + f.w <= cols && o.y + f.h <= rows; });
@@ -883,9 +902,9 @@
   var LIGHTS = { fackel: [6, 6], laterne: [9, 9], feuer: [6, 6] };
   function lightSources(s) {
     var out = [];
-    s.objects.forEach(function (o) { var r = LIGHTS[o.t] || (o.burn ? LIGHTS.fackel : null); if (r) { var f = fp(o); out.push([o.x + f.w / 2, o.y + f.h / 2, r[0], r[1]]); } });
+    s.objects.forEach(function (o) { var r = LIGHTS[o.t] || (o.burn ? LIGHTS.fackel : null); if (r && !(o.t !== 'laterne' && flameOut(s, o.x, o.y))) { var f = fp(o); out.push([o.x + f.w / 2, o.y + f.h / 2, r[0], r[1]]); } });
     (s.marks || []).forEach(function (m) { if (m.k === 'brand') out.push([m.x + .5, m.y + .5, 6, 6]); });
-    s.tokens.forEach(function (t) { if (t.torch && !t.dead && (t.lv | 0) === (s.lv | 0)) out.push([t.x + t.size / 2, t.y + t.size / 2, 6, 6]); });
+    s.tokens.forEach(function (t) { if (t.torch && !t.dead && (t.lv | 0) === (s.lv | 0) && !flameOut(s, t.x, t.y)) out.push([t.x + t.size / 2, t.y + t.size / 2, 6, 6]); });
     return out;
   }
   function fogCells(s) { /* Nebelwolken: Feld -> 1 */
@@ -898,9 +917,10 @@
   }
   /* 0 dunkel, 1 dämmrig, 2 hell je Feld */
   function lightMap(s) {
-    var src = lightSources(s), key = s.cols + 'x' + s.rows + ':' + (s.dv | 0) + ':' + s.objects.length + ':' + src.join(';');
+    var src = lightSources(s), key = s.cols + 'x' + s.rows + ':' + (s.dv | 0) + ':' + (s.roofv | 0) + s.time + s.moon + s.weather + !!s.dark + ':' + s.objects.length + ':' + src.join(';');
     if (s._light && s._light.key === key && s._light.t === s.terrain) return s._light.map;
     var map = new Uint8Array(s.cols * s.rows);
+    for (var q = 0; q < map.length; q++) map[q] = ambient(s, q);
     src.forEach(function (l) {
       var R = Math.ceil((l[2] + l[3]) / s.m) + 1;
       for (var y = Math.max(0, Math.floor(l[1] - R)); y <= Math.min(s.rows - 1, Math.ceil(l[1] + R)); y++) for (var x = Math.max(0, Math.floor(l[0] - R)); x <= Math.min(s.cols - 1, Math.ceil(l[0] + R)); x++) {
@@ -910,6 +930,66 @@
     });
     s._light = { key: key, t: s.terrain, map: map }; return map;
   }
+
+  /* ---------- Tageszeit, Wetter, Innenräume ---------- */
+  var TIMES = [['morgengrauen', 'Morgengrauen', 1], ['morgen', 'Morgen', 2], ['mittag', 'Mittag', 2], ['nachmittag', 'Nachmittag', 2], ['daemmerung', 'Abenddämmerung', 1], ['nacht', 'Nacht', 0], ['mitternacht', 'Mitternacht', 0]];
+  /* sight = Sichtweite in Metern (0 = unbegrenzt, Hausregel und einstellbar); Regeln nach SRD 5.2.1 */
+  var WEATHER = [
+    { key: 'klar', name: 'Klar', sight: 0 }, { key: 'regen', name: 'Regen', sight: 0 },
+    { key: 'starkregen', name: 'Starker Regen', sight: 18, veil: true, fireOut: true },
+    { key: 'schnee', name: 'Starker Schneefall', sight: 18, veil: true },
+    { key: 'schneesturm', name: 'Schneesturm', sight: 9, veil: true, wind: true, fireOut: true },
+    { key: 'nebel', name: 'Nebel', sight: 12, veil: true },
+    { key: 'wind', name: 'Starker Wind', sight: 0, wind: true, fireOut: true },
+    { key: 'sturm', name: 'Sturm', sight: 18, veil: true, wind: true, fireOut: true },
+    { key: 'gewitter', name: 'Gewitter', sight: 18, veil: true, fireOut: true },
+    { key: 'sandsturm', name: 'Sandsturm', sight: 9, veil: true, wind: true, fireOut: true },
+    { key: 'hitze', name: 'Extreme Hitze', sight: 0 }, { key: 'kaelte', name: 'Extreme Kälte', sight: 0 }];
+  function timeDef(k) { for (var i = 0; i < TIMES.length; i++) if (TIMES[i][0] === k) return TIMES[i]; return TIMES[2]; }
+  function weatherDef(k) { for (var i = 0; i < WEATHER.length; i++) if (WEATHER[i].key === k) return WEATHER[i]; return WEATHER[0]; }
+  function isNight(s) { return s.time === 'nacht' || s.time === 'mitternacht'; }
+  /* Licht im Freien: 2 hell, 1 dämmrig (auch Vollmondnacht), 0 dunkel */
+  function outLight(s) { return isNight(s) ? (s.moon === 'voll' ? 1 : 0) : timeDef(s.time)[2]; }
+  function isIndoor(s, i) { return !!(s.roof && s.roof[i]); }
+  function ambient(s, i) { return isIndoor(s, i) ? (s.dark ? 0 : 2) : outLight(s); }
+  function weatherRange(s) { var w = s.weather || 'klar', r = s.range && s.range[w]; return r === undefined || r === null ? weatherDef(w).sight : r; }
+  function roofChanged(s) { s.roofv = (s.roofv | 0) + 1; s.dv = (s.dv | 0) + 1; }
+  function roofAll(s, v) { if (!s.roof) s.roof = new Uint8Array(s.cols * s.rows); s.roof.fill(v ? 1 : 0); roofChanged(s); }
+  function roofBorder(s, x, y) { var t = terrainAt(s, x, y); return t === 0 || (t !== 25 && wallT(t)) || t === 15; }
+  function doorHere(s, x, y) { var i = objectIndexAt(s, x, y); return i >= 0 && (s.objects[i].t === 'tuer' || s.objects[i].t === 'geheimtuer'); }
+  /* Ein Feld oder den ganzen, von Wänden und Türen begrenzten Raum umschalten */
+  function roofToggle(s, x, y, room) {
+    if (!inBounds(s, x, y)) return 0;
+    if (!s.roof) s.roof = new Uint8Array(s.cols * s.rows);
+    var v = s.roof[y * s.cols + x] ? 0 : 1, n = 0;
+    if (!room || roofBorder(s, x, y) || doorHere(s, x, y)) { s.roof[y * s.cols + x] = v; roofChanged(s); return 1; }
+    var seen = {}, q = [[x, y]]; seen[y * s.cols + x] = 1;
+    while (q.length) {
+      var c = q.pop(); s.roof[c[1] * s.cols + c[0]] = v; n++;
+      [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(function (d) { var a = c[0] + d[0], b = c[1] + d[1]; if (inBounds(s, a, b) && terrainAt(s, a, b) && roofBorder(s, a, b)) s.roof[b * s.cols + a] = v; }); /* Mauerecken */
+      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) {
+        var a = c[0] + d[0], b = c[1] + d[1], k = b * s.cols + a;
+        if (!inBounds(s, a, b) || seen[k]) return; seen[k] = 1;
+        if (roofBorder(s, a, b) || doorHere(s, a, b)) { if (terrainAt(s, a, b)) s.roof[k] = v; return; } /* Wand und Tür gehören mit dazu */
+        q.push([a, b]);
+      });
+    }
+    roofChanged(s); return n;
+  }
+  /* Starker Regen und starker Wind löschen offene Feuer im Freien; Wind vertreibt Nebel */
+  function douse(s) {
+    var w = weatherDef(s.weather), ch = false; if (!w.fireOut && !w.wind) return false;
+    if (w.fireOut) {
+      var n = (s.marks || []).length;
+      s.marks = (s.marks || []).filter(function (m) { return m.k !== 'brand' || isIndoor(s, m.y * s.cols + m.x); }); if (s.marks.length !== n) ch = true;
+      s.objects.forEach(function (o) { if (o.burn && !isIndoor(s, o.y * s.cols + o.x)) { delete o.burn; ch = true; } });
+    }
+    if (w.wind) (s.zones || []).slice().forEach(function (z) { if (z.type === 'nebel' && z.cells.some(function (c) { return !isIndoor(s, c[1] * s.cols + c[0]); })) { endZone(s, z.by); ch = true; } });
+    if (ch) s.dv = (s.dv | 0) + 1;
+    return ch;
+  }
+  /* Offene Flamme brennt an diesem Feld nicht (Wetter) */
+  function flameOut(s, x, y) { return !!weatherDef(s.weather).fireOut && !isIndoor(s, y * s.cols + x); }
 
   /* ---------- Fallen und Geheimtüren ---------- */
   function isSecret(o) { return o.t === 'falle' || o.t === 'geheimtuer'; }
@@ -975,7 +1055,7 @@
 
   /* ---------- Ebenen ---------- */
   function blankData(s) {
-    return { terrain: new Uint8Array(s.cols * s.rows), objects: [], fog: { on: s.fog.on, r: new Uint8Array(s.cols * s.rows), v: 0 }, starts: [], bg: null, marks: [], zones: [], dark: !!s.dark };
+    return { terrain: new Uint8Array(s.cols * s.rows), objects: [], fog: { on: s.fog.on, r: new Uint8Array(s.cols * s.rows), v: 0 }, starts: [], bg: null, marks: [], zones: [], dark: !!s.dark, roof: new Uint8Array(s.cols * s.rows) };
   }
   function switchLevel(s, i) {
     if (!s.levels || i === s.lv || i < 0 || i >= s.levels.length) return false;
@@ -1041,7 +1121,7 @@
     CELL: CELL, TERRAIN: TERRAIN, WALL: WALL, CLIFF: CLIFF, OBJECTS: OBJECTS, CONDITIONS: CONDITIONS, TOKEN_COLORS: TOKEN_COLORS,
     uid: uid, clamp: clamp, newScene: newScene, serialize: serialize, deserialize: deserialize,
     switchLevel: switchLevel, addLevel: addLevel, removeLevel: removeLevel, stairsUnder: stairsUnder, takeStairs: takeStairs,
-    appendInit: appendInit, SLOW: SLOW, BRIDGES: BRIDGES, isSquare: isSquare, moveMult: moveMult, bridgeAt: bridgeAt, toggleBridge: toggleBridge, meleeDistance: meleeDistance, RANGED: RANGED, rangedOf: rangedOf, rangedCheck: rangedCheck, rangedZone: rangedZone, setSight: setSight, WEAPONS: WEAPONS, weaponOf: weaponOf, reachOf: reachOf, LIGHTS: LIGHTS, lightMap: lightMap, fogCells: fogCells, isSecret: isSecret, secretAt: secretAt, toggleSecret: toggleSecret, trapOnPath: trapOnPath, endZone: endZone, addZone: addZone, pruneZones: pruneZones, provokes: provokes, cover: cover, reachCells: reachCells, inReach: inReach, reachZone: reachZone, isBrittle: isBrittle, isThin: isThin, thinInfo: thinInfo, CATS: CATS, STATUES: STATUES, fellTree: fellTree, updateSight: updateSight, fogArr: fogArr,
+    appendInit: appendInit, SLOW: SLOW, BRIDGES: BRIDGES, isSquare: isSquare, moveMult: moveMult, bridgeAt: bridgeAt, toggleBridge: toggleBridge, meleeDistance: meleeDistance, RANGED: RANGED, rangedOf: rangedOf, rangedCheck: rangedCheck, rangedZone: rangedZone, setSight: setSight, WEAPONS: WEAPONS, weaponOf: weaponOf, reachOf: reachOf, TIMES: TIMES, WEATHER: WEATHER, timeDef: timeDef, weatherDef: weatherDef, outLight: outLight, isNight: isNight, isIndoor: isIndoor, weatherRange: weatherRange, roofToggle: roofToggle, roofAll: roofAll, douse: douse, flameOut: flameOut, LIGHTS: LIGHTS, lightMap: lightMap, fogCells: fogCells, isSecret: isSecret, secretAt: secretAt, toggleSecret: toggleSecret, trapOnPath: trapOnPath, endZone: endZone, addZone: addZone, pruneZones: pruneZones, provokes: provokes, cover: cover, reachCells: reachCells, inReach: inReach, reachZone: reachZone, isBrittle: isBrittle, isThin: isThin, thinInfo: thinInfo, CATS: CATS, STATUES: STATUES, fellTree: fellTree, updateSight: updateSight, fogArr: fogArr,
     idx: idx, inBounds: inBounds, terrainAt: terrainAt, isWall: isWall, doorAt: doorAt, diagFloor: diagFloor, isDiag: isDiag, wallT: wallT, fp: fp, windowDir: windowDir, toggleDoor: toggleDoor, DIAG0: DIAG0,
     setObject: setObject, removeObject: removeObject, objectIndexAt: objectIndexAt, setTerrain: setTerrain,
     floodFill: floodFill, fillRect: fillRect, resize: resize,

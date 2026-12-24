@@ -122,3 +122,12 @@ Jede Figur ist eine selbst gezeichnete Spielfigur im Stil der Objekte (12 Klasse
 
 - Bei jedem Start erscheint ein Willkommensbildschirm, ein Tipp schließt ihn.
 - Natürliche Bodenbeläge (Gras, Wasser, Schnee, Sand usw.) laufen weich ineinander. Nur die Darstellung, Felder und Regeln bleiben gleich.
+
+**Tageszeit und Wetter** (Knopf rechts oben neben dem Raster)
+
+- Sieben Tageszeiten, nachts Neumond oder Vollmond (Dämmerlicht).
+- Wetter mit Regelhinweisen nach SRD 5.2.1. Die verkürzte Sichtweite ist eine Hausregel und einstellbar. Blitze sind nur ein Effekt.
+- Höhlen und Innenräume raum- oder feldweise markieren; dort wirken Uhrzeit und Wetter nicht.
+- Gedächtnis: Am Tag Erkundetes bleibt nachts erkennbar, nur im Dunkeln Gesehenes bleibt auch tagsüber dunkler.
+
+- Entdecken: Figur antippen, Zielfeld antippen, bestätigen. Ohne Bewegungsgrenze; Wände und geschlossene Türen halten weiter auf.

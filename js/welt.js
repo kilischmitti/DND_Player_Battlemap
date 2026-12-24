@@ -47,12 +47,18 @@
     });
   }
   /* Dunkelheit: unbeleuchtete Felder abgedunkelt, Lichtquellen mit warmem Schein */
+  /* Farbstimmung der Tageszeit im Freien */
+  var TINT = { morgengrauen: 'rgba(120,110,190,.16)', morgen: 'rgba(255,205,130,.12)', nachmittag: 'rgba(255,170,70,.13)', daemmerung: 'rgba(200,80,90,.2)', nacht: 'rgba(20,35,110,.2)', mitternacht: 'rgba(8,8,60,.34)' };
   function dark(g, s, time) {
-    if (!s.dark) return;
-    var lm = root.RFModel.lightMap(s), x, y;
-    for (y = 0; y < s.rows; y++) for (x = 0; x < s.cols; x++) { var v = lm[y * s.cols + x]; if (v === 2) continue; g.fillStyle = v ? 'rgba(8,10,34,.3)' : 'rgba(8,10,34,.62)'; g.fillRect(x * C, y * C, C, C); }
-    s.objects.forEach(function (o) { if (!root.RFModel.LIGHTS[o.t]) return; glow(g, (o.x + .5) * C, (o.y + .5) * C, time, o.x); });
-    s.tokens.forEach(function (t) { if (t.torch && !t.dead && (t.lv | 0) === (s.lv | 0)) glow(g, (t.x + t.size / 2) * C, (t.y + t.size / 2) * C, time, t.x); });
+    var M = root.RFModel, lm = M.lightMap(s), tint = TINT[s.time], x, y;
+    for (y = 0; y < s.rows; y++) for (x = 0; x < s.cols; x++) {
+      var i = y * s.cols + x, v = lm[i];
+      if (tint && !M.isIndoor(s, i)) { g.fillStyle = tint; g.fillRect(x * C, y * C, C, C); }
+      if (v === 2) continue; g.fillStyle = v ? 'rgba(8,10,34,.26)' : 'rgba(8,10,34,.55)'; g.fillRect(x * C, y * C, C, C);
+    }
+    if (M.outLight(s) === 2 && !s.dark) return;
+    s.objects.forEach(function (o) { if (!M.LIGHTS[o.t] || (o.t !== 'laterne' && M.flameOut(s, o.x, o.y))) return; glow(g, (o.x + .5) * C, (o.y + .5) * C, time, o.x); });
+    s.tokens.forEach(function (t) { if (t.torch && !t.dead && (t.lv | 0) === (s.lv | 0) && !M.flameOut(s, t.x, t.y)) glow(g, (t.x + t.size / 2) * C, (t.y + t.size / 2) * C, time, t.x); });
   }
   function glow(g, x, y, time, sd) { var r = C * 2.2 * (1 + .04 * Math.sin(time / 130 + sd)), gr = g.createRadialGradient(x, y, 4, x, y, r); gr.addColorStop(0, 'rgba(255,170,60,.3)'); gr.addColorStop(1, 'rgba(255,150,40,0)'); disc(g, x, y, r, gr); }
   /* Falle und unentdeckte Geheimtür: Marke nur für den Spielleiter */

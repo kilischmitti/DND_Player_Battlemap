@@ -173,7 +173,8 @@ input.num { width: 56px; text-align: center; padding: 0 4px; min-height: 40px; f
 @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
 
 /* --- Erweiterungen: Entdecken, Zauberflächen, Bild --- */
-.mode-explore #hud { display: none; }
+.mode-explore #hud:not(:has(.hud-card)) { display: none; }
+.mode-explore:has(#hud .hud-card) #palette, .mode-build:has(#hud .hud-card) #palette { display: none; }
 #presBtn .plabel { margin-left: 2px; }
 @media (max-width: 900px) { #presBtn .plabel { display: none; } }
 .hud-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
@@ -283,3 +284,11 @@ input.num { width: 56px; text-align: center; padding: 0 4px; min-height: 40px; f
 .wel-sub { font-size: clamp(17px, 2.4vw, 23px); font-style: italic; }
 #welCv { width: 100%; max-width: 900px; height: min(46vh, 400px); }
 #welGo { position: relative; min-height: 60px; padding: 12px 34px; font-size: 22px; font-weight: 700; color: #2c2319; background: linear-gradient(#e6c276, #c2974c); border: 2px solid #f1d9a0; border-radius: 14px; box-shadow: 0 6px 22px rgba(0,0,0,.45); }
+
+/* Tageszeit und Wetter */
+.wxrow { display: flex; flex-wrap: wrap; gap: 8px; }
+.wxb { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 56px; min-height: 56px; padding: 8px; font-size: 13px; line-height: 1.15; background: var(--panel-hi); border: 2px solid var(--line); border-radius: 12px; }
+.wxrow .wxb > span:not(.wxi) { max-width: 76px; text-align: center; }
+.wxb[aria-pressed="true"] { border-color: var(--brass); background: #4a3f2a; box-shadow: 0 0 0 2px var(--brass-dim); }
+.wxi { display: flex; }
+#wxBtn { width: auto; min-width: 44px; padding: 0 8px; gap: 4px; }

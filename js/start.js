@@ -40,4 +40,5 @@
   box.addEventListener('click', close); document.addEventListener('keydown', close, true);
   if (calm) window.addEventListener('resize', function () { if (!closed) draw(0); });
   raf = requestAnimationFrame(draw);
+  setTimeout(close, 6000); /* schließt sich auch von selbst */
 })();
