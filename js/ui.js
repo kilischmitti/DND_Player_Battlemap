@@ -351,20 +351,20 @@
     var s = S.scene, bar = h('div', { id: 'pvTools' }), ex = S.mode === 'explore';
     /* Drehen für die Gegenseite: groß, Mitte links */
     $('app').appendChild(h('button', { class: 'btn', id: 'pvFlip', 'aria-label': 'Ansicht um 180° drehen', 'aria-pressed': String(S.flip), onclick: toggleFlip }, icon('spiegel', 38), h('span', null, '180°')));
-    function btn(id, ic, label, pressed, fn) { return h('button', { class: 'btn icon-only', id: id, title: label, 'aria-label': label, 'aria-pressed': String(!!pressed), onclick: fn }, icon(ic, 20)); }
+    function btn(id, ic, label, pressed, fn, short) { return h('button', { class: 'btn pvbtn', id: id, title: label, 'aria-label': label, 'aria-pressed': String(!!pressed), onclick: fn }, icon(ic, 30), h('span', null, short || label)); }
     bar.appendChild(btn('pvCombat', 'swords', 'Kampf', !ex, function () { pvSetMode('combat'); }));
     bar.appendChild(btn('pvExplore', 'eye', 'Entdecken', ex, function () { pvSetMode('explore'); }));
-    bar.appendChild(btn('pvMaps', 'map', 'Karte laden', false, openPickScene));
-    bar.appendChild(btn('pvSight', 'target', 'Automatische Sicht', S.scene.sight.on, toggleSight));
+    bar.appendChild(btn('pvMaps', 'map', 'Karte laden', false, openPickScene, 'Karten'));
+    bar.appendChild(btn('pvSight', 'target', 'Automatische Sicht', S.scene.sight.on, toggleSight, 'Auto-Sicht'));
     if (ex) {
       bar.appendChild(h('i', { class: 'pvsep' }));
-      if (!s.fog.on) bar.appendChild(btn('pvFogOn', 'eyeoff', 'Nebel aktivieren', false, function () { s.fog.on = true; s.fog.v++; touch(); renderFogFab(); invalidate(); }));
+      if (!s.fog.on) bar.appendChild(btn('pvFogOn', 'eyeoff', 'Nebel aktivieren', false, function () { s.fog.on = true; s.fog.v++; touch(); renderFogFab(); invalidate(); }, 'Nebel an'));
       [['reveal', 'eye', 'Aufdecken', 1], ['dim', 'grid', 'Schemenhaft', 1], ['known', 'map', 'Bekannt (Kartenwissen)', 1], ['cover', 'eyeoff', 'Verdecken', 1], ['rectfog', 'rect', 'Rechteck aufdecken', 1], ['foe', 'skull', 'Gegner aufdecken oder verstecken', 0]].forEach(function (t) {
         if (t[3] && !s.fog.on) return;
-        bar.appendChild(btn('pvt-' + t[0], t[1], t[2], S.tool === t[0], function () { S.tool = S.pvTool = t[0]; renderFogFab(); invalidate(); }));
+        bar.appendChild(btn('pvt-' + t[0], t[1], t[2], S.tool === t[0], function () { S.tool = S.pvTool = t[0]; renderFogFab(); invalidate(); }, { dim: 'Schemen', known: 'Bekannt', rectfog: 'Rechteck', foe: 'Gegner' }[t[0]]));
       });
       if (s.fog.on) {
-        bar.appendChild(h('button', { class: 'btn', id: 'pvBrush', title: 'Pinselgröße', onclick: function () { var z = [1, 2, 3, 5]; S.brush = z[(z.indexOf(S.brush) + 1) % z.length]; renderFogFab(); } }, String(S.brush)));
+        bar.appendChild(h('button', { class: 'btn pvbtn', id: 'pvBrush', title: 'Pinselgröße', onclick: function () { var z = [1, 2, 3, 5]; S.brush = z[(z.indexOf(S.brush) + 1) % z.length]; renderFogFab(); } }, h('b', null, String(S.brush)), h('span', null, 'Pinsel')));
       }
     }
     $('stage').appendChild(bar);
@@ -492,6 +492,15 @@
     var t = M.newToken(s, S.tokKind, cell.x, cell.y, S.tokColor); setWeapon(t, S.tokWeapon); if (S.tokReach) t.reach = S.tokReach;
     s.tokens.push(t); S.sel = t.id; touch(); renderPanel(); invalidate();
   }
+  function figSelect(value, id, onchange) {
+    var sel = h('select', { id: id, class: 'figsel', onchange: function (e) { if (onchange) onchange(e.target.value); } }, h('option', { value: '' }, 'Automatisch')), groups = {};
+    root_figs().forEach(function (f) {
+      if (!groups[f.group]) sel.appendChild(groups[f.group] = h('optgroup', { label: f.group }));
+      groups[f.group].appendChild(h('option', { value: f.key }, f.name));
+    });
+    sel.value = value || ''; return sel;
+  }
+  function root_figs() { return window.RFFig.list; }
   function tokenEdit(t) {
     var s = S.scene, kind = t.kind, color = t.color;
     var name = h('input', { type: 'text', value: t.name, maxlength: 30, id: 'f-name' });
@@ -510,9 +519,11 @@
       swWrap.appendChild(h('input', { type: 'color', value: color, class: 'colorpick', 'aria-label': 'Eigene Farbe', onchange: function (e) { color = e.target.value; drawSw(); } }));
     }
     drawSw();
+    var figSel = figSelect(t.fig, 'f-fig');
     var body = h('div', { class: 'form' },
       h('div', { class: 'grid2' }, field('Name', name), field('Kürzel (max. 3)', abbr)),
       field('Art', seg([{ v: 'player', l: 'Spieler' }, { v: 'enemy', l: 'Gegner' }, { v: 'npc', l: 'NPC' }], kind, function (v) { kind = v; if (M.TOKEN_COLORS.player.concat(M.TOKEN_COLORS.enemy, M.TOKEN_COLORS.npc).indexOf(color) >= 0 && M.TOKEN_COLORS[v].indexOf(color) < 0) color = M.TOKEN_COLORS[v][0]; drawSw(); })),
+      field('Figur', figSel, '„Automatisch“ richtet sich nach dem Namen, z. B. „Goblin 2“'),
       field('Farbe', swWrap),
       h('label', { class: 'check' }, hid, 'Versteckt (Spieler sehen die Figur nicht)'),
       field('Größe in Feldern', seg([{ v: 1, l: '1' }, { v: 2, l: '2 (groß)' }, { v: 3, l: '3 (riesig)' }, { v: 4, l: '4' }], sizeVal, function (v) { sizeVal = v; })),
@@ -524,7 +535,7 @@
       { label: 'Entfernen', icon: 'trash', kind: 'danger', onclick: function () { removeToken(t); } },
       { label: 'Fertig', kind: 'primary', icon: 'check', onclick: function () {
         var wasHidden = t.hidden;
-        t.name = name.value.trim() || t.name; t.abbr = abbr.value.trim().slice(0, 3); t.kind = kind; t.color = color; t.hidden = kind !== 'player' && hid.checked;
+        t.name = name.value.trim() || t.name; t.abbr = abbr.value.trim().slice(0, 3); t.kind = kind; t.fig = figSel.value; t.color = color; t.hidden = kind !== 'player' && hid.checked;
         var oldSize = t.size; t.size = sizeVal;
         if (!M.canStandStatic(s, t.x, t.y, t.size)) { t.x = M.clamp(t.x, 0, s.cols - t.size); t.y = M.clamp(t.y, 0, s.rows - t.size); }
         if (oldSize !== t.size && M.livingOverlap(s, t.x, t.y, t.size, t.id)) toast('Achtung: Figuren überlappen sich');
@@ -615,6 +626,10 @@
     if (M.isWall(s, cell.x, cell.y)) { toast('Auf einer Wand ist kein Platz'); return; }
     if (M.livingOverlap(s, cell.x, cell.y, 1, null)) { toast('Das Feld ist besetzt'); return; }
     var t = M.newToken(s, a.kind, cell.x, cell.y, null); setWeapon(t, S.tokWeapon); if (S.tokReach) t.reach = S.tokReach;
+    if (a.fig) { /* gewählte Figur: Name und Kürzel passend, z. B. "Goblin 2" */
+      var base = window.RFFig.get(a.fig).name.split('/')[0], n = 1; while (s.tokens.some(function (k) { return k.name === base + ' ' + n; })) n++;
+      t.fig = a.fig; t.name = base + ' ' + n;
+    }
     t.hidden = !!a.hidden; if (a.auto) M.appendInit(s, [t]); else if (a.init !== null) t.init = a.init;
     if (s.combat.active) { t.moveLeft = t.speed; if (s.combat.start) s.combat.start[t.id] = [t.x, t.y]; }
     s.tokens.push(t); touch(); renderPanel(); invalidate();
@@ -1397,6 +1412,7 @@
         hud.appendChild(h('div', { class: 'hud-card' },
           h('div', { class: 'hud-t' }, icon('plus', 22), h('b', null, 'Figur hinzufügen'), ': Feld antippen'),
           seg([{ v: 'enemy', l: 'Gegner' }, { v: 'npc', l: 'NPC' }], a.kind, function (v) { a.kind = v; renderHud(); }),
+          h('div', { class: 'hud-row' }, h('span', { class: 'lbl' }, 'Figur'), figSelect(a.fig, 'spawnFig', function (v) { a.fig = v; })),
           h('div', { class: 'hud-row' }, h('span', { class: 'lbl' }, 'Initiative'), ini, h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: a.hidden, id: 'spawnHidden', onchange: function (e) { a.hidden = e.target.checked; } }), 'Versteckt')),
           h('div', { class: 'hud-row' }, h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!a.auto, id: 'spawnAuto', onchange: function (e) { a.auto = e.target.checked; renderHud(); } }), 'Automatisch hinten anhängen')),
           h('div', { class: 'hud-row' }, h('span', { class: 'lbl' }, 'Nahkampfwaffe'), weaponSelect(S.tokWeapon, 'spawnWeapon', pickNewWeapon)), newReach(),
@@ -1486,7 +1502,7 @@
       var current = s.combat.active && s.combat.turnId === t.id;
       var init = h('input', { type: 'number', class: 'num', value: t.init === null ? '' : t.init, placeholder: '–', 'aria-label': 'Initiative ' + t.name, 'data-init': t.id, onchange: function (e) { t.init = e.target.value === '' ? null : +e.target.value; if (s.combat.active && t.init !== null && t.moveLeft === null) t.moveLeft = t.speed; touch(); renderPanel(); renderHud(); } });
       var mod = h('input', { type: 'number', class: 'num sm', value: t.initMod, 'aria-label': 'Modifikator ' + t.name, onchange: function (e) { t.initMod = +e.target.value || 0; touch(); } });
-      var sw = h('span', { class: 'mini' + (t.kind === 'enemy' ? ' sq' : ''), style: 'background:' + t.color }, M.tokenLabel(t));
+      var sw = h('span', { class: 'mini k-' + t.kind + (t.kind === 'enemy' ? ' sq' : ''), style: 'background:' + t.color }, M.tokenLabel(t));
       return h('div', { class: 'prow' + (current ? ' cur' : '') + (t.dead ? ' dead' : ''), 'data-id': t.id },
         h('span', { class: 'mark' }, current ? '▶' : ''), sw,
         h('button', { class: 'pname', onclick: function () { S.sel = t.id; focusToken(t); invalidate(); } }, h('span', null, t.name), t.conds.length ? h('span', { class: 'pconds' }, t.conds.map(function (c) { return c.k + (c.r !== null ? ' ' + c.r : ''); }).join(', ')) : null),
@@ -1510,7 +1526,7 @@
     bar.appendChild(h('span', { class: 'tb-round' }, 'R' + s.combat.round));
     order.forEach(function (t) {
       bar.appendChild(h('span', { class: 'tb-chip' + (s.combat.turnId === t.id ? ' cur' : '') + (t.hidden ? ' hid' : ''), 'data-id': t.id, title: t.name },
-        h('span', { class: 'mini' + (t.kind === 'enemy' ? ' sq' : t.kind === 'npc' ? ' dia' : ''), style: 'background:' + t.color }, M.tokenLabel(t)), h('i', null, String(t.init))));
+        h('span', { class: 'mini k-' + t.kind + (t.kind === 'enemy' ? ' sq' : t.kind === 'npc' ? ' dia' : ''), style: 'background:' + t.color }, M.tokenLabel(t)), h('i', null, String(t.init))));
     });
     if (pend) bar.appendChild(h('span', { class: 'tb-pend' }, '+' + pend + ' ohne Wert'));
     $('stage').appendChild(bar);

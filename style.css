@@ -193,10 +193,12 @@ input.num { width: 56px; text-align: center; padding: 0 4px; min-height: 40px; f
 #fogFab .fabdot { position: absolute; right: 5px; top: 5px; width: 8px; height: 8px; border-radius: 50%; }
 
 #fogFab { display: none; }
-#pvTools { position: absolute; left: 12px; bottom: calc(12px + var(--sb)); z-index: 40; display: flex; align-items: center; gap: 6px; opacity: .3; padding: 5px; border-radius: 14px; background: rgba(23, 29, 44, .6); }
-#pvTools:hover, #pvTools:focus-within, #pvTools:active { opacity: .95; }
-#pvTools .btn { min-height: 40px; min-width: 40px; padding: 0 8px; }
-#pvTools .pvsep { width: 1px; height: 26px; background: var(--brass-dim, #6b5a37); margin: 0 4px; }
+#pvTools { position: absolute; left: 12px; right: 12px; margin: 0 auto; width: max-content; max-width: calc(100% - 24px); bottom: calc(10px + var(--sb)); z-index: 40; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; padding: 8px; border-radius: 18px; background: rgba(23, 29, 44, .85); border: 1px solid var(--line); opacity: .85; }
+#pvTools:hover, #pvTools:focus-within, #pvTools:active { opacity: 1; }
+#pvTools .pvbtn { width: 82px; min-height: 70px; padding: 6px 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 13px; line-height: 1.1; text-align: center; }
+#pvTools .pvbtn b { font-family: var(--num); font-size: 28px; line-height: 30px; }
+#pvTools .pvsep { width: 1px; height: 52px; background: var(--brass-dim, #6b5a37); margin: 0 2px; }
+.figsel { min-height: 44px; font-size: 16px; }
 .pres #panel .panel-head { padding-top: 52px; }
 
 #turnbar { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 14; display: flex; align-items: center; gap: 6px; max-width: calc(100% - 330px); overflow-x: auto; padding: 6px 10px; border-radius: 16px; background: rgba(23, 29, 44, .88); border: 1px solid var(--brass-dim, #6b5a37); color: inherit; font: inherit; }
@@ -264,3 +266,8 @@ input.num { width: 56px; text-align: center; padding: 0 4px; min-height: 40px; f
 
 .wsub { flex-basis: 100%; color: var(--muted, #aab); font-size: 13px; }
 .wsel { max-width: 100%; }
+
+.mini.k-player { box-shadow: 0 0 0 2px #35b04a; } .mini.k-npc { box-shadow: 0 0 0 2px #2f86e8; } .mini.k-enemy { box-shadow: 0 0 0 2px #e0352b; }
+/* Spieleransicht: Kampfleiste über den großen Tasten; bei offenem Aktionsfenster Tasten ausblenden, damit die Karte frei bleibt */
+.pres #hud:has(.hud-card.row) { bottom: calc(112px + var(--sb)); }
+.pres:has(#hud .hud-card:not(.row)) #pvTools { display: none; }

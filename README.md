@@ -106,3 +106,7 @@ Boot, Schlitten und Kutsche (Objekte unter „Lager und Wege“) lassen sich im 
 ## Spuren von Zaubern
 
 Feuer brennt auf Holz, Gras, Wald und an brennbaren Objekten, geht nach 3 Kampfrunden (außerhalb eines Kampfes nach 60 Sekunden) aus und breitet sich nicht aus. Schall zerstört Fenster, brüchige Wände und zerbrechliche Objekte. Die übrigen Arten hinterlassen nur sichtbare Spuren (Psychisch keine). Löschen: Einstellungen der Karte oder Rückgängig im Bauen-Modus.
+
+## Figuren
+
+Jede Figur ist eine selbst gezeichnete Spielfigur im Stil der Objekte (12 Klassen, Völker und Leute, Monster, Tiere) auf einem Sockel. Sockel und Rand: Spieler grün und rund, NPC blau als Raute, Gegner rot und eckig. Auswahl über „Bearbeiten“ oder beim Hinzufügen; „Automatisch“ richtet sich nach dem Namen.

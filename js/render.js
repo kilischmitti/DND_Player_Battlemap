@@ -453,28 +453,37 @@
       var tp = .5 + .5 * Math.sin(st.time / 180); g.strokeStyle = 'rgba(226,117,107,' + (.55 + tp * .4).toFixed(2) + ')'; g.lineWidth = 5; g.beginPath(); g.arc(0, 0, rad * (1.25 + tp * .12), 0, 7); g.stroke();
     }
     g.rotate(lay * Math.PI / 2 * 0.9 + (f.rot || 0)); g.scale(sc, sc);
-    g.fillStyle = 'rgba(30,20,8,.28)'; g.beginPath(); g.ellipse(3, rad * .22 + 4, rad * .98, rad * .86, 0, 0, 7); g.fill();
-    var col = lay > .5 ? mixGray(t.color, .65) : t.color;
-    g.lineWidth = 4.5; g.strokeStyle = player ? '#efd9a0' : npc ? '#f0e6c8' : '#241008'; g.fillStyle = col;
-    if (npc) { var dr = rad * 1.12; g.beginPath(); g.moveTo(0, -dr); g.lineTo(dr, 0); g.lineTo(0, dr); g.lineTo(-dr, 0); g.closePath(); }
-    else if (player) { g.beginPath(); g.arc(0, 0, rad, 0, 7); }
-    else { var r2 = rad * .3; g.beginPath(); g.moveTo(-rad + r2, -rad); g.arcTo(rad, -rad, rad, rad, r2); g.arcTo(rad, rad, -rad, rad, r2); g.arcTo(-rad, rad, -rad, -rad, r2); g.arcTo(-rad, -rad, rad, -rad, r2); g.closePath(); }
-    g.fill(); g.stroke();
-    g.lineWidth = 2; g.strokeStyle = 'rgba(0,0,0,.35)'; g.beginPath();
-    if (npc) { var d2 = rad * .85; g.moveTo(0, -d2); g.lineTo(d2, 0); g.lineTo(0, d2); g.lineTo(-d2, 0); g.closePath(); } else if (player) g.arc(0, 0, rad * .8, 0, 7); else g.rect(-rad * .78, -rad * .78, rad * 1.56, rad * 1.56); g.stroke();
-    var gl2 = g.createLinearGradient(0, -rad, 0, rad); gl2.addColorStop(0, 'rgba(255,255,255,.22)'); gl2.addColorStop(.5, 'rgba(255,255,255,0)');
-    g.fillStyle = gl2; g.beginPath(); if (npc) { g.moveTo(0, -rad * 1.12); g.lineTo(rad * 1.12, 0); g.lineTo(0, rad * 1.12); g.lineTo(-rad * 1.12, 0); g.closePath(); } else if (player) g.arc(0, 0, rad, 0, 7); else g.rect(-rad, -rad, rad * 2, rad * 2); g.fill();
+    g.fillStyle = 'rgba(30,20,8,.3)'; g.beginPath(); g.ellipse(3, rad * .86, rad * 1.04, rad * .5, 0, 0, 7); g.fill();
+    var col = lay > .5 ? mixGray(t.color, .65) : t.color, rim = root.RFFig.border[t.kind];
+    /* Spielfigur: Sockel (Kreis = Spieler, Raute = NPC, Quadrat = Gegner) in Randfarbe, darauf die Figur */
+    var baseY = rad * .62, edge = lay > .5 ? mixGray(rim, .5) : rim;
+    function shape(k, dy) {
+      var w = rad * k, ht = rad * k * .46, cyb = baseY + (dy || 0);
+      g.beginPath();
+      if (npc) { w *= 1.14; ht *= 1.14; g.moveTo(0, cyb - ht); g.lineTo(w, cyb); g.lineTo(0, cyb + ht); g.lineTo(-w, cyb); g.closePath(); }
+      else if (player) g.ellipse(0, cyb, w, ht, 0, 0, 7);
+      else { var c = ht * .3; w *= .94; g.moveTo(-w + c, cyb - ht); g.arcTo(w, cyb - ht, w, cyb + ht, c); g.arcTo(w, cyb + ht, -w, cyb + ht, c); g.arcTo(-w, cyb + ht, -w, cyb - ht, c); g.arcTo(-w, cyb - ht, w, cyb - ht, c); g.closePath(); }
+    }
+    g.lineJoin = 'round';
+    shape(1, rad * .18); g.fillStyle = edge; g.fill(); g.fillStyle = 'rgba(0,0,0,.35)'; g.fill(); g.lineWidth = 3; g.strokeStyle = 'rgba(20,10,4,.85)'; g.stroke();
+    shape(1); g.fillStyle = edge; g.fill(); g.stroke();
+    shape(.74); g.fillStyle = col; g.fill(); g.lineWidth = 1.5; g.stroke();
+    g.save(); g.translate(0, baseY - rad * 2.4 * .36 + rad * .06); if (lay > .5) g.globalAlpha *= .7; root.RFFig.draw(g, root.RFFig.keyFor(t), rad * 2.4); g.restore();
     if (lay < .5) {
-      var lbl = M.tokenLabel(t);
-      g.font = '700 ' + Math.round(rad * (lbl.length > 2 ? .62 : .8)) + 'px "Avenir Next Condensed","DIN Condensed","Arial Narrow",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.lineWidth = 4; g.strokeStyle = 'rgba(20,12,4,.6)'; g.strokeText(lbl, 0, 2); g.fillStyle = '#fbf4de'; g.fillText(lbl, 0, 2);
+      /* Kürzel als kleines Schild vorne am Sockel */
+      var lbl = M.tokenLabel(t), fs = Math.min(22, Math.max(12, rad * .4));
+      g.font = '700 ' + Math.round(fs) + 'px "Avenir Next Condensed","DIN Condensed","Arial Narrow",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      var tw = g.measureText(lbl).width + 10, y = baseY + rad * .46;
+      g.fillStyle = 'rgba(22,14,6,.92)'; g.strokeStyle = rim; g.lineWidth = 2;
+      g.beginPath(); if (g.roundRect) g.roundRect(-tw / 2, y - fs * .55, tw, fs * 1.1, 6); else g.rect(-tw / 2, y - fs * .55, tw, fs * 1.1); g.fill(); g.stroke();
+      g.fillStyle = '#fff'; g.fillText(lbl, 0, y + 1);
     } else {
       g.strokeStyle = 'rgba(30,18,8,.85)'; g.lineWidth = 6; g.beginPath(); g.moveTo(-rad * .5, -rad * .5); g.lineTo(rad * .5, rad * .5); g.moveTo(rad * .5, -rad * .5); g.lineTo(-rad * .5, rad * .5); g.stroke();
     }
     g.restore();
     if (isSel) { g.save(); g.translate(cx, cy); g.strokeStyle = SPARK; g.lineWidth = 3.5; g.setLineDash([9, 7]); g.lineDashOffset = -st.time / 60; g.beginPath(); g.arc(0, 0, rad + 9, 0, 7); g.stroke(); g.restore(); }
     if (t.conds.length && lay < .5) { /* Zustands-Marken */
-      var n = Math.min(t.conds.length, 4), w = 20, gap = 3, tot = n * w + (n - 1) * gap, bx = cx - tot / 2, by = cy + rad + 4;
+      var n = Math.min(t.conds.length, 4), w = 20, gap = 3, tot = n * w + (n - 1) * gap, bx = cx - tot / 2, by = cy + rad * 1.2 + 2;
       g.save(); g.font = '700 12px "Avenir Next Condensed","Arial Narrow",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
       for (var i = 0; i < n; i++) {
         var c = t.conds[i], ex = c.r === 0;

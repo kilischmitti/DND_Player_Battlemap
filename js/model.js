@@ -167,6 +167,7 @@
         moveLeft: t.moveLeft === null || t.moveLeft === undefined ? null : +t.moveLeft,
         face: isFinite(t.face) && t.face !== null ? +t.face : 90, look: t.look === 'around' || t.look === 'line' ? t.look : 'normal',
         veh: typeof t.veh === 'string' ? t.veh : undefined,
+        fig: typeof t.fig === 'string' ? t.fig.slice(0, 20) : '',
         weapon: WEAPONS.some(function (w) { return w.key === t.weapon; }) ? t.weapon : 'schwert', reach: t.reach > 0 ? +t.reach : 0,
         rweapon: RANGED.some(function (w) { return w.key === t.rweapon; }) ? t.rweapon : 'kurzbogen', rrange: t.rrange > 0 ? +t.rrange : 0, rmax: t.rmax > 0 ? +t.rmax : 0
       };
@@ -434,7 +435,7 @@
     return {
       id: uid(), lv: s.lv | 0, kind: kind, name: (kind === 'player' ? 'Spieler ' : kind === 'npc' ? 'NPC ' : 'Gegner ') + s.counters[kind], abbr: '', hidden: false,
       color: color || cols[(s.counters[kind] - 1) % cols.length], size: 1, x: x, y: y,
-      speed: 6, initMod: 0, init: null, dead: false, conds: [], moveLeft: null, weapon: 'schwert', reach: 1.5, rweapon: 'kurzbogen', rrange: 0, rmax: 0
+      speed: 6, fig: '', initMod: 0, init: null, dead: false, conds: [], moveLeft: null, weapon: 'schwert', reach: 1.5, rweapon: 'kurzbogen', rrange: 0, rmax: 0
     };
   }
 
