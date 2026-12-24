@@ -808,17 +808,21 @@
         if (hidden) g.globalAlpha = .38;
         drawBridge(g, o.z || 1, o.w || 1, o.v, hidden || o.up); g.restore(); continue;
       }
-      if (o.t === 'treppe' && s.levels && typeof o.to === 'number' && o.to >= 0 && !st.playerView) { /* Zielebene als Plakette */
-        var bf = M.fp(o), bx = (o.x + bf.w / 2) * C, by = (o.y + bf.h / 2) * C, lab = '→ ' + (s.levels[o.to] ? s.levels[o.to].name : '?');
-        g.save(); g.font = '700 ' + Math.round(C * .2) + 'px "Avenir Next Condensed","Arial Narrow",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        var tw = g.measureText(lab).width + C * .2; g.fillStyle = 'rgba(28,20,9,.82)'; g.fillRect(bx - tw / 2, by - C * .15, tw, C * .3); g.fillStyle = '#f2e4c0'; g.fillText(lab, bx, by + 1); g.restore();
-      }
       if (M.isSecret(o)) { root.RFWelt.secret(g, o, st.playerView); continue; }
       var f = M.fp(o), oz = M.isSquare(o.t) ? (o.z || 1) : 1, mv = o.id && st.fx && st.fx['obj:' + o.id]; g.save(); g.translate(((mv ? mv.px : o.x) + f.w / 2) * C, ((mv ? mv.py : o.y) + f.h / 2) * C);
       if (o.t === 'treppe') { g.scale(C, C); g.rotate((o.r || 0) * Math.PI / 2); drawStairs(g, o.z || 1, o.w || 1); }
       else { g.scale(C * oz, C * oz); drawObject(g, o.t, o.r, o.t === 'tuer' ? !o.closed : o.v); }
       g.restore();
     }
+    /* Zielebene der Treppen als Plakette unter der Treppe, erst nach allen Objekten, damit nichts sie verdeckt */
+    if (s.levels && !st.playerView) s.objects.forEach(function (o) {
+      if (o.t !== 'treppe' || typeof o.to !== 'number' || o.to < 0) return;
+      var bf = M.fp(o), lab = '→ ' + (s.levels[o.to] ? s.levels[o.to].name : '?'), bx = (o.x + bf.w / 2) * C;
+      var by = o.y + bf.h < s.rows ? (o.y + bf.h) * C + C * .18 : o.y * C - C * .18; /* am unteren Kartenrand darüber */
+      g.save(); g.font = '700 ' + Math.round(C * .22) + 'px "Avenir Next Condensed","Arial Narrow",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      var tw = g.measureText(lab).width + C * .2; bx = Math.max(tw / 2, Math.min(s.cols * C - tw / 2, bx));
+      g.fillStyle = 'rgba(28,20,9,.85)'; g.fillRect(bx - tw / 2, by - C * .16, tw, C * .32); g.fillStyle = '#f2e4c0'; g.fillText(lab, bx, by + 1); g.restore();
+    });
     root.RFWelt.fire(g, s, st.time);
     root.RFWelt.dark(g, s, st.time);
     root.RFWetter.draw(g, s, st.time, { x0: x0, y0: y0, x1: x1, y1: y1 });

@@ -282,10 +282,11 @@
       top.appendChild(h('button', { class: 'btn icon-only', id: 'redoBtn', 'aria-label': 'Wiederholen', disabled: !S.redo.length, onclick: redo }, icon('redo')));
     }
     top.appendChild(h('button', { class: 'btn icon-only', 'aria-label': 'Einstellungen der Karte', onclick: openSettings }, icon('gear')));
-    top.appendChild(h('button', { class: 'btn' + (window.RFOnline.role ? ' online-on' : ''), id: 'onlineBtn', 'aria-label': 'Online-Modus', onclick: openOnline }, icon('link', 20), h('span', { class: 'plabel' }, 'Online')));
+    top.appendChild(h('button', { class: 'btn' + (window.RFOnline.state === 'verbunden' ? ' online-on' : ''), id: 'onlineBtn', 'aria-label': 'Online-Modus', onclick: openOnline }, icon('link', 20), h('span', { class: 'plabel' }, netLabel())));
     top.appendChild(h('button', { class: 'btn', id: 'presBtn', 'aria-label': 'Spieleransicht: Menüs und Nebel für die Spieler ausblenden', onclick: function () { setPres(true); } }, icon('pres', 20), h('span', { class: 'plabel' }, 'Spieleransicht')));
   }
 
+  function netLabel() { var o = window.RFOnline; return !o.role || o.state === 'verbunden' ? 'Online' : o.role === 'host' && o.state === 'wartet' ? 'Wartet' : 'Getrennt'; }
   var TOOLS = [['brush', 'Pinsel'], ['fill', 'Füllen'], ['erase', 'Radierer'], ['rect', 'Rechteck'], ['object', 'Objekte'], ['token', 'Figuren'], ['start', 'Start'], ['bg', 'Bild'], ['hand', 'Hand']];
   var FOG_TOOLS = [['reveal', 'Aufdecken'], ['dim', 'Schemenhaft'], ['known', 'Bekannt'], ['cover', 'Verdecken'], ['rectfog', 'Rechteck'], ['foe', 'Gegner'], ['hand', 'Hand']];
   var TOOL_ICON = { erase: 'eraser', bg: 'image', reveal: 'eye', dim: 'eye', known: 'map', cover: 'eyeoff', rectfog: 'rect', foe: 'skull', start: 'flag' };
@@ -364,7 +365,7 @@
     var wx = btn('pvWx', 'eye', 'Tageszeit und Wetter', false, openWeather, 'Wetter');
     wx.firstChild.outerHTML = '<span class="wxi">' + window.RFWetter.icon(s.weather === 'klar' ? s.time : s.weather, 30, s.moon) + '</span>';
     if (!S.guest) bar.appendChild(wx);
-    if (window.RFOnline.role) bar.appendChild(btn('pvOnline', 'link', 'Online-Verbindung', window.RFOnline.state === 'verbunden', openOnline, window.RFOnline.state === 'verbunden' ? 'Online' : 'Getrennt'));
+    if (window.RFOnline.role) bar.appendChild(btn('pvOnline', 'link', 'Online-Verbindung', window.RFOnline.state === 'verbunden', openOnline, netLabel()));
     if (ex && !S.guest) {
       bar.appendChild(h('i', { class: 'pvsep' }));
       if (!s.fog.on) bar.appendChild(btn('pvFogOn', 'eyeoff', 'Nebel aktivieren', false, function () { s.fog.on = true; s.fog.v++; touch(); renderFogFab(); invalidate(); }, 'Nebel an'));
