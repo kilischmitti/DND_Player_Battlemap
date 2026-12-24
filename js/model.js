@@ -63,11 +63,11 @@
     { key: 'ruine', name: 'Ruine' }, { key: 'zaun', name: 'Zaun' }, { key: 'kisten', name: 'Kisten' }, { key: 'amboss', name: 'Amboss' }, { key: 'kessel', name: 'Kessel' },
     { key: 'tanne', name: 'Schneetanne' }, { key: 'busch', name: 'Busch' }, { key: 'stumpf', name: 'Baumstumpf' }, { key: 'kristall', name: 'Kristalle' },
     { key: 'holzstapel', name: 'Holzstapel' }, { key: 'hackklotz', name: 'Hackklotz' }, { key: 'heuballen', name: 'Heuballen' }, { key: 'saecke', name: 'Säcke' }, { key: 'bank', name: 'Bank' }, { key: 'stuhl', name: 'Stuhl' }, { key: 'schrank', name: 'Schrank' },
-    { key: 'waffenstaender', name: 'Waffenständer' }, { key: 'fackel', name: 'Fackel' }, { key: 'laterne', name: 'Laterne' }, { key: 'anker', name: 'Anker' }, { key: 'netz', name: 'Fischernetz' }, { key: 'kaefig', name: 'Käfig' }, { key: 'sarg', name: 'Sarg' }, { key: 'leiter', name: 'Leiter' },
+    { key: 'waffenstaender', name: 'Waffenständer' }, { key: 'fackel', name: 'Fackel' }, { key: 'falle', name: 'Falle' }, { key: 'geheimtuer', name: 'Geheimtür' }, { key: 'laterne', name: 'Laterne' }, { key: 'anker', name: 'Anker' }, { key: 'netz', name: 'Fischernetz' }, { key: 'kaefig', name: 'Käfig' }, { key: 'sarg', name: 'Sarg' }, { key: 'leiter', name: 'Leiter' },
     { key: 'pilze', name: 'Pilze' }, { key: 'grabstein', name: 'Grabstein' }, { key: 'skelett', name: 'Skelett' }
   ];
   var CATS = [
-    { key: 'bau', name: 'Gebäude', objs: ['tuer', 'treppe', 'bruecke', 'saeule', 'ruine', 'zaun'] },
+    { key: 'bau', name: 'Gebäude', objs: ['tuer', 'geheimtuer', 'falle', 'treppe', 'bruecke', 'saeule', 'ruine', 'zaun'] },
     { key: 'raum', name: 'Einrichtung', objs: ['tisch', 'bett', 'truhe', 'fass', 'kisten', 'regal', 'thron', 'altar', 'statue', 'spiegel', 'gemaelde', 'feuer', 'kessel', 'amboss', 'bank', 'stuhl', 'schrank', 'saecke', 'waffenstaender', 'fackel', 'laterne', 'kaefig', 'sarg', 'leiter'] },
     { key: 'natur', name: 'Draußen', objs: ['baum', 'tanne', 'busch', 'stumpf', 'fels', 'kristall', 'pilze', 'brunnen', 'grabstein', 'skelett', 'holzstapel', 'hackklotz', 'heuballen'] },
     { key: 'reise', name: 'Lager und Wege', objs: ['kutsche', 'karren', 'schlitten', 'boot', 'zelt', 'marktstand', 'wegweiser', 'anker', 'netz'] }
@@ -100,14 +100,14 @@
       m: 1.5, diag: 2, grid: true, slowF: 2, slowOff: [], sight: { ver: 2, on: true, angle: 90, keep: 'open', n: 6, d: 10, r: 15, l: 18 }, lv: 0, levels: null, /* Ebenen: levels = [{ name, data }], data nur für inaktive Ebenen */
       terrain: new Uint8Array(cols * rows), objects: [], tokens: [],
       combat: { active: false, round: 1, turnId: null, start: null },
-      counters: { player: 0, enemy: 0, npc: 0 }, starts: [], marks: [], updated: Date.now(),
+      counters: { player: 0, enemy: 0, npc: 0 }, starts: [], marks: [], zones: [], dark: false, updated: Date.now(),
       fog: { on: true, r: new Uint8Array(cols * rows), v: 0 }, /* r: 1 = aufgedeckt, 2 = schemenhaft (Gelände halbtransparent sichtbar, Gegner verborgen), 3 = bekannt (flache Graustufenkarte aus Erzählungen), 0 = verdeckt */
       bg: null /* Hintergrundbild: { imgId, w, h, x, y, s, op, on } */
     };
   }
 
   /* Speicherformat: Gelände als Ziffernfolge, alles andere als einfache Objekte. */
-  var LV_KEYS = ['terrain', 'objects', 'fog', 'starts', 'bg', 'marks'];
+  var LV_KEYS = ['terrain', 'objects', 'fog', 'starts', 'bg', 'marks', 'zones', 'dark'];
   function serialize(s) {
     var out = serializeOne(s);
     if (s.levels) {
@@ -126,10 +126,10 @@
     return {
       id: s.id, name: s.name, cols: s.cols, rows: s.rows, m: s.m, diag: s.diag, grid: s.grid,
       terrain: Array.prototype.map.call(s.terrain, function (v) { return v.toString(36); }).join(''), /* Basis 36: Ziffern und Buchstaben */
-      objects: s.objects.map(function (o) { var q = { x: o.x, y: o.y, t: o.t, r: o.r || 0, z: o.z || 1 }; if (o.id) q.id = o.id; if (o.burn) q.burn = { r: o.burn.r, t: o.burn.t }; if (o.speed) q.speed = o.speed; if (o.closed) q.closed = true; if (o.t === 'treppe' && (o.w || 1) > 1) q.w = o.w; if (o.t === 'treppe' && typeof o.to === 'number' && o.to >= 0) q.to = o.to; if (o.v) q.v = o.v; if (o.t === 'bruecke') { q.up = !!o.up; if ((o.w || 1) > 1) q.w = o.w; } return q; }),
+      objects: s.objects.map(function (o) { var q = { x: o.x, y: o.y, t: o.t, r: o.r || 0, z: o.z || 1 }; if (o.id) q.id = o.id; if (o.burn) q.burn = { r: o.burn.r, t: o.burn.t }; if (o.speed) q.speed = o.speed; if (o.known) q.known = true; if (o.open) q.open = true; if (o.under) q.under = o.under; if (o.closed) q.closed = true; if (o.t === 'treppe' && (o.w || 1) > 1) q.w = o.w; if (o.t === 'treppe' && typeof o.to === 'number' && o.to >= 0) q.to = o.to; if (o.v) q.v = o.v; if (o.t === 'bruecke') { q.up = !!o.up; if ((o.w || 1) > 1) q.w = o.w; } return q; }),
       tokens: s.tokens.map(function (t) { return JSON.parse(JSON.stringify(t)); }),
       combat: { active: !!s.combat.active, round: s.combat.round, turnId: s.combat.turnId, start: s.combat.start },
-      counters: { player: s.counters.player, enemy: s.counters.enemy, npc: s.counters.npc | 0 }, starts: s.starts.map(function (p) { return { x: p.x, y: p.y }; }), updated: s.updated, marks: JSON.parse(JSON.stringify(s.marks || [])),
+      counters: { player: s.counters.player, enemy: s.counters.enemy, npc: s.counters.npc | 0 }, starts: s.starts.map(function (p) { return { x: p.x, y: p.y }; }), updated: s.updated, marks: JSON.parse(JSON.stringify(s.marks || [])), zones: JSON.parse(JSON.stringify(s.zones || [])), dark: !!s.dark,
       fog: { on: !!s.fog.on, r: Array.prototype.join.call(s.fog.r, ''), seen: s.fog.seen ? Array.prototype.join.call(s.fog.seen, '') : '' },
       slowF: s.slowF, slowOff: s.slowOff.slice(), sight: JSON.parse(JSON.stringify(s.sight)),
       bg: s.bg ? { imgId: s.bg.imgId, w: s.bg.w, h: s.bg.h, x: s.bg.x, y: s.bg.y, s: s.bg.s, op: s.bg.op, on: s.bg.on !== false } : null
@@ -156,7 +156,7 @@
     }
     s.objects = (d.objects || []).filter(function (o) {
       return o && o.x >= 0 && o.y >= 0 && o.x < cols && o.y < rows && OBJECTS.some(function (k) { return k.key === o.t; });
-    }).map(function (o) { return { x: o.x | 0, y: o.y | 0, t: o.t, r: (o.r | 0) & 3, z: sizeFor(o.t, o.z), w: isLong(o.t) ? clamp(o.w | 0 || 1, 1, 2) : 1, v: variantOf(o.t, o.v), up: o.t === 'bruecke' && !!o.up, to: (o.t === 'treppe' && typeof o.to === 'number' && o.to >= 0) ? o.to | 0 : null, closed: o.t === 'tuer' && !!o.closed, id: typeof o.id === 'string' ? o.id : undefined, burn: o.burn ? { r: o.burn.r === null || o.burn.r === undefined ? null : +o.burn.r, t: +o.burn.t || 0 } : undefined, speed: o.speed ? clamp(o.speed | 0, 1, 60) : undefined }; });
+    }).map(function (o) { return { x: o.x | 0, y: o.y | 0, t: o.t, r: (o.r | 0) & 3, z: sizeFor(o.t, o.z), w: isLong(o.t) ? clamp(o.w | 0 || 1, 1, 2) : 1, v: variantOf(o.t, o.v), up: o.t === 'bruecke' && !!o.up, to: (o.t === 'treppe' && typeof o.to === 'number' && o.to >= 0) ? o.to | 0 : null, closed: o.t === 'tuer' && !!o.closed, id: typeof o.id === 'string' ? o.id : undefined, burn: o.burn ? { r: o.burn.r === null || o.burn.r === undefined ? null : +o.burn.r, t: +o.burn.t || 0 } : undefined, speed: o.speed ? clamp(o.speed | 0, 1, 60) : undefined, known: o.known ? true : undefined, open: o.open ? true : undefined, under: o.under > 0 ? o.under | 0 : undefined }; });
     s.tokens = (d.tokens || []).map(function (t) {
       return {
         id: t.id || uid(), lv: t.lv | 0, kind: t.kind === 'enemy' ? 'enemy' : t.kind === 'npc' ? 'npc' : 'player', hidden: !!t.hidden, name: String(t.name || 'Figur'),
@@ -167,7 +167,7 @@
         moveLeft: t.moveLeft === null || t.moveLeft === undefined ? null : +t.moveLeft,
         face: isFinite(t.face) && t.face !== null ? +t.face : 90, look: t.look === 'around' || t.look === 'line' ? t.look : 'normal',
         veh: typeof t.veh === 'string' ? t.veh : undefined,
-        fig: typeof t.fig === 'string' ? t.fig.slice(0, 20) : '',
+        fig: typeof t.fig === 'string' ? t.fig.slice(0, 20) : '', race: typeof t.race === 'string' ? t.race.slice(0, 20) : '', dv: t.dv > 0 ? +t.dv : 0, torch: !!t.torch, conc: typeof t.conc === 'string' ? t.conc : undefined,
         weapon: WEAPONS.some(function (w) { return w.key === t.weapon; }) ? t.weapon : 'schwert', reach: t.reach > 0 ? +t.reach : 0,
         rweapon: RANGED.some(function (w) { return w.key === t.rweapon; }) ? t.rweapon : 'kurzbogen', rrange: t.rrange > 0 ? +t.rrange : 0, rmax: t.rmax > 0 ? +t.rmax : 0
       };
@@ -177,6 +177,8 @@
     s.counters = { player: (d.counters && d.counters.player) | 0, enemy: (d.counters && d.counters.enemy) | 0, npc: (d.counters && d.counters.npc) | 0 };
     s.starts = (d.starts || []).filter(function (p) { return p && p.x >= 0 && p.y >= 0 && p.x < cols && p.y < rows; }).map(function (p) { return { x: p.x | 0, y: p.y | 0 }; });
     s.updated = d.updated || Date.now();
+    s.dark = !!d.dark;
+    s.zones = (d.zones || []).filter(function (z) { return z && Array.isArray(z.cells); }).map(function (z) { return { id: String(z.id), by: String(z.by), type: z.type === 'nebel' ? 'nebel' : 'effekt', kind: String(z.kind), cells: z.cells.filter(function (c) { return c[0] >= 0 && c[1] >= 0 && c[0] < cols && c[1] < rows; }) }; });
     s.marks = (d.marks || []).filter(function (m) { return m && m.x >= 0 && m.y >= 0 && m.x < cols && m.y < rows && typeof m.k === 'string'; }).map(function (m) { var q = { x: m.x | 0, y: m.y | 0, k: m.k }; if (m.k === 'brand') { q.r = m.r === null || m.r === undefined ? null : +m.r; q.t = +m.t || 0; } return q; });
     if (d.fog) {
       s.fog.on = !!d.fog.on;
@@ -192,7 +194,7 @@
       s.levels = d.levels.slice(0, 8).map(function (l, i) {
         var nm = String((l && l.name) || ('Ebene ' + (i + 1))).slice(0, 24), data = null;
         if (l && l.data) {
-          var ts = deserialize({ sight: d.sight, name: nm, cols: cols, rows: rows, m: s.m, terrain: l.data.terrain, objects: l.data.objects, fog: l.data.fog, starts: l.data.starts, bg: l.data.bg, marks: l.data.marks });
+          var ts = deserialize({ sight: d.sight, name: nm, cols: cols, rows: rows, m: s.m, terrain: l.data.terrain, objects: l.data.objects, fog: l.data.fog, starts: l.data.starts, bg: l.data.bg, marks: l.data.marks, zones: l.data.zones, dark: l.data.dark });
           data = {}; LV_KEYS.forEach(function (k) { data[k] = ts[k]; });
         }
         return { name: nm, over: !!(l && l.over), data: data };
@@ -219,7 +221,7 @@
     if (!c || c.o !== s.objects || c.v !== s.dv || c.n !== s.objects.length || c.cols !== s.cols) {
       c = s._dc = { o: s.objects, v: s.dv, n: s.objects.length, cols: s.cols, set: {}, br: {}, door: {} };
       s.objects.forEach(function (o) {
-        if (o.t === 'tuer' && o.closed) { c.set[o.y * s.cols + o.x] = 1; c.door[o.y * s.cols + o.x] = 1; }
+        if ((o.t === 'tuer' && o.closed) || (o.t === 'geheimtuer' && !o.open)) { c.set[o.y * s.cols + o.x] = 1; c.door[o.y * s.cols + o.x] = 1; }
         if (o.t !== 'bruecke' || (!o.up && o.v !== 'haenge')) return; /* magische/Baum-Brücke, die noch nicht da ist: Gelände gilt */
         var f = fp(o);
         for (var j = 0; j < f.h; j++) for (var i = 0; i < f.w; i++) (o.up ? c.br : c.set)[(o.y + j) * s.cols + o.x + i] = 1;
@@ -275,6 +277,7 @@
     var o = s.sight, m = s.m, ox = t.x + t.size / 2, oy = t.y + t.size / 2;
     var face = (t.face === undefined ? 90 : t.face) * Math.PI / 180, half = o.angle * Math.PI / 360;
     var max = Math.max(o.d, t.look === 'around' ? o.r : 0, t.look === 'line' ? o.l : 0) / m, R = Math.ceil(max) + t.size;
+    var lm = s.dark ? lightMap(s) : null, fz = fogCells(s), dv = +t.dv || 0;
     for (var y = Math.max(0, Math.floor(oy - R)); y <= Math.min(s.rows - 1, Math.ceil(oy + R)); y++) {
       for (var x = Math.max(0, Math.floor(ox - R)); x <= Math.min(s.cols - 1, Math.ceil(ox + R)); x++) {
         var dx = x + .5 - ox, dy = y + .5 - oy, dist = Math.hypot(dx, dy) * m, i = y * s.cols + x, v = 0;
@@ -287,6 +290,9 @@
         }
         if (!v || (out[i] && out[i] <= v)) continue;
         if (!lineClear(s, ox, oy, x + .5, y + .5)) continue;
+        var near = Math.max(Math.abs(dx), Math.abs(dy)) <= t.size / 2 + 1;
+        if (lm && !lm[i] && !(dist <= dv + .01) && !(Math.max(Math.abs(dx), Math.abs(dy)) <= t.size / 2)) continue; /* dunkel und außerhalb der Dunkelsicht */
+        if (!near && throughFog(s, fz, ox, oy, x + .5, y + .5)) continue;
         out[i] = v;
       }
     }
@@ -301,7 +307,7 @@
     for (i = 0; i < N; i++) {
       if (vis[i] === 1) f.seen[i] = 1; else if (vis[i] === 2 && !f.seen[i]) f.seen[i] = 2; /* 1 scharf gesehen, 2 nur schemenhaft */
       var r = f.r[i];
-      var open = s.sight.keep === 'open';
+      var open = s.sight.keep === 'open' && !s.dark;
       eff[i] = (vis[i] === 1 || r === 1 || (open && f.seen[i] === 1)) ? 1 : (vis[i] === 2 || r === 2 || (open && f.seen[i] === 2)) ? 2 : (f.seen[i] === 1 || r === 3) ? 3 : 0;
       if (!changed && eff[i] !== had[i]) changed = true;
     }
@@ -365,6 +371,7 @@
     var w = isLong(type) ? clamp(width | 0 || 1, 1, 2) : 1, f = fp({ t: type, r: rot & 3, z: z, w: w });
     x = Math.min(x, s.cols - f.w); y = Math.min(y, s.rows - f.h); /* Fußabdruck bleibt auf der Karte */
     var i = objectIndexAt(s, x, y);
+    if (type === 'geheimtuer' && wallT(terrainAt(s, x, y))) { var under = terrainAt(s, x, y); s.terrain[idx(s, x, y)] = 1; if (i >= 0) s.objects.splice(i, 1); s.objects.push({ x: x, y: y, t: type, r: rot & 3, z: 1, w: 1, under: under }); s.dv = (s.dv | 0) + 1; return true; }
     if (i >= 0) {
       var o = s.objects[i];
       if (o.t === type && o.r === (rot & 3) && (o.z || 1) === z && (o.w || 1) === w && (o.to === undefined ? null : o.to) === tt && o.v === vr && o.x === x && o.y === y) return false;
@@ -435,7 +442,7 @@
     return {
       id: uid(), lv: s.lv | 0, kind: kind, name: (kind === 'player' ? 'Spieler ' : kind === 'npc' ? 'NPC ' : 'Gegner ') + s.counters[kind], abbr: '', hidden: false,
       color: color || cols[(s.counters[kind] - 1) % cols.length], size: 1, x: x, y: y,
-      speed: 6, fig: '', initMod: 0, init: null, dead: false, conds: [], moveLeft: null, weapon: 'schwert', reach: 1.5, rweapon: 'kurzbogen', rrange: 0, rmax: 0
+      speed: 6, fig: '', race: '', dv: 0, torch: false, initMod: 0, init: null, dead: false, conds: [], moveLeft: null, weapon: 'schwert', reach: 1.5, rweapon: 'kurzbogen', rrange: 0, rmax: 0
     };
   }
 
@@ -872,9 +879,103 @@
     });
   }
 
+  /* ---------- Licht und Dunkelheit (Radien nach SRD 5.2.1: Fackel 6+6 m, abdeckbare Laterne 9+9 m; Feuerstellen wie Fackel) ---------- */
+  var LIGHTS = { fackel: [6, 6], laterne: [9, 9], feuer: [6, 6] };
+  function lightSources(s) {
+    var out = [];
+    s.objects.forEach(function (o) { var r = LIGHTS[o.t] || (o.burn ? LIGHTS.fackel : null); if (r) { var f = fp(o); out.push([o.x + f.w / 2, o.y + f.h / 2, r[0], r[1]]); } });
+    (s.marks || []).forEach(function (m) { if (m.k === 'brand') out.push([m.x + .5, m.y + .5, 6, 6]); });
+    s.tokens.forEach(function (t) { if (t.torch && !t.dead && (t.lv | 0) === (s.lv | 0)) out.push([t.x + t.size / 2, t.y + t.size / 2, 6, 6]); });
+    return out;
+  }
+  function fogCells(s) { /* Nebelwolken: Feld -> 1 */
+    var set = {}; (s.zones || []).forEach(function (z) { if (z.type !== 'nebel') return; z.cells.forEach(function (c) { set[c[1] * s.cols + c[0]] = 1; }); }); return set;
+  }
+  function throughFog(s, set, x0, y0, x1, y1) {
+    var tx = Math.floor(x1), ty = Math.floor(y1), sx = Math.floor(x0), sy = Math.floor(y0), n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / .2);
+    for (var k = 1; k < n; k++) { var cx = Math.floor(x0 + (x1 - x0) * k / n), cy = Math.floor(y0 + (y1 - y0) * k / n); if ((cx === tx && cy === ty) || (cx === sx && cy === sy)) continue; if (set[cy * s.cols + cx]) return true; }
+    return false;
+  }
+  /* 0 dunkel, 1 dämmrig, 2 hell je Feld */
+  function lightMap(s) {
+    var src = lightSources(s), key = s.cols + 'x' + s.rows + ':' + (s.dv | 0) + ':' + s.objects.length + ':' + src.join(';');
+    if (s._light && s._light.key === key && s._light.t === s.terrain) return s._light.map;
+    var map = new Uint8Array(s.cols * s.rows);
+    src.forEach(function (l) {
+      var R = Math.ceil((l[2] + l[3]) / s.m) + 1;
+      for (var y = Math.max(0, Math.floor(l[1] - R)); y <= Math.min(s.rows - 1, Math.ceil(l[1] + R)); y++) for (var x = Math.max(0, Math.floor(l[0] - R)); x <= Math.min(s.cols - 1, Math.ceil(l[0] + R)); x++) {
+        var d = Math.hypot(x + .5 - l[0], y + .5 - l[1]) * s.m, v = d <= l[2] + .01 ? 2 : d <= l[2] + l[3] + .01 ? 1 : 0, i = y * s.cols + x;
+        if (v > map[i] && lineClear(s, l[0], l[1], x + .5, y + .5)) map[i] = v;
+      }
+    });
+    s._light = { key: key, t: s.terrain, map: map }; return map;
+  }
+
+  /* ---------- Fallen und Geheimtüren ---------- */
+  function isSecret(o) { return o.t === 'falle' || o.t === 'geheimtuer'; }
+  function secretAt(s, x, y) { var i = objectIndexAt(s, x, y); return i >= 0 && isSecret(s.objects[i]) ? s.objects[i] : null; }
+  /* Unentdeckt: verstecken/aufdecken. Aufgedeckte Geheimtür: auf/zu. */
+  function toggleSecret(s, o) { if (!o.known) o.known = true; else if (o.t === 'geheimtuer') o.open = !o.open; else o.known = false; s.dv = (s.dv | 0) + 1; }
+  function trapOnPath(s, path) { for (var i = 0; i < path.length; i++) { var o = secretAt(s, path[i][0], path[i][1]); if (o && o.t === 'falle' && !o.known) return i; } return -1; }
+
+  /* ---------- Bleibende Zauberflächen (Konzentration) ---------- */
+  function endZone(s, casterId) {
+    s.zones = (s.zones || []).filter(function (z) { return z.by !== casterId; });
+    var t = tokenById(s, casterId); if (t) delete t.conc; s.dv = (s.dv | 0) + 1;
+  }
+  function addZone(s, caster, type, kind, cells) {
+    endZone(s, caster.id); /* nur eine Konzentration je Figur */
+    var z = { id: uid(), by: caster.id, type: type, kind: kind, cells: cells }; s.zones.push(z); caster.conc = z.id; s.dv = (s.dv | 0) + 1; return z;
+  }
+  /* Tote, Bewusstlose, Kampfunfähige oder entfernte Zaubernde verlieren die Konzentration */
+  function pruneZones(s) {
+    var gone = (s.zones || []).filter(function (z) { var t = tokenById(s, z.by); return !t || t.dead || t.conds.some(function (c) { return c.k === 'Bewusstlos' || c.k === 'Kampfunfähig'; }); });
+    gone.forEach(function (z) { endZone(s, z.by); }); return gone.length > 0;
+  }
+
+  /* ---------- Gelegenheitsangriff: Gegner, deren Nahkampfreichweite der Weg verlässt ---------- */
+  function provokes(s, t, path) {
+    var out = [];
+    s.tokens.forEach(function (e) {
+      if (e.id === t.id || e.dead || (e.lv | 0) !== (s.lv | 0) || !((t.kind === 'player' && e.kind === 'enemy') || (t.kind === 'enemy' && e.kind === 'player'))) return;
+      if (e.conds.some(function (c) { return c.k === 'Bewusstlos' || c.k === 'Kampfunfähig' || c.k === 'Betäubt' || c.k === 'Gelähmt'; })) return;
+      var r = Math.max(1, Math.round(reachOf(e) / s.m));
+      function inReach(x, y) { var dx = Math.max(e.x - (x + t.size - 1), x - (e.x + e.size - 1), 0), dy = Math.max(e.y - (y + t.size - 1), y - (e.y + e.size - 1), 0); return Math.max(dx, dy) <= r; }
+      var was = inReach(t.x, t.y);
+      for (var i = 0; i < path.length; i++) { var is = inReach(path[i][0], path[i][1]); if (was && !is) { out.push(e); break; } was = is; }
+    });
+    return out;
+  }
+
+  /* ---------- Deckung: Linien von der besten Ecke des Angreifers zu den vier Ecken des Ziels ---------- */
+  var COVER_OBJ = ['saeule', 'baum', 'tanne', 'fels', 'statue', 'kisten', 'fass', 'tisch', 'regal', 'schrank', 'ruine', 'zaun', 'holzstapel', 'heuballen', 'altar', 'marktstand', 'kutsche', 'karren', 'brunnen', 'truhe', 'thron', 'saecke', 'bett'];
+  function cover(s, a, b) {
+    function inside(t, x, y) { return x >= t.x && y >= t.y && x < t.x + t.size && y < t.y + t.size; }
+    function blocked(x0, y0, x1, y1) {
+      var n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / .1), soft = false;
+      for (var k = 1; k < n; k++) {
+        var x = x0 + (x1 - x0) * k / n, y = y0 + (y1 - y0) * k / n, cx = Math.floor(x), cy = Math.floor(y);
+        if (inside(a, x, y) || inside(b, x, y)) continue;
+        if (opaque(s, cx, cy)) return 2;
+        var oi = objectIndexAt(s, cx, cy); if (oi >= 0 && COVER_OBJ.indexOf(s.objects[oi].t) >= 0) return 2;
+        if (s.tokens.some(function (t) { return t !== a && t !== b && !t.dead && (t.lv | 0) === (s.lv | 0) && inside(t, x, y); })) soft = true;
+      }
+      return soft ? 1 : 0;
+    }
+    function corners(t) { var e = .08; return [[t.x + e, t.y + e], [t.x + t.size - e, t.y + e], [t.x + e, t.y + t.size - e], [t.x + t.size - e, t.y + t.size - e]]; }
+    var best = null;
+    corners(a).forEach(function (p) {
+      var hard = 0, soft = 0; corners(b).forEach(function (q) { var v = blocked(p[0], p[1], q[0], q[1]); if (v === 2) hard++; if (v) soft++; });
+      /* Kreaturen allein geben höchstens halbe Deckung */
+      var lvl = hard >= 4 ? 3 : hard >= 3 ? 2 : soft >= 1 ? 1 : 0;
+      if (best === null || lvl < best) best = lvl;
+    });
+    return best; /* 0 keine, 1 halbe (+2), 2 dreiviertel (+5), 3 vollständig */
+  }
+
   /* ---------- Ebenen ---------- */
   function blankData(s) {
-    return { terrain: new Uint8Array(s.cols * s.rows), objects: [], fog: { on: s.fog.on, r: new Uint8Array(s.cols * s.rows), v: 0 }, starts: [], bg: null, marks: [] };
+    return { terrain: new Uint8Array(s.cols * s.rows), objects: [], fog: { on: s.fog.on, r: new Uint8Array(s.cols * s.rows), v: 0 }, starts: [], bg: null, marks: [], zones: [], dark: !!s.dark };
   }
   function switchLevel(s, i) {
     if (!s.levels || i === s.lv || i < 0 || i >= s.levels.length) return false;
@@ -940,7 +1041,7 @@
     CELL: CELL, TERRAIN: TERRAIN, WALL: WALL, CLIFF: CLIFF, OBJECTS: OBJECTS, CONDITIONS: CONDITIONS, TOKEN_COLORS: TOKEN_COLORS,
     uid: uid, clamp: clamp, newScene: newScene, serialize: serialize, deserialize: deserialize,
     switchLevel: switchLevel, addLevel: addLevel, removeLevel: removeLevel, stairsUnder: stairsUnder, takeStairs: takeStairs,
-    appendInit: appendInit, SLOW: SLOW, BRIDGES: BRIDGES, isSquare: isSquare, moveMult: moveMult, bridgeAt: bridgeAt, toggleBridge: toggleBridge, meleeDistance: meleeDistance, RANGED: RANGED, rangedOf: rangedOf, rangedCheck: rangedCheck, rangedZone: rangedZone, setSight: setSight, WEAPONS: WEAPONS, weaponOf: weaponOf, reachOf: reachOf, reachCells: reachCells, inReach: inReach, reachZone: reachZone, isBrittle: isBrittle, isThin: isThin, thinInfo: thinInfo, CATS: CATS, STATUES: STATUES, fellTree: fellTree, updateSight: updateSight, fogArr: fogArr,
+    appendInit: appendInit, SLOW: SLOW, BRIDGES: BRIDGES, isSquare: isSquare, moveMult: moveMult, bridgeAt: bridgeAt, toggleBridge: toggleBridge, meleeDistance: meleeDistance, RANGED: RANGED, rangedOf: rangedOf, rangedCheck: rangedCheck, rangedZone: rangedZone, setSight: setSight, WEAPONS: WEAPONS, weaponOf: weaponOf, reachOf: reachOf, LIGHTS: LIGHTS, lightMap: lightMap, fogCells: fogCells, isSecret: isSecret, secretAt: secretAt, toggleSecret: toggleSecret, trapOnPath: trapOnPath, endZone: endZone, addZone: addZone, pruneZones: pruneZones, provokes: provokes, cover: cover, reachCells: reachCells, inReach: inReach, reachZone: reachZone, isBrittle: isBrittle, isThin: isThin, thinInfo: thinInfo, CATS: CATS, STATUES: STATUES, fellTree: fellTree, updateSight: updateSight, fogArr: fogArr,
     idx: idx, inBounds: inBounds, terrainAt: terrainAt, isWall: isWall, doorAt: doorAt, diagFloor: diagFloor, isDiag: isDiag, wallT: wallT, fp: fp, windowDir: windowDir, toggleDoor: toggleDoor, DIAG0: DIAG0,
     setObject: setObject, removeObject: removeObject, objectIndexAt: objectIndexAt, setTerrain: setTerrain,
     floodFill: floodFill, fillRect: fillRect, resize: resize,

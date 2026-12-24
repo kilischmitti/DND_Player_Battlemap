@@ -110,3 +110,15 @@ Feuer brennt auf Holz, Gras, Wald und an brennbaren Objekten, geht nach 3 Kampfr
 ## Figuren
 
 Jede Figur ist eine selbst gezeichnete Spielfigur im Stil der Objekte (12 Klassen, Völker und Leute, Monster, Tiere) auf einem Sockel. Sockel und Rand: Spieler grün und rund, NPC blau als Raute, Gegner rot und eckig. Auswahl über „Bearbeiten“ oder beim Hinzufügen; „Automatisch“ richtet sich nach dem Namen.
+
+## Licht, Geheimnisse, Zauber und Kampfhinweise
+
+- Einstellungen → Licht → Dunkelheit (je Ebene). Licht: Fackel 6 m hell + 6 m dämmrig, Laterne 9 + 9 m, Feuer und Brände 6 + 6 m, Figuren mit Lichtquelle 6 + 6 m. Dunkelsicht je Figur unter „Bearbeiten“.
+- Falle und Geheimtür (Bauen → Gebäude): Spieler sehen sie erst, wenn der Spielleiter sie aufdeckt (außerhalb der Spieleransicht antippen). Läuft ein Spieler auf eine unentdeckte Falle, endet seine Bewegung dort.
+- Flächenzauber → „Bleibt“: liegende Fläche oder Nebelwolke, Marke „K“ am Zaubernden. Ende über sein Menü, bei neuem Konzentrationszauber oder wenn er ausfällt.
+- Beim Bewegen Hinweis auf Gelegenheitsangriffe, beim Zielen Hinweis auf Deckung (Ecken-Verfahren, als Näherung).
+
+**Start und Boden**
+
+- Bei jedem Start erscheint ein Willkommensbildschirm, ein Tipp schließt ihn.
+- Natürliche Bodenbeläge (Gras, Wasser, Schnee, Sand usw.) laufen weich ineinander. Nur die Darstellung, Felder und Regeln bleiben gleich.

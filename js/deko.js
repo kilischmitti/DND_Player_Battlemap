@@ -17,6 +17,10 @@
     var i, m;
 
     switch (t) {
+      case 'falle':
+        rect('#4a3a2a', -.36, -.36, .72, .72); [-.2, 0, .2].forEach(function (a) { [-.2, .02, .24].forEach(function (b) { poly('#c9ced4', [a - .06, b, a, b - .16, a + .06, b]); }); }); return true;
+      case 'geheimtuer':
+        rect('#77746a', -.4, -.44, .8, .88); line(INK, .018, [-.4, -.15, .4, -.15]); line(INK, .018, [-.4, .15, .4, .15]); line(INK, .018, [0, -.44, 0, -.15]); line(INK, .018, [-.15, -.15, -.15, .15]); line(INK, .018, [.1, .15, .1, .44]); circ(GOLD, .24, 0, .05); return true;
       case 'statue':
         if (v === 'drache') {
           plinth(); var sc = '#5f8a5a', sc2 = '#47704a', belly = '#c7b978';

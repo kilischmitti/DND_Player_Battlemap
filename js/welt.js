@@ -35,7 +35,44 @@
     for (i = 0; i < 4; i++) { var p = (time / 900 + rnd(seed, i + 90)) % 1; disc(g, x + rnd(seed, i + 95) * w + Math.sin(p * 7) * 5, y + h * .6 - p * h, 2.2 * (1 - p), '#ffd060'); }
     g.restore();
   }
+  /* Nebelwolken und liegende Zauberflächen */
+  function zones(g, s, time) {
+    (s.zones || []).forEach(function (z) {
+      var E = root.RFRender.EFFECTS[z.kind] || { rgb: '150,150,150' };
+      z.cells.forEach(function (c) {
+        var cx = (c[0] + .5) * C, cy = (c[1] + .5) * C, sd = c[0] * 13 + c[1] * 7;
+        if (z.type === 'nebel') { for (var i = 0; i < 3; i++) { var a = time / 2600 + rnd(sd, i) * T; disc(g, cx + Math.cos(a) * C * .2, cy + Math.sin(a) * C * .14, C * (.34 + rnd(sd, i + 5) * .14), 'rgba(214,220,228,.5)'); } }
+        else { g.fillStyle = 'rgba(' + E.rgb + ',' + (.26 + .08 * Math.sin(time / 500 + sd)).toFixed(2) + ')'; g.fillRect(c[0] * C, c[1] * C, C, C); for (var j = 0; j < 2; j++) disc(g, c[0] * C + rnd(sd, j) * C, c[1] * C + ((rnd(sd, j + 3) + time / 3000) % 1) * C, 2.5, 'rgba(' + E.rgb + ',.85)'); }
+      });
+    });
+  }
+  /* Dunkelheit: unbeleuchtete Felder abgedunkelt, Lichtquellen mit warmem Schein */
+  function dark(g, s, time) {
+    if (!s.dark) return;
+    var lm = root.RFModel.lightMap(s), x, y;
+    for (y = 0; y < s.rows; y++) for (x = 0; x < s.cols; x++) { var v = lm[y * s.cols + x]; if (v === 2) continue; g.fillStyle = v ? 'rgba(8,10,34,.3)' : 'rgba(8,10,34,.62)'; g.fillRect(x * C, y * C, C, C); }
+    s.objects.forEach(function (o) { if (!root.RFModel.LIGHTS[o.t]) return; glow(g, (o.x + .5) * C, (o.y + .5) * C, time, o.x); });
+    s.tokens.forEach(function (t) { if (t.torch && !t.dead && (t.lv | 0) === (s.lv | 0)) glow(g, (t.x + t.size / 2) * C, (t.y + t.size / 2) * C, time, t.x); });
+  }
+  function glow(g, x, y, time, sd) { var r = C * 2.2 * (1 + .04 * Math.sin(time / 130 + sd)), gr = g.createRadialGradient(x, y, 4, x, y, r); gr.addColorStop(0, 'rgba(255,170,60,.3)'); gr.addColorStop(1, 'rgba(255,150,40,0)'); disc(g, x, y, r, gr); }
+  /* Falle und unentdeckte Geheimtür: Marke nur für den Spielleiter */
+  function secret(g, o, playerView) {
+    if (!o.known && playerView) return;
+    var x = o.x * C, y = o.y * C;
+    g.save(); g.translate(x + C / 2, y + C / 2); g.lineJoin = 'round';
+    if (o.t === 'falle') {
+      g.globalAlpha = o.known ? 1 : .55; g.fillStyle = '#4a3a2a'; g.fillRect(-C * .38, -C * .38, C * .76, C * .76); g.strokeStyle = '#1c1208'; g.lineWidth = 3; g.strokeRect(-C * .38, -C * .38, C * .76, C * .76);
+      g.fillStyle = '#c9ced4'; for (var i = -1; i <= 1; i++) for (var j = -1; j <= 1; j++) { g.beginPath(); g.moveTo(i * 15 - 5, j * 15 + 5); g.lineTo(i * 15, j * 15 - 8); g.lineTo(i * 15 + 5, j * 15 + 5); g.closePath(); g.fill(); g.stroke(); }
+    } else if (o.known) {
+      g.fillStyle = o.open ? '#1d150c' : '#77746a'; g.fillRect(-C * .42, -C * .46, C * .84, C * .92); g.strokeStyle = '#2c2319'; g.lineWidth = 3; g.strokeRect(-C * .42, -C * .46, C * .84, C * .92);
+      if (!o.open) { g.lineWidth = 1.5; for (var k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(-C * .42, k * 12); g.lineTo(C * .42, k * 12); g.stroke(); } g.fillStyle = '#c9a23c'; g.beginPath(); g.arc(C * .25, 0, 4, 0, T); g.fill(); g.stroke(); }
+    }
+    if (!o.known) { g.globalAlpha = 1; g.strokeStyle = '#e0352b'; g.lineWidth = 3; g.setLineDash([7, 5]); g.strokeRect(-C * .46, -C * .46, C * .92, C * .92); g.setLineDash([]); g.fillStyle = '#e0352b'; g.font = '700 15px sans-serif'; g.textAlign = 'center'; g.fillText(o.t === 'falle' ? 'Falle' : 'geheim', 0, C * .36); }
+    g.restore();
+  }
+
   root.RFWelt = {
+    zones: zones, dark: dark, secret: secret,
     marks: function (g, s) { (s.marks || []).forEach(function (m) { mark(g, m); }); },
     fire: function (g, s, time) {
       (s.marks || []).forEach(function (m) { if (m.k === 'brand') flames(g, m.x * C, m.y * C, C, C, time, m.x * 7 + m.y * 13); });

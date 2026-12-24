@@ -468,7 +468,7 @@
     shape(1, rad * .18); g.fillStyle = edge; g.fill(); g.fillStyle = 'rgba(0,0,0,.35)'; g.fill(); g.lineWidth = 3; g.strokeStyle = 'rgba(20,10,4,.85)'; g.stroke();
     shape(1); g.fillStyle = edge; g.fill(); g.stroke();
     shape(.74); g.fillStyle = col; g.fill(); g.lineWidth = 1.5; g.stroke();
-    g.save(); g.translate(0, baseY - rad * 2.4 * .36 + rad * .06); if (lay > .5) g.globalAlpha *= .7; root.RFFig.draw(g, root.RFFig.keyFor(t), rad * 2.4); g.restore();
+    g.save(); g.translate(0, baseY - rad * 2.4 * .36 + rad * .06); if (lay > .5) g.globalAlpha *= .7; root.RFFig.draw(g, root.RFFig.keyFor(t), rad * 2.4, t.race); g.restore();
     if (lay < .5) {
       /* Kürzel als kleines Schild vorne am Sockel */
       var lbl = M.tokenLabel(t), fs = Math.min(22, Math.max(12, rad * .4));
@@ -482,6 +482,7 @@
     }
     g.restore();
     if (isSel) { g.save(); g.translate(cx, cy); g.strokeStyle = SPARK; g.lineWidth = 3.5; g.setLineDash([9, 7]); g.lineDashOffset = -st.time / 60; g.beginPath(); g.arc(0, 0, rad + 9, 0, 7); g.stroke(); g.restore(); }
+    if (t.conc && lay < .5) { g.save(); g.translate(cx + rad * .72, cy - rad * .72); g.fillStyle = '#7a4ac0'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 11, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.font = '700 13px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('K', 0, 1); g.restore(); }
     if (t.conds.length && lay < .5) { /* Zustands-Marken */
       var n = Math.min(t.conds.length, 4), w = 20, gap = 3, tot = n * w + (n - 1) * gap, bx = cx - tot / 2, by = cy + rad * 1.2 + 2;
       g.save(); g.font = '700 12px "Avenir Next Condensed","Arial Narrow",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -739,6 +740,7 @@
     var x0 = Math.max(0, Math.floor(v.x / C)), y0 = Math.max(0, Math.floor(v.y / C));
     var x1 = Math.min(s.cols - 1, Math.floor((v.x + st.W / z) / C)), y1 = Math.min(s.rows - 1, Math.floor((v.y + st.H / z) / C));
     var x, y, t, T = s.terrain, cols = s.cols;
+    if (s.objects.some(function (o) { return o.t === 'geheimtuer' && !o.known && o.under; })) { T = T.slice(); s.objects.forEach(function (o) { if (o.t === 'geheimtuer' && !o.known && o.under) T[o.y * cols + o.x] = o.under; }); }
     /* Gelände. Andere Ebenen erscheinen abgedunkelt: unter leeren Feldern der aktiven Ebene, „liegt über“-Ebenen (Felsvorsprung) darüber. */
     var ghosts = [], gi;
     if (s.levels) s.levels.forEach(function (l, li) {
@@ -756,7 +758,7 @@
       if (t === 30) { g.drawImage(spriteFor(6, x, y), x * C - .25, y * C - .25, C + .5, C + .5); drawCracks(g, x * C, y * C, 3.4); continue; }
       if (t === 32) { drawRubble(g, x, y, M.thinInfo(s, x, y)); continue; }
       if (M.isThin(t)) { drawThin(g, x, y, t, M.thinInfo(s, x, y), !!M.doorAt(s, x, y)); continue; }
-      g.drawImage(spriteFor(t, x, y, M.isDiag(t) ? M.diagFloor(s, x, y) : t === 15 ? M.windowDir(s, x, y) : 0), x * C - .25, y * C - .25, C + .5, C + .5);
+      g.drawImage((root.RFBlend && root.RFBlend.tile(T, cols, s.rows, x, y, spriteFor)) || spriteFor(t, x, y, M.isDiag(t) ? M.diagFloor(s, x, y) : t === 15 ? M.windowDir(s, x, y) : 0), x * C - .25, y * C - .25, C + .5, C + .5);
     }
     for (gi = 0; gi < ghosts.length; gi++) if (ghosts[gi].over) for (y = y0; y <= y1; y++) for (x = x0; x <= x1; x++) ghostDraw(ghosts[gi], x, y, y * cols + x);
     /* Schatten an Wänden (Tiefe) und Tintenränder */
@@ -806,12 +808,15 @@
         g.save(); g.font = '700 ' + Math.round(C * .2) + 'px "Avenir Next Condensed","Arial Narrow",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
         var tw = g.measureText(lab).width + C * .2; g.fillStyle = 'rgba(28,20,9,.82)'; g.fillRect(bx - tw / 2, by - C * .15, tw, C * .3); g.fillStyle = '#f2e4c0'; g.fillText(lab, bx, by + 1); g.restore();
       }
+      if (M.isSecret(o)) { root.RFWelt.secret(g, o, st.playerView); continue; }
       var f = M.fp(o), oz = M.isSquare(o.t) ? (o.z || 1) : 1, mv = o.id && st.fx && st.fx['obj:' + o.id]; g.save(); g.translate(((mv ? mv.px : o.x) + f.w / 2) * C, ((mv ? mv.py : o.y) + f.h / 2) * C);
       if (o.t === 'treppe') { g.scale(C, C); g.rotate((o.r || 0) * Math.PI / 2); drawStairs(g, o.z || 1, o.w || 1); }
       else { g.scale(C * oz, C * oz); drawObject(g, o.t, o.r, o.t === 'tuer' ? !o.closed : o.v); }
       g.restore();
     }
     root.RFWelt.fire(g, s, st.time);
+    root.RFWelt.dark(g, s, st.time);
+    root.RFWelt.zones(g, s, st.time);
     /* Bewegungsbereich */
     if (st.zone) { /* Nahkampf-Reichweite */
       g.save(); g.fillStyle = 'rgba(226,88,60,' + (.2 + .08 * Math.sin(st.time / 300)).toFixed(3) + ')'; g.strokeStyle = 'rgba(160,40,25,.85)'; g.lineWidth = 2.5;

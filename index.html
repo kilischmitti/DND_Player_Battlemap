@@ -15,6 +15,13 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="welcome" role="dialog" aria-label="Willkommen bei Kriegsrat">
+  <p class="wel-pre">Willkommen beim</p>
+  <h1>Kriegsrat</h1>
+  <p class="wel-sub">Die Würfel liegen bereit, die Karte ist ausgerollt.</p>
+  <canvas id="welCv" aria-hidden="true"></canvas>
+  <button id="welGo" type="button">Abenteuer beginnen</button>
+</div>
 <div id="app" class="mode-build">
   <header id="top"></header>
   <div id="stage">
@@ -39,7 +46,9 @@
   <script src="js/welt.js"></script>
   <script src="js/figuren.js"></script>
   <script src="js/render.js"></script>
+<script src="js/uebergang.js"></script>
 <script src="js/spellfx.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/start.js"></script>
 </body>
 </html>

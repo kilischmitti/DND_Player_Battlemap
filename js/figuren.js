@@ -53,6 +53,7 @@
     if (o.shield) { path(o.shield, [[-hx - .13, -.04], [-hx, -.09, -hx + .12, -.04], [-hx + .1, .14, -hx, .22], [-hx - .12, .14, -hx - .13, -.04]]); oval(GOLD, -hx, .04, .035); }
     if (o.left) ITEM[o.left](-hx - .02, .07);
     /* Kopf */
+    if (o.curls) mirror(function (s) { oval(o.hair, s * .1, hy - .05, .06); oval(o.hair, s * .055, hy - .11, .06); });
     if (o.hair) path(o.hair, [[-.13, hy - .02], [-.17, hy + .18, -.07, hy + .14], [.07, hy + .14], [.17, hy + .18, .13, hy - .02], [0, hy - .2, -.13, hy - .02]]);
     if (o.ears === 'spitz') mirror(function (s) { poly(skin, [s * .09, hy - .01, s * .21, hy - .1, s * .1, hy + .05]); });
     if (o.ears === 'gross') mirror(function (s) { path(skin, [[s * .09, hy - .02], [s * .22, hy - .14, s * .3, hy - .09], [s * .22, hy, s * .1, hy + .06]]); });
@@ -68,6 +69,8 @@
     if (o.beard) path(o.beard, [[-.11, hy + .02], [-.13, hy + .16, 0, hy + (o.long ? .28 : .2)], [.13, hy + .16, .11, hy + .02], [.05, hy + .08, 0, hy + .05], [-.05, hy + .08, -.11, hy + .02]]);
     if (o.wraps) { [-.08, -.035, .045, .09].forEach(function (y, i) { line(BONE, .03, [-.11, hy + y + (i % 2) * .012, .11, hy + y]); }); [-.02, .06, .24].forEach(function (y) { line(BONE, .025, [-.11, y, .11, y + .03]); }); }
     if (o.stitch) { line(INK, .012, [-.09, hy - .06, .02, hy - .09]); [-.06, -.02].forEach(function (x) { line(INK, .012, [x, hy - .1, x + .008, hy - .05]); }); }
+    if (o.earsTop && o.hood) mirror(function (s) { poly(skin, [s * .1, hy - .01, s * .22, hy - .1, s * .11, hy + .05]); });
+    if (o.extra) o.extra(hy);
     var top = hy - hr;
     switch (o.hat) {
       case 'helm': path(STEEL, [[-.135, hy - .005], [-.15, hy - .2, 0, hy - .2], [.15, hy - .2, .135, hy - .005]]); line(STEEL2, .03, [-.135, hy - .02, .135, hy - .02]); line(STEEL2, .02, [0, hy - .02, 0, hy + .045]); break;
@@ -144,8 +147,58 @@
     tentakel: function () { var c = '#8a4f8f', d = '#c98fb8'; [[-1, -.34, -.16], [1, -.38, .02], [-1, -.4, .14]].forEach(function (p, i) { var s = p[0]; limb(c, .085 - i * .006, [s * .08, .2, s * (.3 - i * .06), .06, p[1] * s * -1 * .9, p[2] + .02]); }); mirror(function (s) { limb(c, .065, [s * .14, .22, s * .34, .34, s * .42, .2]); }); oval(c, 0, .08, .19, .2); oval(WHITE, 0, .03, .085, .075); dot('#c2452e', 0, .04, .045); dot(INK, 0, .04, .022); [[-.12, .18], [.12, .17], [0, .23]].forEach(function (p) { dot(d, p[0], p[1], .022); }); }
   };
 
+
+  /* ---------- Völker: verändern Körperbau und Kopf einer Klassenfigur ---------- */
+  function horns(c) { return function (hy) { mirror(function (s) { path(c, [[s * .06, hy - .1], [s * .22, hy - .12, s * .17, hy - .26], [s * .13, hy - .15, s * .02, hy - .12]]); }); }; }
+  function dragonHead(c) { return function (hy) { oval(c, 0, hy + .045, .075, .058); dot(INK, -.025, hy + .03, .012); dot(INK, .025, hy + .03, .012); line(INK, .012, [-.05, hy + .072, .05, hy + .072]); horns(BONE)(hy); }; }
+  function tattoo(hy) { line('#3f5f7a', .022, [-.09, hy - .065, -.04, hy - .09, -.02, hy - .06]); line('#3f5f7a', .022, [.05, hy + .02, .095, hy - .03]); }
+  var RACES = [
+    ['mensch', 'Mensch', {}],
+    ['elf', 'Elf', { ears: 'spitz', earsTop: true }],
+    ['halbelf', 'Halbelf', { ears: 'spitz', hair: '#8a5a2a' }],
+    ['zwerg', 'Zwerg', { k: .82, wide: 1.3, nose: true, beard: '#c2602a', long: true }],
+    ['halbling', 'Halbling', { k: .74, hair: '#7a4a22', curls: true }],
+    ['gnom', 'Gnom', { k: .68, hr: .14, ears: 'spitz', earsTop: true, nose: true, hair: '#d9d2c4' }],
+    ['halbork', 'Halbork', { skin: '#9aac80', wide: 1.15, tusks: true }],
+    ['ork', 'Ork', { skin: '#6f9a58', wide: 1.22, tusks: true, ears: 'spitz', earsTop: true }],
+    ['tiefling', 'Tiefling', { skin: '#bd5a50', tail: true, eye: '#ffd34d', extra: horns('#3a2a22') }],
+    ['drachenblut', 'Drachenblütiger', { skin: '#b9752f', claws: true, eye: '#ffd34d', hair: null, beard: null, extra: dragonHead('#b9752f') }],
+    ['goliath', 'Goliath', { skin: '#a9b0b6', k: 1.08, wide: 1.25, hair: null, extra: tattoo }]
+  ];
+  var RMAP = {};
+  RACES.forEach(function (r) { RMAP[r[0]] = r[2]; });
+  function H(o) {
+    return function (race) {
+      var q = {}, k, r = RMAP[race];
+      for (k in o) q[k] = o[k];
+      for (k in r) q[k] = r[k];
+      if (r && r.skin) { if (q.body === SKIN) q.body = r.skin; if (q.sleeve === SKIN) q.sleeve = r.skin; if (q.face) q.face = r.skin; }
+      if (q.hat === 'glatze' && r && (r.hair || r.extra)) q.hat = null;
+      human(q);
+    };
+  }
+  /* Volk als eigene Figur (ohne Klasse) */
+  function V(race, o) { var f = H(o); return function () { f(race); }; }
+  function elemental(c, c2, eye) {
+    return function () {
+      path(c, [[-.26, .34], [-.12, .2, -.18, .06], [-.38, .02, -.32, -.2], [-.2, -.06, -.14, -.14], [-.22, -.34, -.05, -.42], [-.06, -.28, .04, -.3], [.16, -.44, .2, -.24], [.14, -.14, .2, -.08], [.36, -.14, .34, -.3], [.44, 0, .18, .08], [.1, .2, .26, .34], [0, .38, -.26, .34]]);
+      path(c2, [[-.1, .26], [-.16, .02, 0, -.14], [.18, .02, .1, .26], [0, .32, -.1, .26]]);
+      mirror(function (s) { dot(eye, s * .06, -.17, .032); });
+    };
+  }
+  var MORE = {
+    gallertwuerfel: function () { g.globalAlpha *= .82; poly('#7fd0b8', [-.3, -.18, .2, -.18, .2, .34, -.3, .34]); poly('#a5e4d0', [-.3, -.18, -.16, -.32, .34, -.32, .2, -.18]); poly('#57a892', [.2, -.18, .34, -.32, .34, .2, .2, .34]); oval(BONE, -.12, .05, .075, .07); dot(INK, -.145, .04, .018); dot(INK, -.095, .04, .018); limb(STEEL, .022, [0, .22, .12, -.04]); line(GOLD, .022, [-.02, .15, .07, .2]); oval(GOLD, -.17, .24, .035); g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(-.26, -.13, .035, .24); },
+    krokodil: function () { var c = '#5f7f3a', d = '#415a26'; [[-.16, 0], [.12, 0]].forEach(function (p) { limb(d, .06, [p[0], .24, p[0] - .06, .34]); }); path(c, [[.14, .14], [.4, .12, .46, .34], [.3, .3, .14, .3]]); oval(c, 0, .2, .24, .12); for (var i = 0; i < 6; i++) poly(d, [-.14 + i * .06, .1, -.11 + i * .06, .03, -.08 + i * .06, .1]); path(c, [[-.16, .12], [-.26, .02, -.3, .1], [-.47, .12, -.47, .2], [-.3, .22, -.14, .22]]); path('#8a9a5a', [[-.15, .23], [-.3, .23, -.45, .23], [-.42, .31, -.16, .3]]); [-.42, -.35, -.28, -.21].forEach(function (x) { poly(WHITE, [x, .22, x + .02, .265, x + .04, .22]); }); oval('#ffd34d', -.23, .08, .032); dot(INK, -.23, .08, .013); },
+    medusa: function () { mirror(function (s) { [[.2, -.36], [.25, -.24], [.24, -.1], [.12, -.43]].forEach(function (p) { g.beginPath(); g.moveTo(s * .06, -.24); g.quadraticCurveTo(s * p[0] * .6, p[1] - .1, s * p[0], p[1]); g.strokeStyle = INK; g.lineWidth = .065; g.stroke(); g.strokeStyle = '#5f8f3a'; g.lineWidth = .036; g.stroke(); g.strokeStyle = INK; g.lineWidth = .024; oval('#76a84a', s * p[0], p[1], .032, .026); dot(RED, s * p[0], p[1], .009); }); }); human({ skin: '#a9c48a', body: '#6a4a7a', robe: true, eye: '#ffd34d', fangs: true, right: 'bow' }); },
+    lich: function () { human({ skin: BONE, skull: true, body: '#2b2440', robe: true, trim: '#63d9a0', cape: '#4a2a6a', hat: 'krone', right: 'staff', glow: '#63d9a0', left: 'orb' }); eyes(-.2, .045, '#63d9a0', .017); },
+    eulenbaer: function () { beast({ c: '#7c5a3a', d: '#553b24', rx: .29, ry: .19, by: .08, leg: .1, hr: .001, sl: .001, ear: .001, hx: -.18, hy: -.04 }); mirror(function (s) { poly('#553b24', [-.2 + s * .06, -.14, -.2 + s * .17, -.31, -.2 + s * .15, -.08]); }); oval('#d8c29a', -.2, -.07, .16, .14); mirror(function (s) { oval('#ffd34d', -.2 + s * .065, -.1, .045); dot(INK, -.2 + s * .065, -.1, .022); }); poly('#d88f2e', [-.235, -.05, -.165, -.05, -.2, .05]); },
+    mantikor: function () { mirror(function (s) { if (s > 0) path('#7a2a2a', [[0, -.02], [.18, -.4, .46, -.3], [.36, -.2, .4, -.08], [.26, -.12, .22, .02], [.14, -.04, .08, .1]]); }); g.beginPath(); g.moveTo(.24, .06); g.quadraticCurveTo(.5, -.02, .38, -.3); g.strokeStyle = INK; g.lineWidth = .07; g.stroke(); g.strokeStyle = '#b5702e'; g.lineWidth = .038; g.stroke(); g.strokeStyle = INK; g.lineWidth = .024; [[.33, -.33, .28, -.42], [.38, -.35, .4, -.46], [.42, -.31, .49, -.38]].forEach(function (p) { line(BONE, .028, p); }); oval('#5a3b1c', .38, -.3, .05); beast({ c: '#c0803a', d: '#8a5424', tail: null, hr: .001, sl: .001, ear: .001 }); oval('#6e3418', -.2, -.09, .17, .16); oval(SKIN, -.21, -.07, .095, .1); eyes(0, 0, INK, 0); dot('#c2201e', -.245, -.09, .019); dot('#c2201e', -.175, -.09, .019); line(INK, .012, [-.25, -.03, -.21, -.015, -.17, -.03]); poly(WHITE, [-.24, -.028, -.228, .008, -.215, -.02]); },
+    chimaere: function () { g.beginPath(); g.moveTo(.24, .06); g.quadraticCurveTo(.48, .02, .4, -.22); g.strokeStyle = INK; g.lineWidth = .08; g.stroke(); g.strokeStyle = '#6f9a3c'; g.lineWidth = .048; g.stroke(); g.strokeStyle = INK; g.lineWidth = .024; oval('#6f9a3c', .39, -.25, .065, .048); dot(RED, .37, -.26, .012); path('#8a2f26', [[0, -.04], [.04, -.42, .3, -.44], [.24, -.3, .3, -.2], [.18, -.22, .18, -.08]]); beast({ c: '#c6903f', d: '#8a5a24', tail: null }); limb('#a9a59a', .075, [-.02, -.02, .08, -.17]); oval('#b9b5a8', .09, -.2, .08); mirror(function (s) { path(BONE, [[.09 + s * .04, -.26], [.09 + s * .17, -.3, .09 + s * .14, -.18], [.09 + s * .11, -.25, .09 + s * .01, -.24]]); }); dot(INK, .065, -.2, .015); dot(INK, .115, -.2, .015); },
+    basilisk: function () { var c = '#6a7a5a', d = '#47553b'; [-.2, -.06, .08, .2].forEach(function (x, i) { limb(i % 2 ? c : d, .055, [x, .2, x - .05, .34]); }); path(c, [[.18, .1], [.44, .08, .46, .34], [.32, .26, .18, .26]]); oval(c, .02, .15, .25, .14); for (var i = 0; i < 5; i++) poly('#c2a24a', [-.12 + i * .075, .03, -.085 + i * .075, -.09, -.05 + i * .075, .03]); oval(c, -.25, .02, .14, .12); mirror(function (s) { g.fillStyle = 'rgba(160,255,120,.4)'; g.beginPath(); g.arc(-.27 + s * .055, -.01, .05, 0, 7); g.fill(); dot('#c8ff5a', -.27 + s * .055, -.01, .03); }); line(INK, .016, [-.36, .08, -.22, .1]); poly(WHITE, [-.34, .085, -.325, .12, -.31, .09]); },
+    feuerelementar: elemental('#e8601e', '#ffc23a', WHITE), wasserelementar: elemental('#3f8fd2', '#8fd0f0', WHITE), luftelementar: elemental('#c9d6de', '#eef4f7', '#3a5a7a')
+  };
+
   /* ---------- Liste: [Schlüssel, Name, Gruppe, Zeichnung] ---------- */
-  function H(o) { return function () { human(o); }; }
   var S = SPECIAL;
   var LIST = [
     ['barbar', 'Barbar', 'Klassen', H({ body: SKIN, sleeve: SKIN, leg: '#6e4a2a', wide: 1.15, hair: '#b5562a', beard: '#b5562a', plate: LEATHER, right: 'axe', hat: 'band', brow: true })],
@@ -173,6 +226,12 @@
     ['pirat', 'Pirat', 'Völker und Leute', H({ body: WHITE, sleeve: WHITE, leg: '#3a3a4a', plate: RED, hat: 'tuch', beard: '#2b2a32', right: 'sword' })],
     ['kultist', 'Kultist', 'Völker und Leute', H({ body: '#6a1f26', robe: true, trim: INK, hood: '#4a141a', face: '#2b1a1c', eye: '#ffb03a', right: 'dagger' })],
     ['assassine', 'Assassine', 'Völker und Leute', H({ body: '#24232b', leg: '#24232b', hood: '#4a1c22', mask: '#24232b', cape: '#4a1c22', right: 'dagger' })],
+    ['gnom', 'Gnom', 'Völker und Leute', V('gnom', { body: '#3f7a8a', hat: 'spitzhut', hatc: '#a8322a', right: 'hammer' })],
+    ['halbling', 'Halbling', 'Völker und Leute', V('halbling', { body: '#6a7a3a', claws: true, right: 'dagger' })],
+    ['halbork', 'Halbork', 'Völker und Leute', V('halbork', { body: '#5a4a3a', hair: '#2b2a32', right: 'axe' })],
+    ['tiefling', 'Tiefling', 'Völker und Leute', V('tiefling', { body: '#4a2a5a', hair: '#2b1a2a', cape: '#2b2230' })],
+    ['drachenblut', 'Drachenblütiger', 'Völker und Leute', V('drachenblut', { body: '#6a3a2a', plate: STEEL2, right: 'sword' })],
+    ['goliath', 'Goliath', 'Völker und Leute', V('goliath', { body: '#7a6a52', bare: true, sleeve: '#a9b0b6', right: 'spear' })],
     ['goblin', 'Goblin', 'Monster', H({ k: .8, skin: '#8fae4a', ears: 'gross', body: '#7a5531', bare: true, eye: '#c2321e', fangs: true, brow: true, right: 'dagger' })],
     ['ork', 'Ork', 'Monster', H({ skin: '#6f9a58', wide: 1.25, body: '#4a3a2e', plate: STEEL2, tusks: true, brow: true, eye: '#c2321e', ears: 'spitz', right: 'axe' })],
     ['oger', 'Oger', 'Monster', H({ skin: '#c9a06a', wide: 1.55, body: '#6a5230', sleeve: '#c9a06a', bare: true, tusks: true, nose: true, brow: true, hat: 'glatze', right: 'club' })],
@@ -193,6 +252,17 @@
     ['imp', 'Imp', 'Monster', H({ k: .7, skin: '#d2603a', body: '#d2603a', bare: true, wings: '#7a2a2a', tail: true, hat: 'hoerner', ears: 'gross', eye: '#ffd34d', fangs: true })],
     ['golem', 'Golem', 'Monster', function () { var s1 = '#9c998f', s2 = '#77746a'; mirror(function (s) { poly(s2, [s * .03, .14, s * .17, .14, s * .2, .36, s * .04, .36]); poly(s1, [s * .2, -.14, s * .34, -.1, s * .4, .1, s * .26, .12]); poly(s2, [s * .24, .1, s * .42, .08, s * .43, .24, s * .27, .25]); }); poly(s1, [-.23, -.15, .23, -.15, .17, .16, -.17, .16]); poly(s1, [-.11, -.34, .11, -.34, .12, -.14, -.12, -.14]); eyes(-.25, .045, '#ffb03a', .028); line(s2, .016, [-.14, -.08, -.05, .02, -.09, .1]); line('#ffb03a', .024, [.02, -.04, .08, .03, .02, .1]); oval('#6a8a4a', .15, -.14, .06, .03); }],
     ['schleim', 'Schleim', 'Monster', S.schleim], ['mimik', 'Mimik', 'Monster', S.mimik], ['drache', 'Drache', 'Monster', S.drache], ['wyvern', 'Wyvern', 'Monster', S.wyvern], ['hydra', 'Hydra', 'Monster', S.hydra], ['greif', 'Greif', 'Monster', S.greif], ['treant', 'Baumwesen', 'Monster', S.treant], ['tentakel', 'Tentakelwesen', 'Monster', S.tentakel],
+    ['kobold', 'Kobold', 'Monster', function () { human({ k: .72, skin: '#c2603a', body: '#6a4a2a', bare: true, tail: true, claws: true, eye: '#ffd34d', extra: dragonHead('#c2603a'), right: 'spear' }); }],
+    ['hobgoblin', 'Hobgoblin', 'Monster', H({ skin: '#d07a3a', wide: 1.15, body: '#7a2a2a', plate: STEEL2, ears: 'gross', brow: true, fangs: true, hat: 'helm', right: 'sword', shield: '#4a3a2a' })],
+    ['grottenschrat', 'Grottenschrat', 'Monster', H({ skin: '#a9854a', wide: 1.45, body: '#5a3b22', sleeve: '#a9854a', bare: true, ears: 'gross', nose: true, fangs: true, brow: true, hair: '#4a2a16', beard: '#4a2a16', right: 'mace' })],
+    ['gnoll', 'Gnoll', 'Monster', function () { human({ skin: '#c2a25a', wide: 1.2, body: '#5a4a3a', claws: true, eye: '#c2321e', right: 'spear', extra: function (hy) { mirror(function (s) { poly('#7a5a2a', [s * .05, hy - .08, s * .15, hy - .24, s * .14, hy - .03]); }); oval('#8a6a3a', 0, hy + .05, .068, .056); dot(INK, 0, hy + .025, .024); mirror(function (s) { poly(WHITE, [s * .018, hy + .07, s * .03, hy + .11, s * .046, hy + .068]); }); dot('#4a2a16', -.08, hy + .06, .016); dot('#4a2a16', .075, hy - .06, .018); } }); }],
+    ['ghul', 'Ghul', 'Monster', H({ skin: '#a7b0a0', body: '#4a4a3a', bare: true, claws: true, reach: true, ears: 'spitz', fangs: true, eye: '#c2321e', hat: 'glatze', stitch: true })],
+    ['lich', 'Lich', 'Monster', MORE.lich], ['medusa', 'Medusa', 'Monster', MORE.medusa],
+    ['oni', 'Oni', 'Monster', H({ skin: '#4f7fc0', wide: 1.4, body: '#8a2a3a', sleeve: '#4f7fc0', hair: '#2b2a32', tusks: true, brow: true, eye: '#ffd34d', hat: 'hoerner', hatc: BONE, right: 'club' })],
+    ['gargyl', 'Gargyl', 'Monster', H({ skin: '#8f8c84', body: '#8f8c84', leg: '#77746a', bare: true, wings: '#6f6c64', tail: true, claws: true, ears: 'gross', hat: 'hoerner', hatc: '#5a574f', eye: '#ffb03a', fangs: true })],
+    ['gallertwuerfel', 'Gallertwürfel', 'Monster', MORE.gallertwuerfel], ['eulenbaer', 'Eulenbär', 'Monster', MORE.eulenbaer], ['mantikor', 'Mantikor', 'Monster', MORE.mantikor], ['chimaere', 'Chimäre', 'Monster', MORE.chimaere], ['basilisk', 'Basilisk', 'Monster', MORE.basilisk],
+    ['feuerelementar', 'Feuerelementar', 'Monster', MORE.feuerelementar], ['wasserelementar', 'Wasserelementar', 'Monster', MORE.wasserelementar], ['luftelementar', 'Luftelementar', 'Monster', MORE.luftelementar],
+    ['krokodil', 'Krokodil', 'Tiere', MORE.krokodil],
     ['wolf', 'Wolf', 'Tiere', S.wolf], ['baer', 'Bär', 'Tiere', S.baer], ['spinne', 'Spinne', 'Tiere', S.spinne], ['schlange', 'Schlange', 'Tiere', S.schlange], ['ratte', 'Ratte', 'Tiere', S.ratte], ['fledermaus', 'Fledermaus', 'Tiere', S.fledermaus], ['eber', 'Eber', 'Tiere', S.eber], ['pferd', 'Pferd', 'Tiere', S.pferd], ['hund', 'Hund', 'Tiere', S.hund], ['skorpion', 'Skorpion', 'Tiere', S.skorpion], ['rabe', 'Rabe', 'Tiere', S.rabe]
   ];
 
@@ -206,9 +276,9 @@
     return null;
   }
   function keyFor(t) { return t.fig && MAP[t.fig] ? t.fig : guess(t.name) || 'mensch'; }
-  function draw(ctx, key, s) {
+  function draw(ctx, key, s, race) {
     var m = MAP[key]; if (!m) return;
-    g = ctx; g.save(); g.scale(s, s); g.lineWidth = .024; g.strokeStyle = INK; g.lineJoin = 'round'; g.lineCap = 'round'; m.fn(); g.restore();
+    g = ctx; g.save(); g.scale(s, s); g.lineWidth = .024; g.strokeStyle = INK; g.lineJoin = 'round'; g.lineCap = 'round'; m.fn(RMAP[race] ? race : undefined); g.restore();
   }
-  root.RFFig = { list: LIST.map(function (e) { return MAP[e[0]]; }), get: function (k) { return MAP[k]; }, guess: guess, keyFor: keyFor, draw: draw, border: { player: '#35b04a', npc: '#2f86e8', enemy: '#e0352b' } };
+  root.RFFig = { list: LIST.map(function (e) { return MAP[e[0]]; }), get: function (k) { return MAP[k]; }, guess: guess, keyFor: keyFor, draw: draw, races: RACES.map(function (r) { return { key: r[0], name: r[1] }; }), isClass: function (k) { return !!MAP[k] && MAP[k].group === 'Klassen'; }, border: { player: '#35b04a', npc: '#2f86e8', enemy: '#e0352b' } };
 })(window);
