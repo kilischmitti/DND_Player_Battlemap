@@ -7,7 +7,7 @@
     scene: null, mode: 'build', tool: 'brush', terrain: 1, brush: 1, objType: 'tuer', objRot: 0, objSize: 1, objW: 1, eraseMode: 'both', diagRot: 0, objTo: null, brVar: 'haenge', tokWeapon: 'schwert', stVar: 'ruestung', objCat: 'bau', flip: (function () { try { return localStorage.getItem('kr-flip') === '1'; } catch (e) { return false; } })(), tokKind: 'player', tokColor: null,
     rectBorder: false, sel: null, action: null, reach: null, path: null, pathLabel: '', view: { x: 0, y: 0, z: 1 }, pres: false, panel: false,
     penSeen: false, undo: [], redo: [], fx: {}, effects: [], anims: [], hover: null, rectPrev: null, atkStyle: 'melee', busy: false, menuTok: null,
-    buildTool: 'brush', prevMode: 'build', pvTool: 'reveal', spell: { shape: 'single', sizes: { sphere: 6, cone: 4.5, line: 9, cube: 4.5, cylinder: 3, emanation: 4.5 }, width: 1.5, fx: 'fire' },
+    buildTool: 'brush', prevMode: 'build', pvTool: 'reveal', rectFog: 1, spell: { shape: 'single', sizes: { sphere: 6, cone: 4.5, line: 9, cube: 4.5, cylinder: 3, emanation: 4.5 }, width: 1.5, fx: 'fire' },
     aim: null, area: null, pvFog: null, calib: null, bgImg: null, bgImgId: null
   };
   var W = 800, H = 600, DPR = 1, raf = 0, saveTimer = 0, spaceDown = false;
@@ -206,12 +206,12 @@
     window.RFWetter.showRoof = !!S.roofMode;
     R.render(g, {
       scene: sc, zone: zone, rzone: rzone, view: S.view, W: W, H: H, dpr: DPR, fx: S.fx, reach: S.reach, path: S.path, pathLabel: S.pathLabel, targets: targets,
-      selId: S.sel, turnId: sc.combat.active ? sc.combat.turnId : null, effects: S.effects, rectPrev: S.rectPrev, hoverCell: hc, showHover: !!S.hover, time: now,
+      selId: S.sel, turnId: curFight() ? curFight().turnId : null, picked: S.action && S.action.type === 'pick' ? S.action.ids : null, effects: S.effects, rectPrev: S.rectPrev, hoverCell: hc, showHover: !!S.hover, time: now,
       playerView: S.pres, fogAlpha: !sc.fog.on ? 0 : S.pres ? 1 : S.mode === 'explore' ? .55 : S.mode === 'combat' ? .4 : 0,
       bgImg: S.bgImg, calib: S.calib ? S.calib.pts : null, area: area, showStarts: S.mode === 'build' && !S.pres
     });
     if (sc.weather !== 'klar' && sc.weather !== 'hitze' && sc.weather !== 'kaelte') invalidate();
-    if (M.burning(sc) || S.anims.length || S.reach || zone || rzone || targets || sc.combat.active || S.rectPrev || S.aim) invalidate();
+    if (M.burning(sc) || S.anims.length || S.reach || zone || rzone || targets || curFight() || S.rectPrev || S.aim) invalidate();
   }
 
   /* ---------- Rückgängig ---------- */
@@ -368,11 +368,14 @@
     if (ex && !S.guest) {
       bar.appendChild(h('i', { class: 'pvsep' }));
       if (!s.fog.on) bar.appendChild(btn('pvFogOn', 'eyeoff', 'Nebel aktivieren', false, function () { s.fog.on = true; s.fog.v++; touch(); renderFogFab(); invalidate(); }, 'Nebel an'));
-      [['reveal', 'eye', 'Aufdecken', 1], ['dim', 'grid', 'Schemenhaft', 1], ['known', 'map', 'Bekannt (Kartenwissen)', 1], ['cover', 'eyeoff', 'Verdecken', 1], ['rectfog', 'rect', 'Rechteck aufdecken', 1], ['foe', 'skull', 'Gegner, Fallen und Geheimtüren aufdecken', 0]].forEach(function (t) {
+      [['reveal', 'eye', 'Aufdecken', 1], ['dim', 'grid', 'Schemenhaft', 1], ['known', 'map', 'Bekannt (Kartenwissen)', 1], ['cover', 'eyeoff', 'Verdecken', 1], ['rectfog', 'rect', 'Rechteck', 1], ['foe', 'skull', 'Gegner, Fallen und Geheimtüren aufdecken', 0]].forEach(function (t) {
         if (t[3] && !s.fog.on) return;
         bar.appendChild(btn('pvt-' + t[0], t[1], t[2], S.tool === t[0], function () { S.tool = S.pvTool = t[0]; renderFogFab(); invalidate(); }, { dim: 'Schemen', known: 'Bekannt', rectfog: 'Rechteck', foe: 'Geheimes' }[t[0]]));
       });
-      if (s.fog.on) {
+      if (s.fog.on && S.tool === 'rectfog') { /* Antippen schaltet weiter: Aufdecken, Schemen, Bekannt, Verdecken */
+        var rm = RECT_FOG.filter(function (o) { return o.v === S.rectFog; })[0];
+        bar.appendChild(h('button', { class: 'btn pvbtn', id: 'pvRectFog', title: 'Was das Rechteck macht', onclick: function () { var i = RECT_FOG.indexOf(rm); S.rectFog = RECT_FOG[(i + 1) % RECT_FOG.length].v; renderFogFab(); } }, h('b', null, '▭'), h('span', null, rm.v === 2 ? 'Schemen' : rm.l)));
+      } else if (s.fog.on) {
         bar.appendChild(h('button', { class: 'btn pvbtn', id: 'pvBrush', title: 'Pinselgröße', onclick: function () { var z = [1, 2, 3, 5]; S.brush = z[(z.indexOf(S.brush) + 1) % z.length]; renderFogFab(); } }, h('b', null, String(S.brush)), h('span', null, 'Pinsel')));
       }
     }
@@ -404,6 +407,7 @@
     if (carried.length && !s.starts.length) toast('Keine Startfelder gespeichert. Spieler stehen oben links.');
     renderPanel(); renderHud(); renderFogFab();
   }
+  var RECT_FOG = [{ v: 1, l: 'Aufdecken' }, { v: 2, l: 'Schemenhaft' }, { v: 3, l: 'Bekannt' }, { v: 0, l: 'Verdecken' }];
   function fogRow(sizeSeg) {
     var s = S.scene, row = h('div', { class: 'row' });
     row.appendChild(h('button', { class: 'btn', id: 'sightBtn', 'aria-pressed': String(s.sight.on), onclick: toggleSight }, icon('target', 20), s.sight.on ? 'Automatische Sicht: an' : 'Automatische Sicht: aus'));
@@ -413,11 +417,12 @@
       return row;
     }
     if (sizeSeg && isFogBrush()) row.appendChild(sizeSeg());
+    if (S.tool === 'rectfog') row.appendChild(h('div', { class: 'grp', id: 'rectFog' }, h('span', { class: 'lbl' }, 'Rechteck'), seg(RECT_FOG, S.rectFog, function (v) { S.rectFog = v; renderPalette(); })));
     function all(v) { return function () { var sn = snapshot(); M.fogAll(s, v); pushUndo(sn); touch(); invalidate(); }; }
     row.appendChild(h('button', { class: 'btn', id: 'fogAllOn', onclick: all(1) }, icon('eye', 20), 'Alles aufdecken'));
     row.appendChild(h('button', { class: 'btn', id: 'fogAllOff', onclick: all(0) }, icon('eyeoff', 20), 'Alles verdecken'));
     row.appendChild(h('button', { class: 'btn', id: 'fogOff', onclick: function () { s.fog.on = false; touch(); renderPalette(); invalidate(); } }, 'Nebel ausschalten'));
-    row.appendChild(h('span', { class: 'hintline' }, S.tool === 'rectfog' ? 'Rechteck aufziehen deckt auf' : S.tool === 'cover' ? 'Malen verdeckt wieder' : S.tool === 'dim' ? 'Malen macht schemenhaft: Gelände sichtbar, Gegner verborgen' : S.tool === 'known' ? 'Malen zeigt die Karte nur als graue Skizze (Kartenwissen aus Erzählungen)' : S.tool === 'reveal' ? 'Malen deckt auf' : 'Karte verschieben und zoomen'));
+    row.appendChild(h('span', { class: 'hintline' }, S.tool === 'rectfog' ? 'Rechteck aufziehen' : S.tool === 'cover' ? 'Malen verdeckt wieder' : S.tool === 'dim' ? 'Malen macht schemenhaft: Gelände sichtbar, Gegner verborgen' : S.tool === 'known' ? 'Malen zeigt die Karte nur als graue Skizze (Kartenwissen aus Erzählungen)' : S.tool === 'reveal' ? 'Malen deckt auf' : 'Karte verschieben und zoomen'));
     return row;
   }
   function bgRow() {
@@ -569,7 +574,7 @@
         if (!M.canStandStatic(s, t.x, t.y, t.size)) { t.x = M.clamp(t.x, 0, s.cols - t.size); t.y = M.clamp(t.y, 0, s.rows - t.size); }
         if (oldSize !== t.size && M.livingOverlap(s, t.x, t.y, t.size, t.id)) toast('Achtung: Figuren überlappen sich');
         t.weapon = weap; t.reach = Math.max(0, +rch.value || 0); t.rweapon = rdraft.rweapon; t.rrange = rdraft.rrange; t.rmax = rdraft.rmax; t.speed = Math.max(0, +speed.value || 0); t.initMod = +imod.value || 0; t.init = init.value === '' ? null : +init.value;
-        if (s.combat.active && t.init !== null && !t.dead && t.moveLeft === null) t.moveLeft = t.speed;
+        if (M.fightOf(s, t.id) && t.init !== null && !t.dead && t.moveLeft === null) t.moveLeft = t.speed;
         if (wasHidden && !t.hidden) discovered(t);
         touch(); renderPanel(); renderHud(); invalidate();
       } }], { wide: true });
@@ -643,8 +648,10 @@
   /* Entdeckter (bisher unsichtbarer) Gegner reiht sich hinten ein; wer gerade am Zug ist, bleibt stehen. */
   function discovered(t) {
     var s = S.scene;
-    if (!s.combat.active || t.kind === 'player' || t.dead || s.combat.turnId === t.id) return false;
-    t.init = null; M.appendInit(s, [t]); if (t.moveLeft === null) t.moveLeft = t.speed; return true;
+    /* Schon in einem Kampf: hinten anhängen. Sonst nur dann aufnehmen, wenn genau ein Kampf läuft. */
+    var mine = M.fightOf(s, t.id), l = M.fightList(s), f = mine || (l.length === 1 ? l[0] : null);
+    if (!f || t.kind === 'player' || t.dead || f.turnId === t.id) return false;
+    t.init = null; M.appendInit(s, [t]); if (!mine) { f.ids.push(t.id); f.start[t.id] = [t.x, t.y]; } if (t.moveLeft === null) t.moveLeft = t.speed; return true;
   }
   function startSpawn() {
     cancelAction(); closeMenu(); S.action = { type: 'spawn', kind: 'enemy', hidden: false, init: null, auto: true }; S.sel = null; renderHud(); invalidate();
@@ -661,7 +668,7 @@
     }
     if (a.race) t.race = a.race;
     t.hidden = !!a.hidden; if (a.auto) M.appendInit(s, [t]); else if (a.init !== null) t.init = a.init;
-    if (s.combat.active) { t.moveLeft = t.speed; if (s.combat.start) s.combat.start[t.id] = [t.x, t.y]; }
+    var f = curFight(); if (f) { t.moveLeft = t.speed; f.ids.push(t.id); f.start[t.id] = [t.x, t.y]; }
     s.tokens.push(t); touch(); renderPanel(); invalidate();
     toast(t.name + ' hinzugefügt' + (t.init === null ? ' (ohne Initiative)' : a.auto ? ' (Initiative ' + t.init + ', hinten angehängt)' : ''));
   }
@@ -683,8 +690,8 @@
   }
   function removeToken(t) {
     var s = S.scene;
+    M.leaveFight(s, t.id);
     s.tokens = s.tokens.filter(function (k) { return k.id !== t.id; });
-    if (s.combat.turnId === t.id) { var n = M.initOrder(s); s.combat.turnId = n.length ? n[0].id : null; if (!n.length) M.endCombat(s); }
     if (S.sel === t.id) S.sel = null;
     cancelAction(); closeMenu(); touch(); renderPanel(); renderHud(); invalidate();
   }
@@ -816,8 +823,8 @@
 
   /* ---------- Spuren von Zaubern ---------- */
   function worldChanged() { M.updateSight(S.scene); S.scene.fog.v++; touch(); renderPanel(); renderHud(); invalidate(); }
-  function leaveTraces(kind, cells) {
-    var s = S.scene, snap = snapshot(), res = M.applySpell(s, kind, cells, Date.now());
+  function leaveTraces(kind, cells, att) {
+    var s = S.scene, snap = snapshot(), res = M.applySpell(s, kind, cells, Date.now(), att && M.fightOf(s, att.id));
     pushUndo(snap); worldChanged();
     if (res.broken) toast(res.broken + (res.broken === 1 ? ' Sache zerstört' : ' Sachen zerstört'));
     else if (res.burning) toast('Es brennt');
@@ -835,7 +842,8 @@
   function startMove(t) {
     if (t.veh) { var v = M.vehicleById(S.scene, t.veh); if (v) { startVehicle(v); return; } }
     closeMenu(); var s = S.scene;
-    var range = S.mode === 'explore' ? FREE : s.combat.active && t.moveLeft !== null ? t.moveLeft : t.speed; /* beim Entdecken ohne Bewegungsgrenze */
+    /* Wer kämpft, hat seine Bewegung im Kampf. Alle anderen sind frei, solange irgendwo gekämpft wird oder entdeckt wird. */
+    var range = M.fightOf(s, t.id) ? (t.moveLeft !== null ? t.moveLeft : t.speed) : S.mode === 'explore' || M.fightList(s).length ? FREE : t.speed;
     S.action = { type: 'move', tokId: t.id, range: range, target: null }; S.sel = t.id;
     recomputeReach(); renderHud();
   }
@@ -879,7 +887,7 @@
     });
     t.x = tg.x; t.y = tg.y; delete S.fx[t.id];
     if (total > 0) { t.face = Math.round(Math.atan2(pts[total][1] - pts[total - 1][1], pts[total][0] - pts[total - 1][0]) * 180 / Math.PI); t.look = 'normal'; }
-    if (s.combat.active && S.mode === 'combat') t.moveLeft = Math.max(0, (t.moveLeft !== null ? t.moveLeft : t.speed) - cost);
+    if (M.fightOf(s, t.id)) t.moveLeft = Math.max(0, (t.moveLeft !== null ? t.moveLeft : t.speed) - cost);
     S.busy = false; touch(); renderPanel(); renderHud(); invalidate();
     if (trap >= 0) toast('Halt! ' + dname(t) + ' bleibt hier stehen.');
     var so = M.stairsUnder(s, t);
@@ -1029,7 +1037,7 @@
     var chosen = false;
     function go(result) {
       chosen = true; S.action = null;
-      if (att.hidden) { att.hidden = false; if (att.init === null) M.appendInit(S.scene, [att]); touch(); renderPanel(); } /* greift aus dem Versteck an: wird sichtbar, behält seinen Platz */
+      if (att.hidden) { att.hidden = false; var tf = M.fightOf(S.scene, tgt.id); if (tf && !M.fightOf(S.scene, att.id)) { if (att.init === null) M.appendInit(S.scene, [att]); tf.ids.push(att.id); tf.start[att.id] = [att.x, att.y]; att.moveLeft = att.speed; } else if (att.init === null) M.appendInit(S.scene, [att]); touch(); renderPanel(); } /* greift aus dem Versteck an: wird sichtbar, behält seinen Platz */
       renderHud();
       if (result === 'hit' && style !== 'spell') concCheck(tgt);
       playAttack(att, tgt, style, result !== 'miss').then(function () {
@@ -1239,7 +1247,7 @@
       jobs.push(floatText(tx, ty - C * .55, 'Treffer', '#ffd98a', 1100));
       if (!remote) concCheck(tgt);
       var foot = []; for (var j = 0; j < tgt.size; j++) for (var i = 0; i < tgt.size; i++) foot.push([tgt.x + i, tgt.y + j]);
-      if (!remote) leaveTraces(kind, foot);
+      if (!remote) leaveTraces(kind, foot, att);
     } else jobs.push(floatText(tx, ty - C * .4, 'Verfehlt', '#d9d3bf', 1100));
     await Promise.all(jobs);
   }
@@ -1290,47 +1298,92 @@
 
   /* ---------- Kampf: Initiative und Zugfolge ---------- */
   function rollAll() {
-    S.scene.tokens.forEach(function (t) { if (!t.dead && t.kind !== 'npc' && M.tokenVisible(S.scene, t)) M.rollInit(t); });
+    var f = curFight();
+    S.scene.tokens.forEach(function (t) { if (!t.dead && (f ? f.ids.indexOf(t.id) >= 0 : t.kind !== 'npc' && M.tokenVisible(S.scene, t))) M.rollInit(t); });
     touch(); renderPanel(); renderHud();
   }
   function appendAll() {
-    var s = S.scene, toks = s.tokens.filter(function (t) { return !t.dead && t.init === null && (!S.pres || M.tokenVisible(s, t)); });
+    var s = S.scene, f = curFight(), toks = s.tokens.filter(function (t) { return !t.dead && t.init === null && (f ? f.ids.indexOf(t.id) >= 0 : !S.pres || M.tokenVisible(s, t)); });
     var n = M.appendInit(s, toks); touch(); renderPanel(); renderHud(); invalidate();
     toast(n ? n + (n === 1 ? ' Figur' : ' Figuren') + ' hinten angehängt' : 'Alle Figuren haben schon einen Wert');
   }
-  function startCombat() {
+  /* Mehrere Kämpfe gleichzeitig: welcher gezeigt wird, merkt sich jedes Gerät selbst (wie die Ebene) */
+  function curFight() { var s = S.scene, l = M.fightList(s); return l.length ? s.fights[S.fight] || l[0] : null; }
+  function fightName(f) { return 'Kampf ' + f.n; }
+  function showFight(f) {
+    S.fight = f.id; cancelAction(); closeMenu(); S.sel = null; renderPanel(); renderHud();
+    var cur = M.tokenById(S.scene, f.turnId); if (cur && (!S.pres || M.tokenVisible(S.scene, cur))) focusToken(cur);
+    invalidate();
+  }
+  function startFight(ids) {
     if (!S.scene.tokens.some(function (t) { return !t.dead; })) { toast('Noch keine Figuren auf der Karte'); return; }
-    if (!M.startCombat(S.scene)) { toast('Keine Initiative: Werte eintragen oder würfeln'); renderPanel(); return; }
-    touch(); renderPanel(); renderHud(); invalidate();
-    var cur = M.tokenById(S.scene, S.scene.combat.turnId); if (cur) focusToken(cur); toast('Kampf beginnt: Runde 1');
+    var f = M.startCombat(S.scene, ids);
+    if (!f) { toast('Keine Figur, die mitkämpfen kann'); return; }
+    touch(); showFight(f); toast(fightName(f) + ' beginnt: Runde 1');
+  }
+  /* Teilnehmer durch Antippen wählen: für einen neuen Kampf (f leer) oder einen laufenden */
+  function startPick(f) {
+    if (S.guest) return;
+    if (!S.scene.tokens.some(function (t) { return !t.dead; })) { toast('Noch keine Figuren auf der Karte'); return; }
+    if (S.mode !== 'combat') setMode('combat');
+    cancelAction(); closeMenu(); S.panel = false; applyChrome();
+    var ids = {}; if (f) f.ids.forEach(function (id) { ids[id] = true; });
+    S.action = { type: 'pick', fight: f ? f.id : null, ids: ids }; S.sel = null; renderHud(); invalidate();
+  }
+  function pickTap(t) {
+    var a = S.action, f = M.fightOf(S.scene, t.id);
+    if (t.dead && !a.ids[t.id]) return;
+    if (f && f.id !== a.fight) { toast(t.name + ' ist schon in ' + fightName(f)); return; }
+    if (a.ids[t.id]) delete a.ids[t.id]; else a.ids[t.id] = true;
+    renderHud(); invalidate();
+  }
+  function pickDone() {
+    var s = S.scene, a = S.action, ids = Object.keys(a.ids), f = a.fight && s.fights[a.fight];
+    S.action = null;
+    if (!f) { startFight(ids); return; }
+    M.setMembers(s, f, ids); touch();
+    if (s.fights[f.id]) showFight(f); else { renderPanel(); renderHud(); invalidate(); }
+  }
+  function pickHud(hud) {
+    var s = S.scene, a = S.action, n = Object.keys(a.ids).length, f = a.fight && s.fights[a.fight];
+    hud.appendChild(h('div', { class: 'hud-card' },
+      h('div', { class: 'hud-t' }, icon('swords', 22), h('b', null, f ? fightName(f) + ': Teilnehmer' : 'Neuer Kampf'), ' – Figuren antippen'),
+      h('div', { class: 'hud-sub', id: 'pickCount' }, n + (n === 1 ? ' Figur gewählt' : ' Figuren gewählt')),
+      h('div', { class: 'hud-btns wrap' },
+        h('button', { class: 'btn primary', id: 'pickGo', disabled: !n, onclick: pickDone }, icon('check', 20), f ? 'Übernehmen' : 'Kampf starten'),
+        h('button', { class: 'btn', id: 'pickAll', title: 'Alle sichtbaren Spieler und Gegner ohne Kampf', onclick: function () { M.eligible(s).forEach(function (t) { a.ids[t.id] = true; }); renderHud(); invalidate(); } }, 'Alle sichtbaren'),
+        h('button', { class: 'btn', id: 'actCancel', onclick: cancelAction }, 'Abbrechen'))));
   }
   async function endCombat() {
-    if (!(await confirmBox('Kampf beenden?', 'Runde und Zugmarke werden zurückgesetzt. Initiativewerte bleiben erhalten.', 'Kampf beenden', true))) return;
-    M.endCombat(S.scene); cancelAction(); touch(); renderPanel(); renderHud(); invalidate();
+    var f = curFight(); if (!f) return;
+    if (!(await confirmBox(fightName(f) + ' beenden?', 'Runde und Zugmarke dieses Kampfes werden gelöscht. Initiativewerte bleiben erhalten.', 'Kampf beenden', true))) return;
+    if (!S.scene.fights[f.id]) return;
+    M.endCombat(S.scene, S.scene.fights[f.id]); cancelAction(); touch(); renderPanel(); renderHud(); invalidate();
   }
   function resetCombat() {
-    var s = S.scene, has = !!s.combat.start, dead = s.tokens.filter(function (t) { return t.dead; }).length, conds = s.tokens.reduce(function (n, t) { return n + t.conds.length; }, 0);
-    var moved = has ? s.tokens.filter(function (t) { var st = s.combat.start[t.id]; return st && (st[0] !== t.x || st[1] !== t.y); }).length : 0;
+    var s = S.scene, f = curFight(), toks = f ? s.tokens.filter(function (t) { return f.ids.indexOf(t.id) >= 0; }) : s.tokens;
+    var has = !!f, dead = toks.filter(function (t) { return t.dead; }).length, conds = toks.reduce(function (n, t) { return n + t.conds.length; }, 0);
+    var moved = has ? toks.filter(function (t) { var st = f.start[t.id]; return st && (st[0] !== t.x || st[1] !== t.y); }).length : 0;
     var chk = h('input', { type: 'checkbox', checked: has, disabled: !has, id: 'r-pos' });
     var body = h('div', { class: 'form' },
-      h('p', null, 'Der Kampf wird auf den Stand vor Kampfbeginn zurückgesetzt:'),
+      h('p', null, f ? fightName(f) + ' wird auf den Stand vor Kampfbeginn zurückgesetzt:' : 'Alle Figuren werden zurückgesetzt:'),
       h('ul', { class: 'rlist' },
         h('li', null, dead + (dead === 1 ? ' gefallene Figur steht' : ' gefallene Figuren stehen') + ' wieder auf'),
         h('li', null, conds + (conds === 1 ? ' Zustand wird' : ' Zustände werden') + ' entfernt'),
         h('li', null, 'Initiative, Runde und Zugmarke werden gelöscht')),
       h('label', { class: 'check' }, chk, 'Figuren zurück auf die Startfelder' + (has ? ' (' + moved + ' verschoben)' : '')),
-      has ? null : h('p', { class: 'muted' }, 'Es sind keine Startfelder gespeichert, weil der Kampf noch nicht gestartet wurde.'));
-    modal('Kampf zurücksetzen?', body, [{ label: 'Abbrechen' }, { label: 'Zurücksetzen', kind: 'danger', icon: 'rotate', onclick: function () {
-      M.resetCombat(s, chk.checked); cancelAction(); closeMenu(); S.sel = null; S.fx = {}; touch(); renderPanel(); renderHud(); invalidate(); toast('Kampf zurückgesetzt');
+      has ? null : h('p', { class: 'muted' }, 'Es läuft kein Kampf, daher sind keine Startfelder gespeichert.'));
+    modal(f ? fightName(f) + ' zurücksetzen?' : 'Figuren zurücksetzen?', body, [{ label: 'Abbrechen' }, { label: 'Zurücksetzen', kind: 'danger', icon: 'rotate', onclick: function () {
+      M.resetCombat(s, chk.checked, f && s.fights[f.id]); cancelAction(); closeMenu(); S.sel = null; S.fx = {}; touch(); renderPanel(); renderHud(); invalidate(); toast('Zurückgesetzt');
     } }]);
   }
   function nextTurn() {
     if (S.busy) return;
     cancelAction(); closeMenu();
-    var r = M.nextTurn(S.scene); if (!r) return;
+    var r = M.nextTurn(S.scene, curFight()); if (!r) return;
     tickWorld();
     S.sel = r.token.id; touch(); renderPanel(); renderHud(); focusToken(r.token); invalidate();
-    if (r.newRound) toast('Runde ' + S.scene.combat.round);
+    if (r.newRound) toast((M.fightList(S.scene).length > 1 ? fightName(r.fight) + ': ' : '') + 'Runde ' + r.fight.round);
   }
   /* ---------- Zauberflächen ---------- */
   function aimActive() { return !!(S.action && S.action.type === 'attack' && S.atkStyle === 'spell' && S.spell.shape !== 'single'); }
@@ -1366,7 +1419,7 @@
     window.RFOnline.fx({ k: 'area', a: att.id, spec: spec, fx: kind, hits: hits.map(function (q) { return q.id; }) });
     await areaVisual(att, spec, kind, hits);
     if (sp.keep) { M.addZone(s, att, sp.keep, kind, cells); worldChanged(); }
-    if (sp.keep !== 'nebel') leaveTraces(kind, cells);
+    if (sp.keep !== 'nebel') leaveTraces(kind, cells, att);
     S.busy = false; invalidate();
     if (sp.keep !== 'nebel') await hitDialog(att, hits);
     S.sel = att.id; if (S.mode === 'combat') openMenu(att);
@@ -1487,6 +1540,7 @@
     if (S.mode !== 'combat' && !(S.mode === 'explore' && S.action && /^(move|face|line|around|fell)$/.test(S.action.type))) { hud.className = 'off'; return; }
     hud.className = '';
     var a = S.action;
+    if (a && a.type === 'pick') { pickHud(hud); return; }
     if (a) {
       var t = a.veh ? M.vehicleToken(a.veh) : M.tokenById(s, a.tokId);
       if (a.type === 'spawn') {
@@ -1558,33 +1612,41 @@
       }
       return;
     }
-    var row = h('div', { class: 'hud-card row' });
-    if (s.combat.active) {
-      var cur = M.tokenById(s, s.combat.turnId);
-      row.appendChild(h('div', { class: 'round' }, h('span', { class: 'lbl' }, 'Runde'), h('b', { id: 'roundNo' }, s.combat.round)));
+    var row = h('div', { class: 'hud-card row' }), f = curFight(), fights = M.fightList(s);
+    if (fights.length > 1) row.appendChild(h('div', { class: 'fightsel', id: 'fightSel' }, fights.map(function (k) {
+      return h('button', { class: 'btn', 'data-fight': k.n, 'aria-pressed': String(k === f), onclick: function () { showFight(k); } }, icon('swords', 18), fightName(k));
+    })));
+    if (f) {
+      var cur = M.tokenById(s, f.turnId);
+      row.appendChild(h('div', { class: 'round' }, h('span', { class: 'lbl' }, 'Runde'), h('b', { id: 'roundNo' }, f.round)));
       row.appendChild(h('div', { class: 'turn' }, h('span', { class: 'lbl' }, 'Am Zug'), h('b', { id: 'turnName' }, cur ? dname(cur) : '–')));
       row.appendChild(h('button', { class: 'btn primary big', id: 'nextBtn', onclick: nextTurn }, icon('next', 22), 'Nächster Zug'));
-    } else row.appendChild(h('button', { class: 'btn primary big', id: 'startBtn', onclick: startCombat }, icon('swords', 22), 'Kampf starten'));
-    if (s.combat.active) row.appendChild(h('button', { class: 'btn', id: 'spawnBtn', onclick: startSpawn }, icon('plus', 20), 'Figur'));
-    row.appendChild(h('button', { class: 'btn', id: 'resetBtn', onclick: resetCombat }, icon('rotate', 20), 'Zurücksetzen'));
+    } else if (!S.guest) row.appendChild(h('button', { class: 'btn primary big', id: 'startBtn', onclick: function () { startPick(null); } }, icon('swords', 22), 'Kampf starten'));
+    if (f && !S.guest) {
+      row.appendChild(h('button', { class: 'btn', id: 'membersBtn', onclick: function () { startPick(f); } }, icon('check', 20), 'Teilnehmer'));
+      row.appendChild(h('button', { class: 'btn', id: 'newFightBtn', onclick: function () { startPick(null); } }, icon('swords', 20), 'Neuer Kampf'));
+      row.appendChild(h('button', { class: 'btn', id: 'spawnBtn', onclick: startSpawn }, icon('plus', 20), 'Figur'));
+    }
+    if (!S.guest) row.appendChild(h('button', { class: 'btn', id: 'resetBtn', onclick: resetCombat }, icon('rotate', 20), 'Zurücksetzen'));
     row.appendChild(h('button', { class: 'btn', id: 'panelBtn', 'aria-pressed': String(S.panel), onclick: function () { S.panel = !S.panel; applyChrome(); } }, icon('list', 20), 'Reihenfolge'));
     hud.appendChild(row);
   }
 
   function renderPanel() {
     var p = $('panel'); p.innerHTML = ''; var s = S.scene; if (!s) return;
-    function vis(t) { return !S.pres || M.tokenVisible(s, t); }
-    var order = M.initOrder(s).filter(vis), noInit = s.tokens.filter(function (t) { return !t.dead && t.init === null && t.kind !== 'npc' && vis(t); }), dead = s.tokens.filter(function (t) { return t.dead && vis(t); });
-    p.appendChild(h('div', { class: 'panel-head' }, h('h2', null, 'Reihenfolge'), h('button', { class: 'btn ghost icon-only', 'aria-label': 'Schließen', onclick: function () { S.panel = false; applyChrome(); } }, icon('close', 20))));
-    p.appendChild(h('div', { class: 'panel-btns' },
+    var f = curFight();
+    function vis(t) { return (!S.pres || M.tokenVisible(s, t)) && (!f || f.ids.indexOf(t.id) >= 0); }
+    var order = M.initOrder(s).filter(vis), noInit = s.tokens.filter(function (t) { return !t.dead && t.init === null && (f || t.kind !== 'npc') && vis(t); }), dead = s.tokens.filter(function (t) { return t.dead && vis(t); });
+    p.appendChild(h('div', { class: 'panel-head' }, h('h2', null, f && M.fightList(s).length > 1 ? 'Reihenfolge ' + fightName(f) : 'Reihenfolge'), h('button', { class: 'btn ghost icon-only', 'aria-label': 'Schließen', onclick: function () { S.panel = false; applyChrome(); } }, icon('close', 20))));
+    if (!S.guest) p.appendChild(h('div', { class: 'panel-btns' },
       h('button', { class: 'btn', id: 'rollAll', onclick: rollAll }, icon('dice', 20), 'Alle würfeln'),
       h('button', { class: 'btn', id: 'appendAll', onclick: appendAll, title: 'Figuren ohne Wert bekommen automatisch die nächsten Plätze' }, icon('list', 20), 'Rest hinten anhängen'),
-      s.combat.active ? h('button', { class: 'btn danger', id: 'endBtn', onclick: endCombat }, 'Kampf beenden') : h('button', { class: 'btn primary', onclick: startCombat }, icon('swords', 20), 'Kampf starten'),
+      f ? h('button', { class: 'btn danger', id: 'endBtn', onclick: endCombat }, 'Kampf beenden') : h('button', { class: 'btn primary', onclick: function () { startPick(null); } }, icon('swords', 20), 'Kampf starten'),
       h('button', { class: 'btn', id: 'spawnBtn2', onclick: function () { S.panel = false; applyChrome(); startSpawn(); } }, icon('plus', 20), 'Figur hinzufügen'),
       h('button', { class: 'btn', id: 'resetBtn2', onclick: resetCombat }, icon('rotate', 20), 'Zurücksetzen')));
     function row(t) {
-      var current = s.combat.active && s.combat.turnId === t.id;
-      var init = h('input', { type: 'number', class: 'num', value: t.init === null ? '' : t.init, placeholder: '–', 'aria-label': 'Initiative ' + t.name, 'data-init': t.id, onchange: function (e) { t.init = e.target.value === '' ? null : +e.target.value; if (s.combat.active && t.init !== null && t.moveLeft === null) t.moveLeft = t.speed; touch(); renderPanel(); renderHud(); } });
+      var current = !!f && f.turnId === t.id;
+      var init = h('input', { type: 'number', class: 'num', value: t.init === null ? '' : t.init, placeholder: '–', 'aria-label': 'Initiative ' + t.name, 'data-init': t.id, onchange: function (e) { t.init = e.target.value === '' ? null : +e.target.value; if (M.fightOf(s, t.id) && t.init !== null && t.moveLeft === null) t.moveLeft = t.speed; touch(); renderPanel(); renderHud(); } });
       var mod = h('input', { type: 'number', class: 'num sm', value: t.initMod, 'aria-label': 'Modifikator ' + t.name, onchange: function (e) { t.initMod = +e.target.value || 0; touch(); } });
       var sw = h('span', { class: 'mini k-' + t.kind + (t.kind === 'enemy' ? ' sq' : ''), style: 'background:' + t.color }, M.tokenLabel(t));
       return h('div', { class: 'prow' + (current ? ' cur' : '') + (t.dead ? ' dead' : ''), 'data-id': t.id },
@@ -1603,13 +1665,13 @@
   /* Schmale Reihenfolge oben: wer ist wann dran. Antippen öffnet die Detailansicht (Würfelwerte, Figuren hinzufügen). */
   function renderTurnbar() {
     var old = $('turnbar'); if (old) old.remove();
-    var s = S.scene; if (!s || S.mode !== 'combat' || !s.combat.active) return;
-    var order = M.initOrder(s).filter(function (t) { return !S.pres || M.tokenVisible(s, t); });
-    var pend = s.tokens.filter(function (t) { return !t.dead && t.init === null && t.kind !== 'npc' && (!S.pres || M.tokenVisible(s, t)); }).length;
+    var s = S.scene, f = s && curFight(); if (!f || S.mode !== 'combat') return;
+    var order = M.initOrder(s, f).filter(function (t) { return !S.pres || M.tokenVisible(s, t); });
+    var pend = s.tokens.filter(function (t) { return !t.dead && t.init === null && f.ids.indexOf(t.id) >= 0 && (!S.pres || M.tokenVisible(s, t)); }).length;
     var bar = h('button', { id: 'turnbar', type: 'button', 'aria-label': 'Reihenfolge öffnen', onclick: function () { S.panel = !S.panel; applyChrome(); } });
-    bar.appendChild(h('span', { class: 'tb-round' }, 'R' + s.combat.round));
+    bar.appendChild(h('span', { class: 'tb-round' }, (M.fightList(s).length > 1 ? 'K' + f.n + ' · ' : '') + 'R' + f.round));
     order.forEach(function (t) {
-      bar.appendChild(h('span', { class: 'tb-chip' + (s.combat.turnId === t.id ? ' cur' : '') + (t.hidden ? ' hid' : ''), 'data-id': t.id, title: t.name },
+      bar.appendChild(h('span', { class: 'tb-chip' + (f.turnId === t.id ? ' cur' : '') + (t.hidden ? ' hid' : ''), 'data-id': t.id, title: t.name },
         h('span', { class: 'mini k-' + t.kind + (t.kind === 'enemy' ? ' sq' : t.kind === 'npc' ? ' dia' : ''), style: 'background:' + t.color }, M.tokenLabel(t)), h('i', null, String(t.init))));
     });
     if (pend) bar.appendChild(h('span', { class: 'tb-pend' }, '+' + pend + ' ohne Wert'));
@@ -1994,12 +2056,12 @@
     if (d.kind === 'paint') { if (d.changed) { pushUndo(d.snap); touch(); } }
     else if (d.kind === 'rect') {
       var r = S.rectPrev; S.rectPrev = null;
-      if (r) { var ch = S.tool === 'rectfog' ? M.fogRect(S.scene, r.x1, r.y1, r.x2, r.y2, 1) : M.fillRect(S.scene, r.x1, r.y1, r.x2, r.y2, S.terrain, S.rectBorder); if (ch) { pushUndo(d.snap); touch(); } }
+      if (r) { var ch = S.tool === 'rectfog' ? M.fogRect(S.scene, r.x1, r.y1, r.x2, r.y2, S.rectFog) : M.fillRect(S.scene, r.x1, r.y1, r.x2, r.y2, S.terrain, S.rectBorder); if (ch) { pushUndo(d.snap); touch(); } }
       invalidate();
     } else if (d.kind === 'tokdrag') {
       if (!d.dragging) { tokenEdit(d.tok); return; }
       var t = d.tok, tg = d.drop; delete S.fx[t.id];
-      if (tg && M.canStandStatic(S.scene, tg.x, tg.y, t.size) && !M.livingOverlap(S.scene, tg.x, tg.y, t.size, t.id)) { if (tg.x !== t.x || tg.y !== t.y) { t.face = Math.round(Math.atan2(tg.y - t.y, tg.x - t.x) * 180 / Math.PI); t.look = 'normal'; } t.x = tg.x; t.y = tg.y; S.scene.combat.start = null; touch(); }
+      if (tg && M.canStandStatic(S.scene, tg.x, tg.y, t.size) && !M.livingOverlap(S.scene, tg.x, tg.y, t.size, t.id)) { if (tg.x !== t.x || tg.y !== t.y) { t.face = Math.round(Math.atan2(tg.y - t.y, tg.x - t.x) * 180 / Math.PI); t.look = 'normal'; } t.x = tg.x; t.y = tg.y; var df = M.fightOf(S.scene, t.id); if (df) delete df.start[t.id]; touch(); }
       else toast('Dort ist kein Platz');
       invalidate();
     } else if (d.kind === 'bgmove') { if (d.bgchanged) touch(); }
@@ -2052,6 +2114,8 @@
       if (S.action && S.action.type === 'attack') { onAttackTap(cell); return; }
       var t = M.tokenAt(s, cell.x, cell.y);
       if (t && S.pres && !M.tokenVisible(s, t)) t = null;
+      if (S.action && S.action.type === 'pick') { if (t) pickTap(t); return; }
+      var tf = t && M.fightOf(s, t.id); if (tf && tf !== curFight()) showFight(tf);
       if (!t && worldTap(cell)) return;
       if (t) { openMenu(t); } else { S.sel = null; }
       invalidate(); return;
@@ -2099,7 +2163,7 @@
     if (!d) { var all = (await Store.allScenes()).sort(function (a, b) { return (b.updated || 0) - (a.updated || 0); }); d = all[0] || null; }
     var fresh = !d;
     S.scene = d ? M.deserialize(d) : M.newScene('Neue Karte', 30, 30);
-    if (S.scene.combat.active) S.mode = 'combat';
+    if (M.fightList(S.scene).length) S.mode = 'combat';
     syncBgImage(); applyChrome(); fit(); invalidate();
     setInterval(tickWorld, 1000);
     O.resume();
@@ -2109,6 +2173,6 @@
   }
 
   window.RF = { S: S, M: M, boot: boot, fit: fit, saveNow: saveNow, loadShowcase: function () { S.scene = window.buildAdventure(M); sceneChanged(); touch(); }, loadSample: function () { S.scene = buildSample(); sceneChanged(); touch(); },
-    startMove: startMove, startAttack: startAttack, openWeather: openWeather, strike: strike, confirmMove: confirmMove, playAttack: playAttack, setDead: setDead, startCombat: startCombat, nextTurn: nextTurn, setMode: setMode, setTool: setTool, cellAt: cellAt, toScreen: toScreen, openLibrary: openLibrary, openSettings: openSettings, tokenEdit: tokenEdit, conditionsDialog: conditionsDialog, anim: anim };
+    startMove: startMove, startAttack: startAttack, openWeather: openWeather, strike: strike, confirmMove: confirmMove, playAttack: playAttack, setDead: setDead, startCombat: function () { startFight(null); }, startFight: startFight, nextTurn: nextTurn, setMode: setMode, setTool: setTool, cellAt: cellAt, toScreen: toScreen, openLibrary: openLibrary, openSettings: openSettings, tokenEdit: tokenEdit, conditionsDialog: conditionsDialog, anim: anim };
   document.addEventListener('DOMContentLoaded', boot);
 })();

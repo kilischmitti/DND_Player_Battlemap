@@ -444,6 +444,11 @@
     var seat = st.seat && st.seat[t.id]; if (seat) { cx += seat.dx; cy += seat.dy; sc *= seat.sc; }
     g.save(); g.translate(cx, cy);
     g.globalAlpha = alpha * (lay > .5 ? .8 : 1) * (t.hidden && !st.playerView ? .5 : 1);
+    if (st.picked && st.picked[t.id]) { /* für den Kampf gewählt: goldener Ring */
+      g.strokeStyle = '#ffcf4d'; g.lineWidth = 6; g.beginPath(); g.arc(0, 0, rad * 1.22, 0, 7); g.stroke();
+      g.fillStyle = '#ffcf4d'; g.beginPath(); g.arc(rad * .9, -rad * .9, rad * .3, 0, 7); g.fill();
+      g.strokeStyle = '#2a1d08'; g.lineWidth = 3; g.beginPath(); g.moveTo(rad * .76, -rad * .9); g.lineTo(rad * .87, -rad * .79); g.lineTo(rad * 1.05, -rad * 1.02); g.stroke();
+    }
     if (isTurn) { /* Zugmarke: pulsierender Schein */
       var pulse = .5 + .5 * Math.sin(st.time / 260);
       var gl = g.createRadialGradient(0, 0, rad * .8, 0, 0, rad * (1.55 + pulse * .2)); gl.addColorStop(0, 'rgba(143,216,242,.7)'); gl.addColorStop(1, 'rgba(143,216,242,0)');

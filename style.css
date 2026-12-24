@@ -308,3 +308,8 @@ input.num { width: 56px; text-align: center; padding: 0 4px; min-height: 40px; f
 /* Figuren-Vorschau im Bearbeiten-Fenster */
 .figprev { display: flex; justify-content: center; }
 .figprev canvas { width: 120px; height: 120px; background: #232c45; border: 1px solid var(--line); border-radius: 16px; }
+
+/* Umschalten zwischen mehreren Kämpfen */
+.hud-card.row { flex-wrap: wrap; justify-content: center; }
+.fightsel { display: flex; gap: 6px; flex-basis: 100%; justify-content: center; flex-wrap: wrap; }
+.fightsel .btn[aria-pressed="true"] { border-color: #ffcf4d; box-shadow: inset 0 0 0 2px #ffcf4d; }

@@ -99,7 +99,7 @@
       id: uid(), name: name || 'Neue Karte', cols: cols, rows: rows,
       m: 1.5, diag: 2, grid: true, slowF: 2, slowOff: [], sight: { ver: 2, on: true, angle: 90, keep: 'open', n: 6, d: 10, r: 15, l: 18 }, lv: 0, levels: null, /* Ebenen: levels = [{ name, data }], data nur für inaktive Ebenen */
       terrain: new Uint8Array(cols * rows), objects: [], tokens: [],
-      combat: { active: false, round: 1, turnId: null, start: null },
+      fights: {},
       counters: { player: 0, enemy: 0, npc: 0 }, starts: [], marks: [], zones: [], dark: false, time: 'mittag', moon: 'neu', weather: 'klar', range: {}, roof: new Uint8Array(cols * rows), updated: Date.now(),
       fog: { on: true, r: new Uint8Array(cols * rows), v: 0 }, /* r: 1 = aufgedeckt, 2 = schemenhaft (Gelände halbtransparent sichtbar, Gegner verborgen), 3 = bekannt (flache Graustufenkarte aus Erzählungen), 0 = verdeckt */
       bg: null /* Hintergrundbild: { imgId, w, h, x, y, s, op, on } */
@@ -126,9 +126,9 @@
     return {
       id: s.id, name: s.name, cols: s.cols, rows: s.rows, m: s.m, diag: s.diag, grid: s.grid,
       terrain: Array.prototype.map.call(s.terrain, function (v) { return v.toString(36); }).join(''), /* Basis 36: Ziffern und Buchstaben */
-      objects: s.objects.map(function (o) { var q = { x: o.x, y: o.y, t: o.t, r: o.r || 0, z: o.z || 1 }; if (o.id) q.id = o.id; if (o.burn) q.burn = { r: o.burn.r, t: o.burn.t }; if (o.speed) q.speed = o.speed; if (o.known) q.known = true; if (o.open) q.open = true; if (o.under) q.under = o.under; if (o.closed) q.closed = true; if (o.t === 'treppe' && (o.w || 1) > 1) q.w = o.w; if (o.t === 'treppe' && typeof o.to === 'number' && o.to >= 0) q.to = o.to; if (o.v) q.v = o.v; if (o.t === 'bruecke') { q.up = !!o.up; if ((o.w || 1) > 1) q.w = o.w; } return q; }),
+      objects: s.objects.map(function (o) { var q = { x: o.x, y: o.y, t: o.t, r: o.r || 0, z: o.z || 1 }; if (o.id) q.id = o.id; if (o.burn) q.burn = JSON.parse(JSON.stringify(o.burn)); if (o.speed) q.speed = o.speed; if (o.known) q.known = true; if (o.open) q.open = true; if (o.under) q.under = o.under; if (o.closed) q.closed = true; if (o.t === 'treppe' && (o.w || 1) > 1) q.w = o.w; if (o.t === 'treppe' && typeof o.to === 'number' && o.to >= 0) q.to = o.to; if (o.v) q.v = o.v; if (o.t === 'bruecke') { q.up = !!o.up; if ((o.w || 1) > 1) q.w = o.w; } return q; }),
       tokens: s.tokens.map(function (t) { return JSON.parse(JSON.stringify(t)); }),
-      combat: { active: !!s.combat.active, round: s.combat.round, turnId: s.combat.turnId, start: s.combat.start },
+      fights: JSON.parse(JSON.stringify(s.fights || {})),
       counters: { player: s.counters.player, enemy: s.counters.enemy, npc: s.counters.npc | 0 }, starts: s.starts.map(function (p) { return { x: p.x, y: p.y }; }), updated: s.updated, marks: JSON.parse(JSON.stringify(s.marks || [])), zones: JSON.parse(JSON.stringify(s.zones || [])), dark: !!s.dark, time: s.time || 'mittag', moon: s.moon || 'neu', weather: s.weather || 'klar', range: JSON.parse(JSON.stringify(s.range || {})), roof: s.roof ? Array.prototype.join.call(s.roof, '') : '',
       fog: { on: !!s.fog.on, r: Array.prototype.join.call(s.fog.r, ''), seen: s.fog.seen ? Array.prototype.join.call(s.fog.seen, '') : '', day: s.fog.day ? Array.prototype.join.call(s.fog.day, '') : '' },
       slowF: s.slowF, slowOff: s.slowOff.slice(), sight: JSON.parse(JSON.stringify(s.sight)),
@@ -156,7 +156,7 @@
     }
     s.objects = (d.objects || []).filter(function (o) {
       return o && o.x >= 0 && o.y >= 0 && o.x < cols && o.y < rows && OBJECTS.some(function (k) { return k.key === o.t; });
-    }).map(function (o) { return { x: o.x | 0, y: o.y | 0, t: o.t, r: (o.r | 0) & 3, z: sizeFor(o.t, o.z), w: isLong(o.t) ? clamp(o.w | 0 || 1, 1, 2) : 1, v: variantOf(o.t, o.v), up: o.t === 'bruecke' && !!o.up, to: (o.t === 'treppe' && typeof o.to === 'number' && o.to >= 0) ? o.to | 0 : null, closed: o.t === 'tuer' && !!o.closed, id: typeof o.id === 'string' ? o.id : undefined, burn: o.burn ? { r: o.burn.r === null || o.burn.r === undefined ? null : +o.burn.r, t: +o.burn.t || 0 } : undefined, speed: o.speed ? clamp(o.speed | 0, 1, 60) : undefined, known: o.known ? true : undefined, open: o.open ? true : undefined, under: o.under > 0 ? o.under | 0 : undefined }; });
+    }).map(function (o) { return { x: o.x | 0, y: o.y | 0, t: o.t, r: (o.r | 0) & 3, z: sizeFor(o.t, o.z), w: isLong(o.t) ? clamp(o.w | 0 || 1, 1, 2) : 1, v: variantOf(o.t, o.v), up: o.t === 'bruecke' && !!o.up, to: (o.t === 'treppe' && typeof o.to === 'number' && o.to >= 0) ? o.to | 0 : null, closed: o.t === 'tuer' && !!o.closed, id: typeof o.id === 'string' ? o.id : undefined, burn: o.burn ? { r: o.burn.r === null || o.burn.r === undefined ? null : +o.burn.r, t: +o.burn.t || 0, f: typeof o.burn.f === 'string' ? o.burn.f : undefined } : undefined, speed: o.speed ? clamp(o.speed | 0, 1, 60) : undefined, known: o.known ? true : undefined, open: o.open ? true : undefined, under: o.under > 0 ? o.under | 0 : undefined }; });
     s.tokens = (d.tokens || []).map(function (t) {
       return {
         id: t.id || uid(), lv: t.lv | 0, kind: t.kind === 'enemy' ? 'enemy' : t.kind === 'npc' ? 'npc' : 'player', hidden: !!t.hidden, name: String(t.name || 'Figur'),
@@ -172,8 +172,16 @@
         rweapon: RANGED.some(function (w) { return w.key === t.rweapon; }) ? t.rweapon : 'kurzbogen', rrange: t.rrange > 0 ? +t.rrange : 0, rmax: t.rmax > 0 ? +t.rmax : 0
       };
     });
-    var c = d.combat || {};
-    s.combat = { active: !!c.active, round: c.round | 0 || 1, turnId: c.turnId || null, start: c.start && typeof c.start === 'object' ? c.start : null };
+    var known = {}; s.tokens.forEach(function (t) { known[t.id] = true; });
+    var src = d.fights || {}, c = d.combat;
+    /* ältere Karten hatten genau einen Kampf für alle */
+    if (!d.fights && c && c.active) src = { k1: { n: 1, ids: s.tokens.filter(function (t) { return t.init !== null; }).map(function (t) { return t.id; }), round: c.round, turnId: c.turnId, start: c.start } };
+    s.fights = {};
+    Object.keys(src).forEach(function (k) {
+      var f = src[k]; if (!f || !Array.isArray(f.ids)) return;
+      var ids = f.ids.filter(function (id) { return known[id]; }); if (!ids.length) return;
+      s.fights[k] = { id: k, n: f.n | 0 || 1, ids: ids, round: f.round | 0 || 1, turnId: f.turnId || null, start: f.start && typeof f.start === 'object' ? JSON.parse(JSON.stringify(f.start)) : {} };
+    });
     s.counters = { player: (d.counters && d.counters.player) | 0, enemy: (d.counters && d.counters.enemy) | 0, npc: (d.counters && d.counters.npc) | 0 };
     s.starts = (d.starts || []).filter(function (p) { return p && p.x >= 0 && p.y >= 0 && p.x < cols && p.y < rows; }).map(function (p) { return { x: p.x | 0, y: p.y | 0 }; });
     s.updated = d.updated || Date.now();
@@ -184,7 +192,7 @@
     var rf = String(d.roof || ''); for (i = 0; i < s.roof.length; i++) s.roof[i] = rf.charCodeAt(i) === 49 ? 1 : 0;
     if (d.roof === undefined && d.dark) s.roof.fill(1); /* ältere dunkle Karte: alles Innenraum */
     s.zones = (d.zones || []).filter(function (z) { return z && Array.isArray(z.cells); }).map(function (z) { return { id: String(z.id), by: String(z.by), type: z.type === 'nebel' ? 'nebel' : 'effekt', kind: String(z.kind), cells: z.cells.filter(function (c) { return c[0] >= 0 && c[1] >= 0 && c[0] < cols && c[1] < rows; }) }; });
-    s.marks = (d.marks || []).filter(function (m) { return m && m.x >= 0 && m.y >= 0 && m.x < cols && m.y < rows && typeof m.k === 'string'; }).map(function (m) { var q = { x: m.x | 0, y: m.y | 0, k: m.k }; if (m.k === 'brand') { q.r = m.r === null || m.r === undefined ? null : +m.r; q.t = +m.t || 0; } return q; });
+    s.marks = (d.marks || []).filter(function (m) { return m && m.x >= 0 && m.y >= 0 && m.x < cols && m.y < rows && typeof m.k === 'string'; }).map(function (m) { var q = { x: m.x | 0, y: m.y | 0, k: m.k }; if (m.k === 'brand') { q.r = m.r === null || m.r === undefined ? null : +m.r; q.t = +m.t || 0; if (typeof m.f === 'string') q.f = m.f; } return q; });
     if (d.fog) {
       s.fog.on = !!d.fog.on;
       var fs = String(d.fog.r || '');
@@ -668,57 +676,86 @@
     });
     return n;
   }
-  function initOrder(s) {
-    return s.tokens.filter(function (t) { return !t.dead && t.init !== null; }).sort(function (a, b) {
+  /* Kämpfe: s.fights = { Kennung: { id, n, ids (Teilnehmer), round, turnId, start } }. Mehrere können gleichzeitig laufen. */
+  function fightList(s) { return Object.keys(s.fights || {}).map(function (k) { return s.fights[k]; }).sort(function (a, b) { return a.n - b.n; }); }
+  function fightOf(s, id) { return fightList(s).filter(function (f) { return f.ids.indexOf(id) >= 0; })[0] || null; }
+  /* Reihenfolge eines Kampfes; ohne Kampf: alle Figuren mit Wert */
+  function initOrder(s, f) {
+    return s.tokens.filter(function (t) { return !t.dead && t.init !== null && (!f || f.ids.indexOf(t.id) >= 0); }).sort(function (a, b) {
       return (b.init - a.init) || ((b.initMod || 0) - (a.initMod || 0)) || a.name.localeCompare(b.name, 'de', { numeric: true });
     });
   }
-
-  function startCombat(s) {
-    /* Gewürfelt wird nur für sichtbare Spieler und Gegner; Verborgene bekommen ihren Wert, wenn sie ins Spiel kommen. */
-    s.tokens.forEach(function (t) { if (!t.dead && t.init === null && t.kind !== 'npc' && (t.kind === 'player' || (t.lv | 0) === (s.lv | 0)) && tokenVisible(s, t)) rollInit(t); });
-    var order = initOrder(s);
-    if (!order.length) return false;
-    s.combat.active = true; s.combat.round = 1; s.combat.turnId = order[0].id;
-    s.combat.start = {}; /* Stand bei Kampfbeginn, damit "Zurücksetzen" die Positionen wiederherstellen kann */
-    s.tokens.forEach(function (t) { t.moveLeft = t.speed; s.combat.start[t.id] = [t.x, t.y]; });
-    return true;
+  /* Wer ohne Auswahl mitmacht: sichtbare Spieler und Gegner (Gegner nur auf der gezeigten Ebene), die noch in keinem Kampf sind */
+  function eligible(s) {
+    return s.tokens.filter(function (t) { return !t.dead && t.kind !== 'npc' && (t.kind === 'player' || (t.lv | 0) === (s.lv | 0)) && tokenVisible(s, t) && !fightOf(s, t.id); });
+  }
+  function enterFight(s, f, t) {
+    if (t.init === null) rollInit(t);
+    t.moveLeft = t.speed; f.ids.push(t.id); f.start[t.id] = [t.x, t.y];
+  }
+  /* Neuer Kampf mit den gewählten Figuren. Ohne Auswahl: alle, die von selbst mitmachen würden. */
+  function startCombat(s, ids) {
+    var toks = ids ? ids.map(function (id) { return tokenById(s, id); }).filter(function (t) { return t && !t.dead && !fightOf(s, t.id); }) : eligible(s);
+    if (!toks.length) return null;
+    var used = fightList(s).map(function (f) { return f.n; }), n = 1; while (used.indexOf(n) >= 0) n++;
+    var f = { id: 'k' + uid(), n: n, ids: [], round: 1, turnId: null, start: {} }; /* start: Stand bei Kampfbeginn für "Zurücksetzen" */
+    toks.forEach(function (t) { enterFight(s, f, t); });
+    f.turnId = initOrder(s, f)[0].id; s.fights[f.id] = f;
+    return f;
+  }
+  /* Figur verlässt ihren Kampf; war sie am Zug, ist die nächste dran. Ein leerer Kampf endet. */
+  function leaveFight(s, id) {
+    var f = fightOf(s, id); if (!f) return;
+    var order = initOrder(s, f).map(function (t) { return t.id; }), i = order.indexOf(id);
+    f.ids = f.ids.filter(function (k) { return k !== id; }); delete f.start[id];
+    var t = tokenById(s, id); if (t) t.moveLeft = null;
+    var rest = initOrder(s, f);
+    if (!rest.length) { delete s.fights[f.id]; return; }
+    if (f.turnId === id) { var next = order.slice(i + 1).concat(order.slice(0, Math.max(0, i))).filter(function (k) { return k !== id; })[0]; f.turnId = next || rest[0].id; }
+  }
+  function joinFight(s, f, t) { if (f.ids.indexOf(t.id) >= 0) return; leaveFight(s, t.id); enterFight(s, f, t); }
+  function setMembers(s, f, ids) {
+    ids.forEach(function (id) { var t = tokenById(s, id); if (t && !t.dead && !fightOf(s, id)) enterFight(s, f, t); });
+    f.ids.filter(function (id) { return ids.indexOf(id) < 0; }).forEach(function (id) { leaveFight(s, id); });
   }
 
-  function endCombat(s) {
-    s.combat.active = false; s.combat.turnId = null; s.combat.round = 1;
-    s.tokens.forEach(function (t) { t.moveLeft = null; });
+  function endCombat(s, f) {
+    (f ? [f] : fightList(s)).forEach(function (k) {
+      k.ids.forEach(function (id) { var t = tokenById(s, id); if (t) t.moveLeft = null; });
+      delete s.fights[k.id];
+    });
   }
 
   /* Zurücksetzen: Gefallene stehen auf, Zustände und Initiative werden gelöscht, der Kampf endet.
-     Mit positions=true kehren Figuren auf ihre Startfelder zurück (sofern dort noch Platz ist). */
-  function resetCombat(s, positions) {
+     Mit positions=true kehren Figuren auf ihre Startfelder zurück (sofern dort noch Platz ist). Ohne Kampf: alle Figuren. */
+  function resetCombat(s, positions, f) {
     var res = { revived: 0, conds: 0, moved: 0 };
     s.tokens.forEach(function (t) {
+      if (f && f.ids.indexOf(t.id) < 0) return;
       if (t.dead) res.revived++;
       res.conds += t.conds.length;
       t.dead = false; t.conds = []; t.init = null; t.moveLeft = null;
-      var st = positions && s.combat.start && s.combat.start[t.id];
+      var k = f || fightOf(s, t.id), st = positions && k && k.start[t.id];
       if (st && (st[0] !== t.x || st[1] !== t.y) && canStandStatic(s, st[0], st[1], t.size)) { t.x = st[0]; t.y = st[1]; res.moved++; }
     });
-    s.combat.active = false; s.combat.round = 1; s.combat.turnId = null; s.combat.start = null;
+    endCombat(s, f);
     return res;
   }
 
-  /* Nächster Zug; bei Rundenwechsel zählen Zustandsdauern herunter (Zustand bleibt sichtbar bei 0). */
-  function nextTurn(s) {
-    var order = initOrder(s);
-    if (!s.combat.active || !order.length) return null;
-    var i = order.findIndex(function (t) { return t.id === s.combat.turnId; });
+  /* Nächster Zug; bei Rundenwechsel zählen die Zustandsdauern der Teilnehmer herunter (Zustand bleibt sichtbar bei 0). */
+  function nextTurn(s, f) {
+    f = f || fightList(s)[0]; if (!f) return null;
+    var order = initOrder(s, f); if (!order.length) return null;
+    var i = order.findIndex(function (t) { return t.id === f.turnId; });
     var ni = i + 1, newRound = false;
     if (ni >= order.length) { ni = 0; newRound = true; }
     if (newRound) {
-      s.combat.round++;
-      s.tokens.forEach(function (t) { t.conds.forEach(function (c) { if (c.r !== null && c.r > 0) c.r--; }); });
+      f.round++;
+      s.tokens.forEach(function (t) { if (f.ids.indexOf(t.id) >= 0) t.conds.forEach(function (c) { if (c.r !== null && c.r > 0) c.r--; }); });
     }
     var cur = order[ni];
-    s.combat.turnId = cur.id; cur.moveLeft = cur.speed;
-    return { token: cur, newRound: newRound };
+    f.turnId = cur.id; cur.moveLeft = cur.speed;
+    return { token: cur, newRound: newRound, fight: f };
   }
 
   /* ---------- Nebel des Krieges ---------- */
@@ -806,11 +843,12 @@
   }
   function putMark(s, x, y, k, burn) {
     s.marks = s.marks.filter(function (m) { return !(m.x === x && m.y === y && (m.k === k || (k === 'brand' && m.k === 'russ'))); });
-    var m = { x: x, y: y, k: k }; if (burn) { m.r = burn.r; m.t = burn.t; }
+    var m = { x: x, y: y, k: k }; if (burn) { m.r = burn.r; m.t = burn.t; if (burn.f) m.f = burn.f; }
     s.marks.push(m);
   }
-  function applySpell(s, kind, cells, now) {
-    var res = { burning: 0, broken: 0 }, burn = { r: s.combat.active ? s.combat.round + BURN_ROUNDS : null, t: now + BURN_MS };
+  function applySpell(s, kind, cells, now, fight) {
+    var res = { burning: 0, broken: 0 }, burn = { r: fight ? fight.round + BURN_ROUNDS : null, t: now + BURN_MS };
+    if (fight) burn.f = fight.id;
     cells.forEach(function (c) {
       var x = c[0], y = c[1], t = terrainAt(s, x, y), i = objectIndexAt(s, x, y), o = i >= 0 ? s.objects[i] : null;
       if (kind === 'thunder') {
@@ -820,7 +858,7 @@
         return;
       }
       if (kind === 'fire') {
-        if (o && BURNABLE.indexOf(o.t) >= 0) { if (!o.burn) res.burning++; o.burn = { r: burn.r, t: burn.t }; }
+        if (o && BURNABLE.indexOf(o.t) >= 0) { if (!o.burn) res.burning++; o.burn = JSON.parse(JSON.stringify(burn)); }
         if (wallT(t) || t === 4) return;
         var lit = BURNABLE_GROUND.indexOf(t) >= 0; if (lit) res.burning++;
         putMark(s, x, y, lit ? 'brand' : 'russ', lit ? burn : null); return;
@@ -831,7 +869,7 @@
     return res;
   }
   /* Feuer geht aus: im Kampf nach Runden, sonst nach Zeit. Verbrannte Objekte werden zu Ruß. */
-  function burnedOut(s, b, now) { return s.combat.active && b.r !== null && b.r !== undefined ? s.combat.round >= b.r || b.r - s.combat.round > BURN_ROUNDS : now >= b.t; }
+  function burnedOut(s, b, now) { var f = b.f && s.fights && s.fights[b.f]; return f && b.r !== null && b.r !== undefined ? f.round >= b.r || b.r - f.round > BURN_ROUNDS : now >= b.t; }
   function tickLevel(s, d, now) {
     var changed = false;
     (d.marks || []).forEach(function (m) { if (m.k === 'brand' && burnedOut(s, m, now)) { m.k = 'russ'; delete m.r; delete m.t; changed = true; } });
@@ -1130,7 +1168,7 @@
     toggleStart: toggleStart, findSpot: findSpot, placeOnStarts: placeOnStarts, carryParty: carryParty,
     fogSet: fogSet, fogRect: fogRect, fogAll: fogAll, fogRevealed: fogRevealed, tokenVisible: tokenVisible,
     areaSpec: areaSpec, pointInArea: pointInArea, areaHits: areaHits, areaPoints: areaPoints,
-    areaCells: areaCells, applySpell: applySpell, tickMarks: tickMarks, burning: burning, clearMarks: clearMarks, BURN_ROUNDS: BURN_ROUNDS,
+    areaCells: areaCells, applySpell: applySpell, fightList: fightList, fightOf: fightOf, joinFight: joinFight, leaveFight: leaveFight, setMembers: setMembers, eligible: eligible, tickMarks: tickMarks, burning: burning, clearMarks: clearMarks, BURN_ROUNDS: BURN_ROUNDS,
     VEHICLES: VEHICLES, isVehicle: isVehicle, vehicleById: vehicleById, vehicleToken: vehicleToken, vehicleFits: vehicleFits, ridersOf: ridersOf, vehiclesNear: vehiclesNear, seat: seat, board: board, leave: leave, syncRiders: syncRiders,
     distance: distance, rollInit: rollInit, initOrder: initOrder, startCombat: startCombat, endCombat: endCombat, resetCombat: resetCombat, nextTurn: nextTurn
   };

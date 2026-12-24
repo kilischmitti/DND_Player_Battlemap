@@ -143,3 +143,10 @@ Am Tischgerät gibt es nur, was die Figuren tun: bewegen, Blickrichtung, Erkunde
 - Jedes Gerät zeigt seine eigene Ebene. Am Tischgerät wechselt man über die Spielerknöpfe rechts oder beim Benutzen einer Treppe.
 - Braucht Internet: Den Verbindungsaufbau übernimmt der kostenlose Server von [PeerJS](https://peerjs.com) (ohne Konto, ohne Garantie auf Erreichbarkeit). Bibliothek liegt in `js/vendor/` (MIT-Lizenz).
 - Der Tab des Spielleiters muss geöffnet bleiben.
+
+## Mehrere Kämpfe und Nebel-Rechteck
+
+- **Kampf starten / Neuer Kampf** (nur Spielleiter): Figuren antippen, die mitkämpfen, oder „Alle sichtbaren“ wählen. Jeder Kampf hat eigene Reihenfolge und Runden.
+- Bei mehreren Kämpfen schalten die Knöpfe **Kampf 1, Kampf 2 …** um, auf jedem Gerät für sich.
+- Figuren ohne Kampf bewegen sich währenddessen ohne Bewegungsgrenze.
+- Das **Rechteck** beim Entdecken kann Aufdecken, Schemenhaft, Bekannt oder Verdecken.
