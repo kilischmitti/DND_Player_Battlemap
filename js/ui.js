@@ -359,6 +359,9 @@
     bar.appendChild(btn('pvExplore', 'eye', 'Entdecken', ex, function () { pvSetMode('explore'); }));
     bar.appendChild(btn('pvMaps', 'map', 'Karte laden', false, openPickScene, 'Karten'));
     bar.appendChild(btn('pvSight', 'target', 'Automatische Sicht', S.scene.sight.on, toggleSight, 'Auto-Sicht'));
+    var wx = btn('pvWx', 'eye', 'Tageszeit und Wetter', false, openWeather, 'Wetter');
+    wx.firstChild.outerHTML = '<span class="wxi">' + window.RFWetter.icon(s.weather === 'klar' ? s.time : s.weather, 30, s.moon) + '</span>';
+    bar.appendChild(wx);
     if (ex) {
       bar.appendChild(h('i', { class: 'pvsep' }));
       if (!s.fog.on) bar.appendChild(btn('pvFogOn', 'eyeoff', 'Nebel aktivieren', false, function () { s.fog.on = true; s.fog.v++; touch(); renderFogFab(); invalidate(); }, 'Nebel an'));
@@ -1659,7 +1662,7 @@
   function wxApply() {
     var s = S.scene;
     if (M.douse(s)) toast('Wind und Wetter löschen Feuer oder vertreiben Nebel');
-    sight(); s.fog.v++; touch(); renderViewBtns(); renderHud(); invalidate();
+    sight(); s.fog.v++; touch(); renderViewBtns(); renderFogFab(); renderHud(); invalidate();
   }
   function openWeather() {
     cancelAction(); closeMenu();
@@ -1680,8 +1683,11 @@
         h('span', { class: 'ftbox', id: 'wxRange' }, lim ? lim + ' m' : 'unbegrenzt'),
         h('button', { type: 'button', class: 'btn icon-only', id: 'wxMore', 'aria-label': 'Sicht weiter', onclick: function () { s.range[s.weather] = !lim || lim >= 60 ? 0 : lim + 3; wxApply(); draw(); } }, icon('plus', 20))));
       box.appendChild(h('h3', null, 'Höhlen und Innenräume'));
-      box.appendChild(h('p', { class: 'muted' }, 'Markierte Felder bleiben von Uhrzeit und Wetter unberührt.'));
-      box.appendChild(h('button', { type: 'button', class: 'btn', id: 'roofBtn', onclick: function () { m.close(); S.roofMode = 'room'; renderHud(); invalidate(); } }, 'Innenräume markieren'));
+      /* Innenräume markieren ist Vorbereitung und bleibt in der Spielleiter-Ansicht */
+      if (!S.pres) {
+        box.appendChild(h('p', { class: 'muted' }, 'Markierte Felder bleiben von Uhrzeit und Wetter unberührt.'));
+        box.appendChild(h('button', { type: 'button', class: 'btn', id: 'roofBtn', onclick: function () { m.close(); S.roofMode = 'room'; renderHud(); invalidate(); } }, 'Innenräume markieren'));
+      }
       box.appendChild(h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!s.dark, id: 'wxDark', onchange: function (e) { s.dark = e.target.checked; if (s.dark) M.setSight(s, true); wxApply(); } }), 'Innen ist dunkel (nur Lichtquellen und Dunkelsicht)'));
     }
     draw();
