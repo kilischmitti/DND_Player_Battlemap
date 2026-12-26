@@ -749,6 +749,7 @@
     var x1 = Math.min(s.cols - 1, Math.floor((v.x + st.W / z) / C)), y1 = Math.min(s.rows - 1, Math.floor((v.y + st.H / z) / C));
     var x, y, t, T = s.terrain, cols = s.cols;
     if (s.objects.some(function (o) { return o.t === 'geheimtuer' && !o.known && o.under; })) { T = T.slice(); s.objects.forEach(function (o) { if (o.t === 'geheimtuer' && !o.known && o.under) T[o.y * cols + o.x] = o.under; }); }
+    if (root.RFBlend) root.RFBlend.warm(s.terrain, cols, s.rows, spriteFor);
     /* Gelände. Andere Ebenen erscheinen abgedunkelt: unter leeren Feldern der aktiven Ebene, „liegt über“-Ebenen (Felsvorsprung) darüber. */
     var ghosts = [], gi;
     if (s.levels) s.levels.forEach(function (l, li) {
@@ -766,7 +767,9 @@
       if (t === 30) { g.drawImage(spriteFor(6, x, y), x * C - .25, y * C - .25, C + .5, C + .5); drawCracks(g, x * C, y * C, 3.4); continue; }
       if (t === 32) { drawRubble(g, x, y, M.thinInfo(s, x, y)); continue; }
       if (M.isThin(t)) { drawThin(g, x, y, t, M.thinInfo(s, x, y), !!M.doorAt(s, x, y)); continue; }
-      g.drawImage((root.RFBlend && z >= .2 && root.RFBlend.tile(T, cols, s.rows, x, y, spriteFor)) || spriteFor(t, x, y, M.isDiag(t) ? M.diagFloor(s, x, y) : t === 15 ? M.windowDir(s, x, y) : 0), x * C - .25, y * C - .25, C + .5, C + .5);
+      var bt = root.RFBlend && root.RFBlend.tile(T, cols, s.rows, x, y, spriteFor);
+      if (bt) g.drawImage(bt.c, bt.x, bt.y, bt.p, bt.p, x * C - .25, y * C - .25, C + .5, C + .5);
+      else g.drawImage(spriteFor(t, x, y, M.isDiag(t) ? M.diagFloor(s, x, y) : t === 15 ? M.windowDir(s, x, y) : 0), x * C - .25, y * C - .25, C + .5, C + .5);
     }
     for (gi = 0; gi < ghosts.length; gi++) if (ghosts[gi].over) for (y = y0; y <= y1; y++) for (x = x0; x <= x1; x++) ghostDraw(ghosts[gi], x, y, y * cols + x);
     /* Schatten an Wänden (Tiefe) und Tintenränder */

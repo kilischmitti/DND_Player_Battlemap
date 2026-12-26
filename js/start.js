@@ -2,6 +2,11 @@
 (function () {
   'use strict';
   var box = document.getElementById('welcome'); if (!box || !window.RFFig) return;
+  var info = window.KR_INFO, wi = document.getElementById('welInfo');
+  if (info && wi) {
+    info.credits.forEach(function (c) { var d = document.createElement('div'), b = document.createElement('b'), i = document.createElement('span'); b.textContent = c.name; i.textContent = c.role; d.appendChild(b); d.appendChild(i); wi.appendChild(d); });
+    var ve = document.createElement('p'); ve.className = 'wel-ver'; ve.textContent = 'Version ' + info.version + ' · ' + info.date; wi.appendChild(ve);
+  }
   var cv = document.getElementById('welCv'), g = cv.getContext('2d'), raf = 0, closed = false;
   var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var G = '#35b04a', B = '#2f86e8', R = '#e0352b';

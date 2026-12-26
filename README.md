@@ -2,6 +2,13 @@
 
 Kampfkarte für den Spielleiter einer D&D-Runde (5e). Karte malen, Figuren setzen, Bewegung, Angriffe, Initiative und Zustände mit Fingern, Apple Pencil oder Maus bedienen. Gedacht für das iPad, läuft aber in jedem aktuellen Browser. Reines HTML/CSS/JS ohne Abhängigkeiten, offlinefähig, Daten bleiben lokal im Gerät.
 
+## Mitwirkende
+- **kilischmitti** – Schöpfer und Kriegsherr (Idee, Leitung, Entscheidungen)
+- **Claude** (KI von Anthropic) – Arkaner Baumeister (Code und Zeichnungen)
+- **Benedikt** – Meister der Verliese (Dungeon Master, Betatester, Feedback)
+
+Die Versionsnummer steht unter dem Logo, auf dem Startbildschirm und unten in den Einstellungen. Sie wird in `js/version.js` und `sw.js` gemeinsam erhöht.
+
 ## Einrichtung (einmalig)
 
 1. Im GitHub-Repository: **Settings → Pages → Branch `main`, Ordner `/ (root)`** speichern. Nach etwa einer Minute steht die Adresse oben auf der Seite (`https://kilischmitti.github.io/DND_Player_Battlemap/`).

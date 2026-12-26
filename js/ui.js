@@ -218,7 +218,7 @@
       else if (S.tool === 'object' || S.tool === 'fill' || S.tool === 'token') hc = { x: S.hover.x, y: S.hover.y, s: 1 };
     }
     window.RFWetter.showRoof = !!S.roofMode;
-    if (window.RFBlend) window.RFBlend.begin();
+    if (window.RFBlend) window.RFBlend.begin(S.view.z * DPR);
     R.render(g, {
       scene: sc, zone: zone, rzone: rzone, view: S.view, W: W, H: H, dpr: DPR, fx: S.fx, reach: S.reach, path: S.path, pathLabel: S.pathLabel, targets: targets,
       selId: S.sel, turnId: curFight() ? curFight().turnId : null, picked: S.action && S.action.type === 'pick' ? S.action.ids : null, effects: S.effects, rectPrev: S.rectPrev, hoverCell: hc, showHover: !!S.hover, time: now,
@@ -286,7 +286,7 @@
   function renderHeader() {
     var top = $('top'); top.innerHTML = '';
     var logo = h('span', { class: 'logo', html: '<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path d="M16 2l11 6.2v15.6L16 30 5 23.8V8.2z" fill="#212940" stroke="#d2a95f" stroke-width="1.8" stroke-linejoin="round"/><path d="M16 8l6 3.4v7L16 22l-6-3.6v-7z" fill="none" stroke="#8fd8f2" stroke-width="1.6" stroke-linejoin="round"/><path d="M16 8v14M10 11.4l12 7M22 11.4l-12 7" stroke="#d2a95f" stroke-width="1" opacity=".8"/></svg>' });
-    top.appendChild(h('div', { class: 'brand' }, logo, h('span', { class: 'title' }, 'Kriegsrat')));
+    top.appendChild(h('div', { class: 'brand' }, logo, h('span', { class: 'title' }, 'Kriegsrat'), h('span', { class: 'kr-ver', id: 'krVer' }, 'v' + window.KR_INFO.version)));
     top.appendChild(h('button', { class: 'btn scenebtn', id: 'sceneBtn', onclick: openLibrary, title: 'Karten verwalten' }, icon('map', 20), h('span', { class: 'nm' }, S.scene ? S.scene.name : '')));
     top.appendChild(h('div', { class: 'seg mode', role: 'group', 'aria-label': 'Modus' },
       h('button', { 'aria-pressed': String(S.mode === 'build'), onclick: function () { setMode('build'); } }, icon('brush', 18), 'Bauen'),
@@ -2025,7 +2025,9 @@
       h('h3', null, 'Sichtweite'),
       h('label', { class: 'check' }, sOn, 'Automatisch aufdecken (Blickrichtung der Spieler, schaltet den Nebel ein)'),
       h('div', { class: 'grid2' }, field('Blickwinkel', seg([{ v: 60, l: '60°' }, { v: 90, l: '90°' }, { v: 120, l: '120°' }, { v: 180, l: '180°' }], angle, function (v) { angle = v; })), field('Schon Gesehenes', seg([{ v: 'known', l: 'graue Karte' }, { v: 'open', l: 'bleibt offen' }], keep, function (v) { keep = v; }))),
-      h('div', { class: 'grid2' }, field('Scharf (m)', dist.n), field('Schemenhaft (m)', dist.d)), h('div', { class: 'grid2' }, field('Erkunden, 180° (m)', dist.r), field('Gezielte Linie (m)', dist.l))), [
+      h('div', { class: 'grid2' }, field('Scharf (m)', dist.n), field('Schemenhaft (m)', dist.d)), h('div', { class: 'grid2' }, field('Erkunden, 180° (m)', dist.r), field('Gezielte Linie (m)', dist.l)),
+      h('h3', null, 'Über Kriegsrat'),
+      h('div', { class: 'about', id: 's-about' }, h('p', null, 'Version ' + window.KR_INFO.version + ' vom ' + window.KR_INFO.date), window.KR_INFO.credits.map(function (c) { return h('p', null, h('b', null, c.name), ' – ' + c.role, h('small', null, c.note)); }))), [
       { label: 'Abbrechen' }, { label: 'Speichern', kind: 'primary', icon: 'check', onclick: async function () {
         var nc = M.clamp(+cols.value || s.cols, 5, M.MAXW), nr = M.clamp(+rows.value || s.rows, 5, 120);
         if ((nc < s.cols || nr < s.rows) && !(await confirmBox('Karte verkleinern?', 'Gelände und Objekte außerhalb der neuen Größe gehen verloren.', 'Verkleinern', true))) return false;
