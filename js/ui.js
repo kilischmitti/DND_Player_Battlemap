@@ -286,7 +286,7 @@
   function renderHeader() {
     var top = $('top'); top.innerHTML = '';
     var logo = h('span', { class: 'logo', html: '<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path d="M16 2l11 6.2v15.6L16 30 5 23.8V8.2z" fill="#212940" stroke="#d2a95f" stroke-width="1.8" stroke-linejoin="round"/><path d="M16 8l6 3.4v7L16 22l-6-3.6v-7z" fill="none" stroke="#8fd8f2" stroke-width="1.6" stroke-linejoin="round"/><path d="M16 8v14M10 11.4l12 7M22 11.4l-12 7" stroke="#d2a95f" stroke-width="1" opacity=".8"/></svg>' });
-    top.appendChild(h('div', { class: 'brand' }, logo, h('span', { class: 'title' }, 'Kriegsrat'), h('span', { class: 'kr-ver', id: 'krVer' }, 'v' + window.KR_INFO.version)));
+    top.appendChild(h('div', { class: 'brand' }, logo, h('span', { class: 'title' }, 'Kriegsrat')));
     top.appendChild(h('button', { class: 'btn scenebtn', id: 'sceneBtn', onclick: openLibrary, title: 'Karten verwalten' }, icon('map', 20), h('span', { class: 'nm' }, S.scene ? S.scene.name : '')));
     top.appendChild(h('div', { class: 'seg mode', role: 'group', 'aria-label': 'Modus' },
       h('button', { 'aria-pressed': String(S.mode === 'build'), onclick: function () { setMode('build'); } }, icon('brush', 18), 'Bauen'),
@@ -352,7 +352,7 @@
         S.objType === 'bruecke' ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Art'), seg(M.BRIDGES.map(function (b) { return { v: b.key, l: b.name }; }), S.brVar, function (v) { S.brVar = v; renderPalette(); })) : null,
         S.objType === 'bruecke' ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Länge'), seg([1, 2, 3, 4, 5, 6, 8].map(function (n) { return { v: n, l: String(n) }; }), S.objSize, function (v) { S.objSize = v; renderPalette(); })) : null,
         S.objType === 'bruecke' ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Breite'), seg([{ v: 1, l: '1' }, { v: 2, l: '2' }], S.objW, function (v) { S.objW = v; renderPalette(); })) : null,
-        M.isSquare(S.objType) ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Größe in Feldern'), seg([{ v: 1, l: '1' }, { v: 2, l: '2' }, { v: 3, l: '3' }, { v: 4, l: '4' }], S.objSize, function (v) { S.objSize = v; renderPalette(); })) : null, box));
+        M.isSquare(S.objType) ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Größe in Feldern'), seg((S.objType === 'boot' ? [1, 2, 3, 4, 5, 6] : [1, 2, 3, 4]).map(function (n) { return { v: n, l: String(n) }; }), S.objSize, function (v) { S.objSize = v; renderPalette(); })) : null, box));
     } else if (t === 'token') {
       var cols = M.TOKEN_COLORS[S.tokKind], sw = h('div', { class: 'swatches' });
       var cur = S.tokColor && cols.indexOf(S.tokColor) >= 0 ? S.tokColor : null;

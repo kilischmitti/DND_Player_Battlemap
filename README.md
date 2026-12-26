@@ -7,7 +7,7 @@ Kampfkarte für den Spielleiter einer D&D-Runde (5e). Karte malen, Figuren setze
 - **Claude** (KI von Anthropic) – Arkaner Baumeister (Code und Zeichnungen)
 - **Benny** – Meister der Verliese, Beschwörer der Sonderwünsche (Dungeon Master, Betatester, Feedback, Wünsche und Sonderfunktionen)
 
-Die Versionsnummer steht unter dem Logo, auf dem Startbildschirm und unten in den Einstellungen. Sie wird in `js/version.js` und `sw.js` gemeinsam erhöht.
+Die Versionsnummer steht unten rechts, auf dem Startbildschirm und unten in den Einstellungen. Sie wird in `js/version.js` und `sw.js` gemeinsam erhöht.
 
 ## Einrichtung (einmalig)
 
@@ -120,7 +120,7 @@ Boot, Schlitten und Kutsche (Objekte unter „Lager und Wege“) lassen sich im 
 - Gelände ist in **Böden, Wände, Natur, Wege und Wasser** sortiert. Neue Beläge sind nur Optik: Holzarten zählen als Holz, Steinböden als Stein, alle Mauern als Wand, tiefes Wasser als Wasser, Laubboden als Erde.
 - **Rechteck mit Wandrand:** daneben die Art der Wand wählen.
 - **Art:** Boote, Wagen, Schlitten, Möbel, Bäume, Felsen und mehr gibt es in mehreren Arten. Vorhandene Objekte im Bauen-Modus mit der Hand antippen, um Art und Richtung zu ändern.
-- Karten mit neuen Belägen brauchen auf allen Geräten Version 59 oder neuer.
+- Karten mit neuen Belägen brauchen auf allen Geräten Version 60 oder neuer.
 
 ## Spuren von Zaubern
 

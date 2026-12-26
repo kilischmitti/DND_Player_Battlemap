@@ -321,4 +321,5 @@ input.num { width: 56px; text-align: center; padding: 0 4px; min-height: 40px; f
 #welInfo span { white-space: pre-line; } #welInfo div { display: flex; flex-direction: column; } #welInfo b { color: var(--brass); font-size: 16px; }
 #welInfo .wel-ver { flex-basis: 100%; font-size: 14px; opacity: .85; }
 .about p { margin: 0 0 8px; } .about b { color: var(--brass); } .about small { display: block; opacity: .75; font-size: 13px; }
-.brand { position: relative; } .kr-ver { position: absolute; left: 0; top: 100%; font-size: 12px; line-height: 14px; min-width: 30px; text-align: center; color: #cfc6ae; opacity: .8; white-space: nowrap; }
+/* 26px sind auf dem iPad 5 mm */
+.kr-ver { position: absolute; right: max(26px, env(safe-area-inset-right)); bottom: max(26px, env(safe-area-inset-bottom)); z-index: 45; font-size: 12px; line-height: 14px; color: #efe6cf; opacity: .75; text-shadow: 0 0 3px #000, 0 1px 2px #000; pointer-events: none; }

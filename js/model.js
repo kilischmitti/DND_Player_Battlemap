@@ -94,7 +94,7 @@
   function vs(a) { return a.map(function (q) { return { key: q[0], name: q[1] }; }); }
   /* Arten je Objekt; die erste ist die Standardart (auch für ältere Karten) */
   var VARIANTS = { teleport: TELEPORTS, statue: STATUES,
-    boot: vs([['ruderboot', 'Ruderboot'], ['kanu', 'Kanu'], ['floss', 'Floß'], ['segelboot', 'Segelboot'], ['langschiff', 'Langschiff'], ['kahn', 'Frachtkahn'], ['wrack', 'Wrack']]),
+    boot: vs([['ruderboot', 'Ruderboot'], ['kanu', 'Kanu'], ['floss', 'Floß'], ['segelboot', 'Segelboot'], ['langschiff', 'Langschiff'], ['segler', 'Großer Segler'], ['kahn', 'Frachtkahn'], ['wrack', 'Wrack']]),
     kutsche: vs([['kutsche', 'Kutsche'], ['planwagen', 'Planwagen'], ['kaefigwagen', 'Käfigwagen'], ['haendler', 'Händlerwagen']]),
     karren: vs([['heu', 'Heukarren'], ['hand', 'Handkarren'], ['fass', 'Fasskarren'], ['erz', 'Erzlore']]),
     schlitten: vs([['last', 'Lastschlitten'], ['hunde', 'Hundeschlitten'], ['prunk', 'Prunkschlitten']]),
@@ -116,7 +116,7 @@
   function isSquare(t) { return ['tisch', 'teppich', 'schneehaufen', 'holzstapel', 'heuballen', 'kaefig', 'baum', 'fels', 'truhe', 'statue', 'kutsche', 'karren', 'schlitten', 'boot', 'zelt', 'marktstand', 'ruine', 'tanne', 'kristall'].indexOf(t) >= 0; }
   function variantOf(t, v) { var list = t === 'bruecke' ? BRIDGES : VARIANTS[t]; if (!list) return undefined; return list.some(function (b) { return b.key === v; }) ? v : list[0].key; }
   function isLong(t) { return t === 'treppe' || t === 'bruecke'; }
-  function sizeFor(t, z) { return isSquare(t) ? clamp(z | 0 || 1, 1, 4) : t === 'treppe' ? clamp(z | 0 || 1, 1, 4) : t === 'bruecke' ? clamp(z | 0 || 1, 1, 8) : 1; }
+  function sizeFor(t, z) { return t === 'boot' ? clamp(z | 0 || 1, 1, 6) : isSquare(t) ? clamp(z | 0 || 1, 1, 4) : t === 'treppe' ? clamp(z | 0 || 1, 1, 4) : t === 'bruecke' ? clamp(z | 0 || 1, 1, 8) : 1; }
 
   /* Die 15 Zustände (Namen wie im deutschen Regelwerk), dazu freie Eingabe. */
   var CONDITIONS = ['Blind', 'Bezaubert', 'Taub', 'Verängstigt', 'Gepackt', 'Kampfunfähig', 'Unsichtbar', 'Gelähmt',
@@ -397,6 +397,15 @@
     }
     return best;
   }
+  /* Aus welchem Mauerwerk ist ein Fenster, eine schräge oder dünne Wand? Die nächste angrenzende Mauer entscheidet. */
+  function wallLook(s, x, y) {
+    var D = [[1, 0], [-1, 0], [0, 1], [0, -1]], own = terrainAt(s, x, y), n, d, t;
+    for (n = 1; n <= 16; n++) for (d = 0; d < 4; d++) {
+      if (!D[d]) continue; t = terrainAt(s, x + D[d][0] * n, y + D[d][1] * n);
+      if (baseT(t) === 6) return t; if (t !== own && !isDiag(t)) D[d] = null;
+    }
+    return 6;
+  }
   function toggleDoor(s, o) { o.closed = !o.closed; s.dv = (s.dv | 0) + 1; return !!o.closed; }
 
   /* Fenster: Glasscheibe quer zur Wandrichtung. 1 = Wand läuft waagerecht, 2 = senkrecht. */
@@ -416,7 +425,7 @@
     var q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(function (d) {
       return floor(0, d[1]) || floor(d[0], 0) || floor(d[0], d[1]) || floor(0, -d[1]) || floor(-d[0], 0);
     });
-    return { n: n, e: e, s: so, w: w, q: q };
+    return { n: n, e: e, s: so, w: w, q: q, look: wallLook(s, x, y) };
   }
   /* Fußabdruck eines Objekts in Feldern: Baum/Fels z x z; Treppe: Länge z in Blickrichtung, Breite w. */
   function fp(o) {
@@ -1229,7 +1238,7 @@
     uid: uid, clamp: clamp, newScene: newScene, serialize: serialize, deserialize: deserialize,
     switchLevel: switchLevel, addLevel: addLevel, removeLevel: removeLevel, stairsUnder: stairsUnder, takeStairs: takeStairs, teleportUnder: teleportUnder, teleportOnPath: teleportOnPath, teleport: teleport, hasTarget: hasTarget, pitUnder: pitUnder, fallThrough: fallThrough,
     appendInit: appendInit, SLOW: SLOW, BRIDGES: BRIDGES, isSquare: isSquare, moveMult: moveMult, bridgeAt: bridgeAt, toggleBridge: toggleBridge, meleeDistance: meleeDistance, RANGED: RANGED, rangedOf: rangedOf, rangedCheck: rangedCheck, rangedZone: rangedZone, setSight: setSight, WEAPONS: WEAPONS, weaponOf: weaponOf, reachOf: reachOf, TIMES: TIMES, WEATHER: WEATHER, timeDef: timeDef, weatherDef: weatherDef, outLight: outLight, isNight: isNight, isIndoor: isIndoor, weatherRange: weatherRange, roofToggle: roofToggle, roofAll: roofAll, douse: douse, flameOut: flameOut, LIGHTS: LIGHTS, lampOf: lampOf, baseT: baseT, TCATS: TCATS, VARIANTS: VARIANTS, lightMap: lightMap, fogCells: fogCells, isSecret: isSecret, secretAt: secretAt, toggleSecret: toggleSecret, trapOnPath: trapOnPath, endZone: endZone, addZone: addZone, pruneZones: pruneZones, provokes: provokes, cover: cover, reachCells: reachCells, inReach: inReach, reachZone: reachZone, isBrittle: isBrittle, isThin: isThin, thinInfo: thinInfo, CATS: CATS, STATUES: STATUES, fellTree: fellTree, updateSight: updateSight, fogArr: fogArr,
-    idx: idx, inBounds: inBounds, terrainAt: terrainAt, isWall: isWall, doorAt: doorAt, diagFloor: diagFloor, isDiag: isDiag, wallT: wallT, fp: fp, windowDir: windowDir, toggleDoor: toggleDoor, DIAG0: DIAG0,
+    idx: idx, inBounds: inBounds, terrainAt: terrainAt, isWall: isWall, doorAt: doorAt, diagFloor: diagFloor, isDiag: isDiag, wallT: wallT, fp: fp, windowDir: windowDir, wallLook: wallLook, toggleDoor: toggleDoor, DIAG0: DIAG0,
     setObject: setObject, removeObject: removeObject, objectIndexAt: objectIndexAt, setTerrain: setTerrain,
     floodFill: floodFill, fillRect: fillRect, resize: resize,
     newToken: newToken, tokenLabel: tokenLabel, tokenAt: tokenAt, tokenById: tokenById, covers: covers,

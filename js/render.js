@@ -87,7 +87,7 @@
   function drawSprite(id, v, fl) {
     var c = mk(SP, SP), g = c.getContext('2d'), r = mulberry(id * 977 + v * 131 + 5), S = SP, k, h, i;
     if (id === 15) { /* Fenster: Wand mit Glasscheibe quer zur Wandrichtung (fl 1 waagerecht, 2 senkrecht) */
-      g.drawImage(spriteFor(6, v, 0), 0, 0);
+      g.drawImage(spriteFor(Math.floor(fl / 100) || 6, v, 0), 0, 0); fl %= 100;
       g.save(); if (fl === 2) { g.translate(S, 0); g.rotate(Math.PI / 2); }
       g.fillStyle = '#9fcbdb'; g.strokeStyle = '#1c1409'; g.lineWidth = 5;
       g.fillRect(S * .08, S * .34, S * .84, S * .32); g.strokeRect(S * .08, S * .34, S * .84, S * .32);
@@ -116,9 +116,9 @@
     }
     if ((id >= 18 && id <= 27) || id === 33) return drawTile2(c, g, id, v, r, S);
     if (M.isDiag(id)) { /* Schrägwand: Steinboden mit Wanddreieck in einer Ecke */
-      g.drawImage(spriteFor(fl || 1, v, 0), 0, 0);
+      var dw = Math.floor(fl / 100) || 6; g.drawImage(spriteFor(fl % 100 || 1, v, 0), 0, 0);
       var tri = [[[0, 0], [S, 0], [0, S]], [[0, 0], [S, 0], [S, S]], [[S, 0], [S, S], [0, S]], [[0, 0], [0, S], [S, S]]][id - M.DIAG0], dg = [[S, 0, 0, S], [0, 0, S, S], [S, 0, 0, S], [0, 0, S, S]][id - M.DIAG0];
-      g.save(); g.beginPath(); tri.forEach(function (p, n) { n ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); }); g.closePath(); g.clip(); g.drawImage(spriteFor(6, v, 0), 0, 0); g.restore();
+      g.save(); g.beginPath(); tri.forEach(function (p, n) { n ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); }); g.closePath(); g.clip(); g.drawImage(spriteFor(dw, v, 0), 0, 0); g.restore();
       g.strokeStyle = '#1c1409'; g.lineWidth = 5; g.lineCap = 'butt'; g.beginPath(); g.moveTo(dg[0], dg[1]); g.lineTo(dg[2], dg[3]); g.stroke();
       return c;
     }
@@ -251,7 +251,7 @@
     if (info.e) rects.push([px + h, py + h - T, h, T * 2]);
     g.save(); g.fillStyle = INK; rects.forEach(function (r) { g.fillRect(r[0] - (r[0] > px ? 2.5 : 0), r[1] - (r[1] > py ? 2.5 : 0), r[2] + (r[0] > px ? 2.5 : 0) + (r[0] + r[2] < px + C ? 2.5 : 0), r[3] + (r[1] > py ? 2.5 : 0) + (r[1] + r[3] < py + C ? 2.5 : 0)); });
     g.beginPath(); rects.forEach(function (r) { g.rect(r[0], r[1], r[2], r[3]); }); g.clip();
-    g.drawImage(spriteFor(wall === 29 ? 16 : 6, x, y), px - .25, py - .25, C + .5, C + .5);
+    g.drawImage(spriteFor(wall === 29 ? 16 : info.look || 6, x, y), px - .25, py - .25, C + .5, C + .5);
     g.fillStyle = 'rgba(255,235,200,.14)'; g.fillRect(px, py, C, C); if (wall === 31) drawCracks(g, px, py, 2.6); g.restore();
   }
   /* große, nahtlose Muster (4 x 4 Felder) aus boden.js */
@@ -773,7 +773,7 @@
       if (M.isThin(t)) { drawThin(g, x, y, t, M.thinInfo(s, x, y), !!M.doorAt(s, x, y)); continue; }
       var bt = root.RFBlend && root.RFBlend.tile(T, cols, s.rows, x, y, spriteFor);
       if (bt) g.drawImage(bt.c, bt.x, bt.y, bt.p, bt.p, x * C - .25, y * C - .25, C + .5, C + .5);
-      else g.drawImage(spriteFor(t, x, y, M.isDiag(t) ? M.diagFloor(s, x, y) : t === 15 ? M.windowDir(s, x, y) : 0), x * C - .25, y * C - .25, C + .5, C + .5);
+      else g.drawImage(spriteFor(t, x, y, M.isDiag(t) ? M.diagFloor(s, x, y) + 100 * M.wallLook(s, x, y) : t === 15 ? M.windowDir(s, x, y) + 100 * M.wallLook(s, x, y) : 0), x * C - .25, y * C - .25, C + .5, C + .5);
     }
     for (gi = 0; gi < ghosts.length; gi++) if (ghosts[gi].over) for (y = y0; y <= y1; y++) for (x = x0; x <= x1; x++) ghostDraw(ghosts[gi], x, y, y * cols + x);
     /* Schatten an Wänden (Tiefe) und Tintenränder */
