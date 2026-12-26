@@ -87,7 +87,7 @@
   function drawSprite(id, v, fl) {
     var c = mk(SP, SP), g = c.getContext('2d'), r = mulberry(id * 977 + v * 131 + 5), S = SP, k, h, i;
     if (id === 15) { /* Fenster: Wand mit Glasscheibe quer zur Wandrichtung (fl 1 waagerecht, 2 senkrecht) */
-      g.drawImage(drawSprite(6, v), 0, 0);
+      g.drawImage(spriteFor(6, v, 0), 0, 0);
       g.save(); if (fl === 2) { g.translate(S, 0); g.rotate(Math.PI / 2); }
       g.fillStyle = '#9fcbdb'; g.strokeStyle = '#1c1409'; g.lineWidth = 5;
       g.fillRect(S * .08, S * .34, S * .84, S * .32); g.strokeRect(S * .08, S * .34, S * .84, S * .32);
@@ -116,9 +116,9 @@
     }
     if ((id >= 18 && id <= 27) || id === 33) return drawTile2(c, g, id, v, r, S);
     if (M.isDiag(id)) { /* Schrägwand: Steinboden mit Wanddreieck in einer Ecke */
-      g.drawImage(drawSprite(fl || 1, v), 0, 0);
+      g.drawImage(spriteFor(fl || 1, v, 0), 0, 0);
       var tri = [[[0, 0], [S, 0], [0, S]], [[0, 0], [S, 0], [S, S]], [[S, 0], [S, S], [0, S]], [[0, 0], [0, S], [S, S]]][id - M.DIAG0], dg = [[S, 0, 0, S], [0, 0, S, S], [S, 0, 0, S], [0, 0, S, S]][id - M.DIAG0];
-      g.save(); g.beginPath(); tri.forEach(function (p, n) { n ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); }); g.closePath(); g.clip(); g.drawImage(drawSprite(6, v), 0, 0); g.restore();
+      g.save(); g.beginPath(); tri.forEach(function (p, n) { n ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); }); g.closePath(); g.clip(); g.drawImage(spriteFor(6, v, 0), 0, 0); g.restore();
       g.strokeStyle = '#1c1409'; g.lineWidth = 5; g.lineCap = 'butt'; g.beginPath(); g.moveTo(dg[0], dg[1]); g.lineTo(dg[2], dg[3]); g.stroke();
       return c;
     }
@@ -254,8 +254,12 @@
     g.drawImage(spriteFor(wall === 29 ? 16 : 6, x, y), px - .25, py - .25, C + .5, C + .5);
     g.fillStyle = 'rgba(255,235,200,.14)'; g.fillRect(px, py, C, C); if (wall === 31) drawCracks(g, px, py, 2.6); g.restore();
   }
+  /* große, nahtlose Muster (4 x 4 Felder) aus boden.js */
+  var macro = {};
+  function big4(id) { if (macro[id] === undefined) macro[id] = root.RFBoden ? root.RFBoden.tiles(id) : null; return macro[id]; }
   function spriteFor(id, x, y, fl) {
     var key = fl && fl !== 1 ? id + '_' + fl : id;
+    var big = big4(id); if (big) return big[(y & 3) * 4 + (x & 3)];
     if (!sprites[key]) { sprites[key] = []; for (var v = 0; v < 3; v++) sprites[key].push(drawSprite(id, v, fl)); }
     return sprites[key][Math.floor(hash(x, y, id) * 3)];
   }
@@ -263,7 +267,7 @@
     if (M.isThin(id) || id === 30 || id === 32) { var c = mk(C, C), g = c.getContext('2d'), inf = { n: false, e: true, s: false, w: true, q: [1, 1, 3, 3] };
       if (id === 30) { g.drawImage(spriteFor(6, 0, 0), 0, 0, C, C); drawCracks(g, 0, 0, 4.5); } else if (id === 32) drawRubble(g, 0, 0, { q: [1, 1, 1, 1] }); else drawThin(g, 0, 0, id, inf);
       return c; }
-    spriteFor(id, 0, 0); return sprites[id][0];
+    return spriteFor(id, 1, 1);
   }
 
   /* ---------- Objekte (Einheitsquadrat, Mittelpunkt 0,0) ---------- */
@@ -669,7 +673,7 @@
     var res = Math.max(Math.min(6, Math.floor(8192 / (Math.max(cols, rows) + 2))), 1, Math.min(20, Math.floor(2048 / (Math.max(cols, rows) + 2)))), x, y, r = mulberry(5);
     var tile = mk(cols * res, rows * res), tg = tile.getContext('2d');
     for (y = 0; y < rows; y++) for (x = 0; x < cols; x++) {
-      var t = s.terrain[y * cols + x], px = x * res, py = y * res, dgn = M.isDiag(t) ? t - M.DIAG0 : -1;
+      var t = s.terrain[y * cols + x], px = x * res, py = y * res, dgn = M.isDiag(t) ? t - M.DIAG0 : -1; t = M.baseT(t);
       if (dgn >= 0) t = M.diagFloor(s, x, y); else if (t === 15 || t === 16) t = 6; else if (t === 17) t = 1; else if (t === 30) t = 6; else if (t === 32) t = 26;
       var thin = M.isThin(t) ? M.thinInfo(s, x, y) : null; if (thin) t = thin.q[0] || thin.q[2] || 1;
       tg.fillStyle = KNOWN_COL[t] || KNOWN_COL[0]; tg.fillRect(px, py, res + 1, res + 1);
@@ -779,7 +783,13 @@
       var px = x * C, py = y * C;
       for (var d = 0; d < 4; d++) {
         var nx = x + dirs[d][0], ny = y + dirs[d][1], nt = M.terrainAt(s, nx, ny), inb = M.inBounds(s, nx, ny);
-        if (t !== M.WALL && t !== 30 && (nt === M.WALL || nt === 30)) {
+        var wa = M.baseT(t) === 6 || t === 15 || t === 30, wb = M.baseT(nt) === 6 || nt === 15 || nt === 30;
+        /* Tuschekante: Mauer gegen Boden, Holz gegen Natur */
+        if (inb && nt && ((wa && !wb && !M.wallT(nt)) || (M.baseT(t) === 2 && root.RFBlend && root.RFBlend.soft[nt]))) {
+          g.strokeStyle = INK; g.lineCap = 'round'; var ew = wa ? 4.4 : 3;
+          if (d === 0) inkLine(g, px, py, px + C, py, 1, ew); else if (d === 1) inkLine(g, px + C, py, px + C, py + C, 2, ew); else if (d === 2) inkLine(g, px, py + C, px + C, py + C, 3, ew); else inkLine(g, px, py, px, py + C, 4, ew);
+        }
+        if (!wa && wb) {
           var sh = C * .26, gr;
           if (d === 0) { gr = g.createLinearGradient(0, py, 0, py + sh); gr.addColorStop(0, 'rgba(25,16,6,.42)'); gr.addColorStop(1, 'rgba(25,16,6,0)'); g.fillStyle = gr; g.fillRect(px, py, C, sh); }
           else if (d === 2) { gr = g.createLinearGradient(0, py + C, 0, py + C - sh); gr.addColorStop(0, 'rgba(25,16,6,.42)'); gr.addColorStop(1, 'rgba(25,16,6,0)'); g.fillStyle = gr; g.fillRect(px, py + C - sh, C, sh); }
@@ -818,7 +828,7 @@
       if (M.isSecret(o)) { root.RFWelt.secret(g, o, st.playerView); continue; }
       var f = M.fp(o), oz = M.isSquare(o.t) ? (o.z || 1) : 1, mv = o.id && st.fx && st.fx['obj:' + o.id]; g.save(); g.translate(((mv ? mv.px : o.x) + f.w / 2) * C, ((mv ? mv.py : o.y) + f.h / 2) * C);
       if (o.t === 'treppe') { g.scale(C, C); g.rotate((o.r || 0) * Math.PI / 2); drawStairs(g, o.z || 1, o.w || 1); }
-      else { g.scale(C * oz, C * oz); drawObject(g, o.t, o.r, o.t === 'tuer' ? !o.closed : o.v); }
+      else { g.scale(C * oz, C * oz); root.RFDeko.lw = Math.pow(oz, -.55); drawObject(g, o.t, o.r, o.t === 'tuer' ? !o.closed : o.v); root.RFDeko.lw = 1; }
       g.restore();
     }
     /* Zielebene der Treppen als Plakette unter der Treppe, erst nach allen Objekten, damit nichts sie verdeckt */

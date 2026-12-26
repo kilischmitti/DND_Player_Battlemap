@@ -116,6 +116,12 @@ Boot, Schlitten und Kutsche (Objekte unter „Lager und Wege“) lassen sich im 
 - Karten bis 3000 × 120 Felder; beim Bootfahren fährt die Ansicht mit.
 - **Dünnes Eis** ist ein eigenes Gelände. Höhlenwände, Klippen und Wege gehen weich in den Untergrund über.
 
+## Böden, Wände und Objekt-Arten
+- Gelände ist in **Böden, Wände, Natur, Wege und Wasser** sortiert. Neue Beläge sind nur Optik: Holzarten zählen als Holz, Steinböden als Stein, alle Mauern als Wand, tiefes Wasser als Wasser, Laubboden als Erde.
+- **Rechteck mit Wandrand:** daneben die Art der Wand wählen.
+- **Art:** Boote, Wagen, Schlitten, Möbel, Bäume, Felsen und mehr gibt es in mehreren Arten. Vorhandene Objekte im Bauen-Modus mit der Hand antippen, um Art und Richtung zu ändern.
+- Karten mit neuen Belägen brauchen auf allen Geräten Version 59 oder neuer.
+
 ## Spuren von Zaubern
 
 Feuer brennt auf Holz, Gras, Wald und an brennbaren Objekten, geht nach 3 Kampfrunden (außerhalb eines Kampfes nach 60 Sekunden) aus und breitet sich nicht aus. Schall zerstört Fenster, brüchige Wände und zerbrechliche Objekte. Die übrigen Arten hinterlassen nur sichtbare Spuren (Psychisch keine). Löschen: Einstellungen der Karte oder Rückgängig im Bauen-Modus.

@@ -2,7 +2,8 @@
 (function (root) {
   'use strict';
   /* Gras, Wasser, Erde, Wald, Pfad, Höhlenboden, Schnee, tiefer Schnee, Eis, Sumpf, Wüste, schwieriges Gelände, Schotter */
-  var SOFT = { 3: 1, 4: 1, 5: 1, 7: 1, 8: 1, 9: 1, 10: 1, 16: 1, 17: 1, 18: 1, 19: 1, 20: 1, 21: 1, 22: 1, 23: 1, 24: 1, 26: 1, 33: 1 };
+  var SOFT = { 1: 1, 37: 1, 39: 1, 40: 1, 47: 1, 48: 1, 3: 1, 4: 1, 5: 1, 7: 1, 8: 1, 9: 1, 10: 1, 16: 1, 17: 1, 18: 1, 19: 1, 20: 1, 21: 1, 22: 1, 23: 1, 24: 1, 26: 1, 33: 1 };
+  var BUILT = { 1: 1, 37: 1, 39: 1, 40: 1, 9: 1 }, WET = { 4: 1, 48: 1 }; /* Gemauertes stößt gerade aneinander */
   var ROCK = { 8: 1, 16: 1 }, WAY = { 9: 1, 10: 1, 26: 1 };
   /* Zwei Größen: klein für die ganze Karte (bleibt im Speicher), groß nur für nahe Ansicht. Jede liegt auf Sammelbildern. */
   var SMALL = store(32, 20), BIG = store(64, 14);
@@ -38,7 +39,7 @@
     var t = T[y * cols + x], mixed = false, q = 0, i, j, n; if (!SOFT[t]) return null;
     for (j = -1; j <= 1; j++) for (i = -1; i <= 1; i++) {
       n = x + i < 0 || y + j < 0 || x + i >= cols || y + j >= rows ? t : T[(y + j) * cols + x + i];
-      if (!SOFT[n]) n = t; if (n !== t) mixed = true; NB[q++] = n;
+      if (!SOFT[n] || (BUILT[n] && BUILT[t])) n = t; if (n !== t) mixed = true; NB[q++] = n;
     }
     return mixed ? x + ',' + y + ':' + NB.join('.') : null;
   }
@@ -101,9 +102,9 @@
       var m = b < 0 ? 1 : Math.min(1, .5 + (w[a] - w[b]) * 4), o = (py * P + px) * 4, sa = src[a], sb = src[b < 0 ? a : b];
       var r = sa[o] * m + sb[o] * (1 - m), gr = sa[o + 1] * m + sb[o + 1] * (1 - m), bl = sa[o + 2] * m + sb[o + 2] * (1 - m);
       /* Uferlinie: dunkler Rand an Land, heller Saum im Wasser */
-      if (b >= 0 && (kinds[a] === 4) !== (kinds[b] === 4)) {
+      if (b >= 0 && !!WET[kinds[a]] !== !!WET[kinds[b]]) {
         var d = w[a] - w[b];
-        if (d < .16) { if (kinds[a] === 4) { r += (235 - r) * .55; gr += (245 - gr) * .55; bl += (250 - bl) * .55; } else { r *= .66; gr *= .64; bl *= .62; } }
+        if (d < .16) { if (WET[kinds[a]]) { r += (235 - r) * .55; gr += (245 - gr) * .55; bl += (250 - bl) * .55; } else { r *= .66; gr *= .64; bl *= .62; } }
       }
       /* Fels: dunkle Kante am Stein, weicher Schatten davor. Wege: leicht eingetretener Rand. */
       if (b >= 0 && !!ROCK[kinds[a]] !== !!ROCK[kinds[b]]) {

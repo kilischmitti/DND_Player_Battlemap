@@ -24,20 +24,34 @@
     { id: 24, key: 'schwierig', name: 'Schwieriges Gelände' }, { id: 25, key: 'kletterwand', name: 'Kletterwand' },
     { id: 26, key: 'schotter', name: 'Schotterweg' }, { id: 27, key: 'abgrund', name: 'Abgrund' },
     { id: 28, key: 'duennwand', name: 'Dünne Wand' }, { id: 29, key: 'duennhoehle', name: 'Dünne Höhlenwand' },
-    { id: 30, key: 'bruechig', name: 'Brüchige Wand' }, { id: 31, key: 'bruechig_duenn', name: 'Brüchige dünne Wand' }, { id: 32, key: 'schutt', name: 'Schutt' }, { id: 33, key: 'duenneis', name: 'Dünnes Eis' }
+    { id: 30, key: 'bruechig', name: 'Brüchige Wand' }, { id: 31, key: 'bruechig_duenn', name: 'Brüchige dünne Wand' }, { id: 32, key: 'schutt', name: 'Schutt' }, { id: 33, key: 'duenneis', name: 'Dünnes Eis' },
+    { id: 34, key: 'holz_dunkel', name: 'Dunkles Holz' }, { id: 35, key: 'holz_grau', name: 'Verwittertes Holz' }, { id: 36, key: 'parkett', name: 'Parkett' },
+    { id: 37, key: 'stein_blau', name: 'Blaue Steinplatten' }, { id: 38, key: 'fliesen', name: 'Fliesen' }, { id: 39, key: 'stein_rissig', name: 'Rissige Steinplatten' }, { id: 40, key: 'stein_reif', name: 'Bereifter Stein' }, { id: 41, key: 'teppichboden', name: 'Teppichboden' },
+    { id: 42, key: 'wand_sand', name: 'Sandsteinmauer' }, { id: 43, key: 'wand_ziegel', name: 'Ziegelmauer' }, { id: 44, key: 'wand_holz', name: 'Holzwand' }, { id: 45, key: 'palisade', name: 'Palisade' }, { id: 46, key: 'wand_eis', name: 'Eiswand' },
+    { id: 47, key: 'laub', name: 'Laubboden' }, { id: 48, key: 'tiefwasser', name: 'Tiefes Wasser' }
+  ];
+  /* Neue Beläge sind nur Optik: Für alle Regeln zählt das Grundgelände (Holz, Stein, Wand, Erde, Wasser). */
+  var BASE = { 34: 2, 35: 2, 36: 2, 37: 1, 38: 1, 39: 1, 40: 1, 41: 1, 42: 6, 43: 6, 44: 6, 45: 6, 46: 6, 47: 5, 48: 4 };
+  function baseT(t) { return BASE[t] || t; }
+  /* Bereiche der Gelände-Auswahl */
+  var TCATS = [
+    { key: 'boden', name: 'Böden', ids: [1, 37, 39, 40, 38, 2, 34, 35, 36, 41, 17] },
+    { key: 'wand', name: 'Wände', ids: [6, 42, 43, 44, 45, 46, 16, 15, 28, 29, 30, 31, 32, 25] },
+    { key: 'natur', name: 'Natur', ids: [3, 47, 7, 5, 22, 21, 8, 24, 27, 18, 19, 20, 33, 23] },
+    { key: 'weg', name: 'Wege und Wasser', ids: [9, 10, 26, 4, 48] }
   ];
   /* Gelände mit erhöhten Bewegungskosten, in Gruppen, die je Karte abschaltbar sind */
   var SLOW = [
-    { key: 'schnee', name: 'Tiefer Schnee', ids: [19] }, { key: 'sumpf', name: 'Sumpf', ids: [21] }, { key: 'wasser', name: 'Wasser', ids: [4] },
+    { key: 'schnee', name: 'Tiefer Schnee', ids: [19] }, { key: 'sumpf', name: 'Sumpf', ids: [21] }, { key: 'wasser', name: 'Wasser', ids: [4, 48] },
     { key: 'eis', name: 'Eis und rutschige Steine', ids: [20, 23, 33] }, { key: 'klettern', name: 'Kletterwand', ids: [25] }, { key: 'schwierig', name: 'Schwieriges Gelände', ids: [24] }
   ];
   var ABYSS = 27;
-  var CLIFF = 8, MAXT = 33, DIAG0 = 11;
+  var CLIFF = 8, MAXT = 48, DIAG0 = 11;
   var MAXW = 3000, MAXH = 120; /* lange Reisekarten: sehr breit, aber flach */
   function isDiag(t) { return t >= 11 && t <= 14; }
   function isThin(t) { return t === 28 || t === 29 || t === 31; }
   function isBrittle(t) { return t === 30 || t === 31; }
-  function wallT(t) { return t === 6 || t === 8 || (t >= 11 && t <= 16) || isThin(t) || t === 30; } /* 15 Fenster, 16 Höhlenwand */ /* 11 bis 14: Schrägwand (Dreieck in einer Ecke), blockiert das ganze Feld */ /* Klippe blockiert wie eine Wand; Wald, Straße und Pfad sind begehbar */
+  function wallT(t) { t = baseT(t); return t === 6 || t === 8 || (t >= 11 && t <= 16) || isThin(t) || t === 30; } /* 15 Fenster, 16 Höhlenwand */ /* 11 bis 14: Schrägwand (Dreieck in einer Ecke), blockiert das ganze Feld */ /* Klippe blockiert wie eine Wand; Wald, Straße und Pfad sind begehbar */
   var WALL = 6;
 
   var OBJECTS = [
@@ -65,19 +79,41 @@
     { key: 'tanne', name: 'Schneetanne' }, { key: 'busch', name: 'Busch' }, { key: 'stumpf', name: 'Baumstumpf' }, { key: 'kristall', name: 'Kristalle' },
     { key: 'holzstapel', name: 'Holzstapel' }, { key: 'hackklotz', name: 'Hackklotz' }, { key: 'heuballen', name: 'Heuballen' }, { key: 'saecke', name: 'Säcke' }, { key: 'bank', name: 'Bank' }, { key: 'stuhl', name: 'Stuhl' }, { key: 'schrank', name: 'Schrank' },
     { key: 'waffenstaender', name: 'Waffenständer' }, { key: 'fackel', name: 'Fackel' }, { key: 'falle', name: 'Falle' }, { key: 'teleport', name: 'Teleportfeld' }, { key: 'geheimtuer', name: 'Geheimtür' }, { key: 'laterne', name: 'Laterne' }, { key: 'anker', name: 'Anker' }, { key: 'netz', name: 'Fischernetz' }, { key: 'kaefig', name: 'Käfig' }, { key: 'sarg', name: 'Sarg' }, { key: 'leiter', name: 'Leiter' },
-    { key: 'pilze', name: 'Pilze' }, { key: 'grabstein', name: 'Grabstein' }, { key: 'skelett', name: 'Skelett' }
+    { key: 'pilze', name: 'Pilze' }, { key: 'grabstein', name: 'Grabstein' }, { key: 'skelett', name: 'Skelett' },
+    { key: 'teppich', name: 'Teppich' }, { key: 'banner', name: 'Banner' }, { key: 'ofen', name: 'Ofen' }, { key: 'kerzen', name: 'Kerzen' }, { key: 'buecher', name: 'Bücherstapel' }, { key: 'pflanze', name: 'Topfpflanze' }, { key: 'spinnweben', name: 'Spinnweben' },
+    { key: 'knochen', name: 'Knochenhaufen' }, { key: 'eiszapfen', name: 'Eiszapfen' }, { key: 'schneehaufen', name: 'Schneehaufen' }, { key: 'schilf', name: 'Schilf' }, { key: 'poller', name: 'Poller' }, { key: 'wagenrad', name: 'Wagenrad' }, { key: 'seekiste', name: 'Fischkiste' }
   ];
   var CATS = [
     { key: 'bau', name: 'Gebäude', objs: ['tuer', 'geheimtuer', 'falle', 'teleport', 'treppe', 'bruecke', 'saeule', 'ruine', 'zaun'] },
-    { key: 'raum', name: 'Einrichtung', objs: ['tisch', 'bett', 'truhe', 'fass', 'kisten', 'regal', 'thron', 'altar', 'statue', 'spiegel', 'gemaelde', 'feuer', 'kessel', 'amboss', 'bank', 'stuhl', 'schrank', 'saecke', 'waffenstaender', 'fackel', 'laterne', 'kaefig', 'sarg', 'leiter'] },
-    { key: 'natur', name: 'Draußen', objs: ['baum', 'tanne', 'busch', 'stumpf', 'fels', 'kristall', 'pilze', 'brunnen', 'grabstein', 'skelett', 'holzstapel', 'hackklotz', 'heuballen'] },
-    { key: 'reise', name: 'Lager und Wege', objs: ['kutsche', 'karren', 'schlitten', 'boot', 'zelt', 'marktstand', 'wegweiser', 'anker', 'netz'] }
+    { key: 'raum', name: 'Einrichtung', objs: ['tisch', 'bett', 'truhe', 'fass', 'kisten', 'regal', 'thron', 'altar', 'statue', 'spiegel', 'gemaelde', 'feuer', 'kessel', 'amboss', 'bank', 'stuhl', 'schrank', 'saecke', 'waffenstaender', 'fackel', 'laterne', 'kaefig', 'sarg', 'leiter', 'teppich', 'banner', 'ofen', 'kerzen', 'buecher', 'pflanze', 'spinnweben', 'knochen'] },
+    { key: 'natur', name: 'Draußen', objs: ['baum', 'tanne', 'busch', 'stumpf', 'fels', 'kristall', 'pilze', 'brunnen', 'grabstein', 'skelett', 'holzstapel', 'hackklotz', 'heuballen', 'eiszapfen', 'schneehaufen', 'schilf'] },
+    { key: 'reise', name: 'Lager und Wege', objs: ['kutsche', 'karren', 'schlitten', 'boot', 'zelt', 'marktstand', 'wegweiser', 'anker', 'netz', 'poller', 'seekiste', 'wagenrad'] }
   ];
   var STATUES = [{ key: 'ruestung', name: 'Rüstung' }, { key: 'drache', name: 'Drache' }, { key: 'stein', name: 'Steinstatue' }, { key: 'eisen', name: 'Eisenstatue' }, { key: 'eis', name: 'Eisstatue' }];
   var TELEPORTS = [{ key: 'sichtbar', name: 'sichtbar' }, { key: 'verborgen', name: 'verborgen' }];
-  var VARIANTS = { teleport: TELEPORTS, statue: STATUES };
+  function vs(a) { return a.map(function (q) { return { key: q[0], name: q[1] }; }); }
+  /* Arten je Objekt; die erste ist die Standardart (auch für ältere Karten) */
+  var VARIANTS = { teleport: TELEPORTS, statue: STATUES,
+    boot: vs([['ruderboot', 'Ruderboot'], ['kanu', 'Kanu'], ['floss', 'Floß'], ['segelboot', 'Segelboot'], ['langschiff', 'Langschiff'], ['kahn', 'Frachtkahn'], ['wrack', 'Wrack']]),
+    kutsche: vs([['kutsche', 'Kutsche'], ['planwagen', 'Planwagen'], ['kaefigwagen', 'Käfigwagen'], ['haendler', 'Händlerwagen']]),
+    karren: vs([['heu', 'Heukarren'], ['hand', 'Handkarren'], ['fass', 'Fasskarren'], ['erz', 'Erzlore']]),
+    schlitten: vs([['last', 'Lastschlitten'], ['hunde', 'Hundeschlitten'], ['prunk', 'Prunkschlitten']]),
+    tisch: vs([['holz', 'Holztisch'], ['rund', 'Runder Tisch'], ['tafel', 'Gedeckter Tisch'], ['schreib', 'Schreibtisch'], ['labor', 'Labortisch'], ['stein', 'Steintisch']]),
+    bett: vs([['rot', 'Rot'], ['gruen', 'Grün'], ['blau', 'Blau'], ['rolle', 'Schlafrolle'], ['stroh', 'Strohlager'], ['doppel', 'Doppelbett']]),
+    truhe: vs([['holz', 'Holz'], ['eisen', 'Eisen'], ['schatz', 'Schatz, offen'], ['leer', 'Leer, offen']]),
+    fass: vs([['stehend', 'Stehend'], ['liegend', 'Liegend'], ['wasser', 'Wasserfass'], ['kaputt', 'Zerbrochen']]),
+    regal: vs([['buch', 'Bücher'], ['vorrat', 'Vorräte'], ['trank', 'Tränke'], ['leer', 'Leer']]),
+    baum: vs([['laub', 'Laubbaum'], ['herbst', 'Herbstbaum'], ['bluete', 'Blütenbaum'], ['kahl', 'Kahler Baum']]),
+    tanne: vs([['schnee', 'Verschneit'], ['gruen', 'Grün']]),
+    fels: vs([['grau', 'Grau'], ['blau', 'Blaugrau'], ['moos', 'Bemoost'], ['schnee', 'Verschneit'], ['haufen', 'Geröll']]),
+    kisten: vs([['stapel', 'Stapel'], ['einzeln', 'Einzeln'], ['offen', 'Offen']]),
+    saeule: vs([['rund', 'Rund'], ['eckig', 'Eckig'], ['bruch', 'Zerbrochen']]),
+    feuer: vs([['lager', 'Lagerfeuer'], ['becken', 'Feuerbecken'], ['kalt', 'Erloschen']]),
+    zelt: vs([['spitz', 'Spitzzelt'], ['jurte', 'Jurte'], ['plane', 'Plane']]),
+    teppich: vs([['rot', 'Rot'], ['blau', 'Blau'], ['rund', 'Rund'], ['fell', 'Fell']]),
+    banner: vs([['rot', 'Rot'], ['blau', 'Blau'], ['gruen', 'Grün']]) };
   var BRIDGES = [{ key: 'haenge', name: 'Hängebrücke' }, { key: 'magie', name: 'Magische Brücke' }, { key: 'baum', name: 'Baumstamm' }];
-  function isSquare(t) { return ['holzstapel', 'heuballen', 'kaefig', 'baum', 'fels', 'truhe', 'statue', 'kutsche', 'karren', 'schlitten', 'boot', 'zelt', 'marktstand', 'ruine', 'tanne', 'kristall'].indexOf(t) >= 0; }
+  function isSquare(t) { return ['tisch', 'teppich', 'schneehaufen', 'holzstapel', 'heuballen', 'kaefig', 'baum', 'fels', 'truhe', 'statue', 'kutsche', 'karren', 'schlitten', 'boot', 'zelt', 'marktstand', 'ruine', 'tanne', 'kristall'].indexOf(t) >= 0; }
   function variantOf(t, v) { var list = t === 'bruecke' ? BRIDGES : VARIANTS[t]; if (!list) return undefined; return list.some(function (b) { return b.key === v; }) ? v : list[0].key; }
   function isLong(t) { return t === 'treppe' || t === 'bruecke'; }
   function sizeFor(t, z) { return isSquare(t) ? clamp(z | 0 || 1, 1, 4) : t === 'treppe' ? clamp(z | 0 || 1, 1, 4) : t === 'bruecke' ? clamp(z | 0 || 1, 1, 8) : 1; }
@@ -127,7 +163,7 @@
   function serializeOne(s) {
     return {
       id: s.id, name: s.name, cols: s.cols, rows: s.rows, m: s.m, diag: s.diag, grid: s.grid,
-      terrain: Array.prototype.map.call(s.terrain, function (v) { return v.toString(36); }).join(''), /* Basis 36: Ziffern und Buchstaben */
+      terrain: Array.prototype.map.call(s.terrain, encT).join(''), /* ein Zeichen je Feld: 0-9, a-z, A-Z */
       objects: s.objects.map(function (o) { var q = { x: o.x, y: o.y, t: o.t, r: o.r || 0, z: o.z || 1 }; if (o.id) q.id = o.id; if (o.burn) q.burn = JSON.parse(JSON.stringify(o.burn)); if (o.speed) q.speed = o.speed; if (o.known) q.known = true; if (o.open) q.open = true; if (o.under) q.under = o.under; if (o.closed) q.closed = true; if (o.t === 'treppe' && (o.w || 1) > 1) q.w = o.w; if (hasTarget(o.t) && typeof o.to === 'number' && o.to >= 0) q.to = o.to; if (o.v) q.v = o.v; if (o.t === 'teleport') { if (typeof o.tx === 'number') { q.tx = o.tx; q.ty = o.ty; } if (o.n) q.n = o.n; } if (o.t === 'bruecke') { q.up = !!o.up; if ((o.w || 1) > 1) q.w = o.w; } return q; }),
       tokens: s.tokens.map(function (t) { return JSON.parse(JSON.stringify(t)); }),
       fights: JSON.parse(JSON.stringify(s.fights || {})),
@@ -138,6 +174,9 @@
     };
   }
 
+  /* Geländenummer als ein Zeichen: bis 35 wie bisher, ab 36 Großbuchstaben (ältere Karten bleiben lesbar) */
+  function encT(v) { return v < 36 ? v.toString(36) : String.fromCharCode(29 + v); }
+  function decT(c) { return c >= 'A' && c <= 'Z' ? c.charCodeAt(0) - 29 : parseInt(c, 36); }
   function deserialize(d) {
     var cols = clamp(+d.cols || 30, 5, MAXW), rows = clamp(+d.rows || 30, 5, MAXH);
     var s = newScene(d.name, cols, rows);
@@ -153,7 +192,7 @@
     }
     var str = String(d.terrain || '');
     for (var i = 0; i < s.terrain.length; i++) {
-      var v = parseInt(str.charAt(i), 36);
+      var v = decT(str.charAt(i));
       s.terrain[i] = v >= 0 && v <= MAXT ? v : 0;
     }
     s.objects = (d.objects || []).filter(function (o) {
@@ -279,7 +318,7 @@
   /* ---------- Automatische Sicht ---------- */
   /* Blickdicht: Wände, Klippe, Schrägwand, Höhlenwand, Kletterwand und geschlossene Türen; Fenster und Objekte nicht */
   function opaque(s, x, y) { var t = terrainAt(s, x, y); if (isThin(t) && objectIndexAt(s, x, y) >= 0 && s.objects[objectIndexAt(s, x, y)].t === 'tuer') return blockCache(s).door[y * s.cols + x] === 1;
-    return t === 6 || t === 8 || t === 16 || t === 25 || t === 30 || isDiag(t) || isThin(t) || blockCache(s).door[y * s.cols + x] === 1; }
+    return baseT(t) === 6 || t === 8 || t === 16 || t === 25 || t === 30 || isDiag(t) || isThin(t) || blockCache(s).door[y * s.cols + x] === 1; }
   function lineClear(s, x0, y0, x1, y1) {
     var tx = Math.floor(x1), ty = Math.floor(y1), sx = Math.floor(x0), sy = Math.floor(y0), n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / .2);
     for (var k = 1; k < n; k++) {
@@ -437,7 +476,7 @@
     var ax = Math.min(x1, x2), bx = Math.max(x1, x2), ay = Math.min(y1, y2), by = Math.max(y1, y2), changed = 0;
     for (var y = ay; y <= by; y++) for (var x = ax; x <= bx; x++) {
       var edge = border && (x === ax || x === bx || y === ay || y === by);
-      if (setTerrain(s, x, y, edge ? WALL : t)) changed++;
+      if (setTerrain(s, x, y, edge ? (typeof border === 'number' ? border : WALL) : t)) changed++;
     }
     return changed;
   }
@@ -852,7 +891,7 @@
     var res = { burning: 0, broken: 0 }, burn = { r: fight ? fight.round + BURN_ROUNDS : null, t: now + BURN_MS };
     if (fight) burn.f = fight.id;
     cells.forEach(function (c) {
-      var x = c[0], y = c[1], t = terrainAt(s, x, y), i = objectIndexAt(s, x, y), o = i >= 0 ? s.objects[i] : null;
+      var x = c[0], y = c[1], t = baseT(terrainAt(s, x, y)), i = objectIndexAt(s, x, y), o = i >= 0 ? s.objects[i] : null;
       if (kind === 'thunder') {
         if (t === 15 || isBrittle(t)) { s.terrain[idx(s, x, y)] = 32; putMark(s, x, y, 'truemmer'); res.broken++; s.dv = (s.dv | 0) + 1; return; }
         if (o && FRAGILE.indexOf(o.t) >= 0) { var f = fp(o); s.objects.splice(i, 1); for (var j = 0; j < f.h; j++) for (var k = 0; k < f.w; k++) putMark(s, o.x + k, o.y + j, 'truemmer'); res.broken++; s.dv = (s.dv | 0) + 1; return; }
@@ -909,7 +948,7 @@
     for (var j = 0; j < z; j++) for (var i = 0; i < z; i++) {
       var cx = x + i, cy = y + j; if (!inBounds(s, cx, cy) || isWall(s, cx, cy)) return false;
       if (v.bridge && br[cy * s.cols + cx]) continue;
-      if (v.ground.indexOf(terrainAt(s, cx, cy)) < 0) return false;
+      if (v.ground.indexOf(baseT(terrainAt(s, cx, cy))) < 0) return false;
       var oi = objectIndexAt(s, cx, cy); if (oi >= 0 && s.objects[oi] !== o) return false;
     }
     return true;
@@ -925,7 +964,7 @@
     for (y = o.y - t.size; y <= o.y + z; y++) for (x = o.x - t.size; x <= o.x + z; x++) {
       if (x + t.size > o.x && x < o.x + z && y + t.size > o.y && y < o.y + z) continue;
       if (x < 0 || y < 0 || !canStandStatic(s, x, y, t.size) || livingOverlap(s, x, y, t.size, t.id)) continue;
-      var score = (terrainAt(s, x, y) === 4 ? 100 : 0) + Math.abs(x - t.x) + Math.abs(y - t.y);
+      var score = (baseT(terrainAt(s, x, y)) === 4 ? 100 : 0) + Math.abs(x - t.x) + Math.abs(y - t.y);
       if (!best || score < best.score) best = { x: x, y: y, score: score };
     }
     if (!best) return false;
@@ -939,10 +978,11 @@
   }
 
   /* ---------- Licht und Dunkelheit (Radien nach SRD 5.2.1: Fackel 6+6 m, abdeckbare Laterne 9+9 m; Feuerstellen wie Fackel) ---------- */
+  function lampOf(o) { return o.t === 'feuer' && o.v === 'kalt' ? null : LIGHTS[o.t]; }
   var LIGHTS = { fackel: [6, 6], laterne: [9, 9], feuer: [6, 6] };
   function lightSources(s) {
     var out = [];
-    s.objects.forEach(function (o) { var r = LIGHTS[o.t] || (o.burn ? LIGHTS.fackel : null); if (r && !(o.t !== 'laterne' && flameOut(s, o.x, o.y))) { var f = fp(o); out.push([o.x + f.w / 2, o.y + f.h / 2, r[0], r[1]]); } });
+    s.objects.forEach(function (o) { var r = lampOf(o) || (o.burn ? LIGHTS.fackel : null); if (r && !(o.t !== 'laterne' && flameOut(s, o.x, o.y))) { var f = fp(o); out.push([o.x + f.w / 2, o.y + f.h / 2, r[0], r[1]]); } });
     (s.marks || []).forEach(function (m) { if (m.k === 'brand') out.push([m.x + .5, m.y + .5, 6, 6]); });
     s.tokens.forEach(function (t) { if (t.torch && !t.dead && (t.lv | 0) === (s.lv | 0) && !flameOut(s, t.x, t.y)) out.push([t.x + t.size / 2, t.y + t.size / 2, 6, 6]); });
     return out;
@@ -1167,7 +1207,7 @@
   function teleport(s, toks, o) {
     toks.forEach(function (t) {
       /* Liegt das Ziel an Land, landet niemand im Wasser */
-      var wet = terrainAt(s, o.tx, o.ty) === 4, spot = (!wet && findSpot(s, o.tx, o.ty, t.size, t.id, function (x, y) { return terrainAt(s, x, y) !== 4; })) || findSpot(s, o.tx, o.ty, t.size, t.id);
+      var wet = baseT(terrainAt(s, o.tx, o.ty)) === 4, spot = (!wet && findSpot(s, o.tx, o.ty, t.size, t.id, function (x, y) { return baseT(terrainAt(s, x, y)) !== 4; })) || findSpot(s, o.tx, o.ty, t.size, t.id);
       if (spot) { t.x = spot.x; t.y = spot.y; } else { t.x = o.tx; t.y = o.ty; }
       delete t.veh;
     });
@@ -1188,7 +1228,7 @@
     CELL: CELL, TERRAIN: TERRAIN, WALL: WALL, CLIFF: CLIFF, OBJECTS: OBJECTS, CONDITIONS: CONDITIONS, TOKEN_COLORS: TOKEN_COLORS,
     uid: uid, clamp: clamp, newScene: newScene, serialize: serialize, deserialize: deserialize,
     switchLevel: switchLevel, addLevel: addLevel, removeLevel: removeLevel, stairsUnder: stairsUnder, takeStairs: takeStairs, teleportUnder: teleportUnder, teleportOnPath: teleportOnPath, teleport: teleport, hasTarget: hasTarget, pitUnder: pitUnder, fallThrough: fallThrough,
-    appendInit: appendInit, SLOW: SLOW, BRIDGES: BRIDGES, isSquare: isSquare, moveMult: moveMult, bridgeAt: bridgeAt, toggleBridge: toggleBridge, meleeDistance: meleeDistance, RANGED: RANGED, rangedOf: rangedOf, rangedCheck: rangedCheck, rangedZone: rangedZone, setSight: setSight, WEAPONS: WEAPONS, weaponOf: weaponOf, reachOf: reachOf, TIMES: TIMES, WEATHER: WEATHER, timeDef: timeDef, weatherDef: weatherDef, outLight: outLight, isNight: isNight, isIndoor: isIndoor, weatherRange: weatherRange, roofToggle: roofToggle, roofAll: roofAll, douse: douse, flameOut: flameOut, LIGHTS: LIGHTS, lightMap: lightMap, fogCells: fogCells, isSecret: isSecret, secretAt: secretAt, toggleSecret: toggleSecret, trapOnPath: trapOnPath, endZone: endZone, addZone: addZone, pruneZones: pruneZones, provokes: provokes, cover: cover, reachCells: reachCells, inReach: inReach, reachZone: reachZone, isBrittle: isBrittle, isThin: isThin, thinInfo: thinInfo, CATS: CATS, STATUES: STATUES, fellTree: fellTree, updateSight: updateSight, fogArr: fogArr,
+    appendInit: appendInit, SLOW: SLOW, BRIDGES: BRIDGES, isSquare: isSquare, moveMult: moveMult, bridgeAt: bridgeAt, toggleBridge: toggleBridge, meleeDistance: meleeDistance, RANGED: RANGED, rangedOf: rangedOf, rangedCheck: rangedCheck, rangedZone: rangedZone, setSight: setSight, WEAPONS: WEAPONS, weaponOf: weaponOf, reachOf: reachOf, TIMES: TIMES, WEATHER: WEATHER, timeDef: timeDef, weatherDef: weatherDef, outLight: outLight, isNight: isNight, isIndoor: isIndoor, weatherRange: weatherRange, roofToggle: roofToggle, roofAll: roofAll, douse: douse, flameOut: flameOut, LIGHTS: LIGHTS, lampOf: lampOf, baseT: baseT, TCATS: TCATS, VARIANTS: VARIANTS, lightMap: lightMap, fogCells: fogCells, isSecret: isSecret, secretAt: secretAt, toggleSecret: toggleSecret, trapOnPath: trapOnPath, endZone: endZone, addZone: addZone, pruneZones: pruneZones, provokes: provokes, cover: cover, reachCells: reachCells, inReach: inReach, reachZone: reachZone, isBrittle: isBrittle, isThin: isThin, thinInfo: thinInfo, CATS: CATS, STATUES: STATUES, fellTree: fellTree, updateSight: updateSight, fogArr: fogArr,
     idx: idx, inBounds: inBounds, terrainAt: terrainAt, isWall: isWall, doorAt: doorAt, diagFloor: diagFloor, isDiag: isDiag, wallT: wallT, fp: fp, windowDir: windowDir, toggleDoor: toggleDoor, DIAG0: DIAG0,
     setObject: setObject, removeObject: removeObject, objectIndexAt: objectIndexAt, setTerrain: setTerrain,
     floodFill: floodFill, fillRect: fillRect, resize: resize,

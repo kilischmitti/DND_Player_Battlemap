@@ -4,7 +4,7 @@
   var M = window.RFModel, R = window.RFRender, Store = window.RFStore, C = M.CELL;
 
   var S = {
-    scene: null, mode: 'build', tool: 'brush', terrain: 1, brush: 1, objType: 'tuer', objRot: 0, objSize: 1, objW: 1, eraseMode: 'both', diagRot: 0, objTo: null, brVar: 'haenge', tokWeapon: 'schwert', stVar: 'ruestung', objCat: 'bau', flip: (function () { try { return localStorage.getItem('kr-flip') === '1'; } catch (e) { return false; } })(), tokKind: 'player', tokColor: null,
+    scene: null, mode: 'build', tool: 'brush', terrain: 1, brush: 1, objType: 'tuer', objRot: 0, objSize: 1, objW: 1, eraseMode: 'both', diagRot: 0, objTo: null, brVar: 'haenge', tokWeapon: 'schwert', varSel: {}, terrCat: 'boden', rectWall: 6, objCat: 'bau', flip: (function () { try { return localStorage.getItem('kr-flip') === '1'; } catch (e) { return false; } })(), tokKind: 'player', tokColor: null,
     rectBorder: false, sel: null, action: null, reach: null, path: null, pathLabel: '', view: { x: 0, y: 0, z: 1 }, pres: false, panel: false,
     penSeen: false, undo: [], redo: [], fx: {}, effects: [], anims: [], hover: null, rectPrev: null, atkStyle: 'melee', busy: false, menuTok: null,
     buildTool: 'brush', prevMode: 'build', pvTool: 'reveal', rectFog: 1, spell: { shape: 'single', sizes: { sphere: 6, cone: 4.5, line: 9, cube: 4.5, cylinder: 3, emanation: 4.5 }, width: 1.5, fx: 'fire' },
@@ -318,31 +318,34 @@
     var t = S.tool;
     function terrainChips() {
       var box = h('div', { class: 'chips' });
-      M.TERRAIN.filter(function (x) { return x.id > 0 && !M.isDiag(x.id); }).forEach(function (x) {
+      var tc = M.TCATS.filter(function (c) { return c.key === S.terrCat; })[0] || M.TCATS[0];
+      tc.ids.map(function (n) { return M.TERRAIN.filter(function (x) { return x.id === n; })[0]; }).forEach(function (x) {
         var cv2 = chipCanvas(function (gx, n) { gx.drawImage(R.previewSprite(x.id), 0, 0, n, n); });
         box.appendChild(h('button', { class: 'chip', 'data-terrain': x.id, 'aria-pressed': String(S.terrain === x.id), onclick: function () { S.terrain = x.id; renderPalette(); } }, cv2, h('span', null, x.name)));
       });
+      if (tc.key !== 'wand') return box;
       var dgId = M.DIAG0 + (S.diagRot | 0), dgOn = M.isDiag(S.terrain);
       box.appendChild(h('button', { class: 'chip', 'data-terrain': dgId, id: 'diagChip', 'aria-pressed': String(dgOn), onclick: function () { S.terrain = dgId; renderPalette(); } },
         chipCanvas(function (gx, n) { gx.drawImage(R.previewSprite(dgId), 0, 0, n, n); }), h('span', null, 'Schrägwand')));
       if (dgOn) box.appendChild(h('button', { class: 'btn', id: 'diagRot', onclick: function () { S.diagRot = ((S.diagRot | 0) + 1) & 3; S.terrain = M.DIAG0 + S.diagRot; renderPalette(); } }, icon('rotate', 20), 'Drehen'));
       return box;
     }
+    function terrSeg() { return h('div', { class: 'grp', id: 'terrCats' }, h('span', { class: 'lbl' }, 'Bereich'), seg(M.TCATS.map(function (c) { return { v: c.key, l: c.name }; }), S.terrCat, function (v) { S.terrCat = v; renderPalette(); })); }
     function sizeSeg() { return h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Pinselgröße'), seg([{ v: 1, l: '1' }, { v: 2, l: '2' }, { v: 3, l: '3' }, { v: 5, l: '5' }], S.brush, function (v) { S.brush = v; })); }
-    if (t === 'brush') p.appendChild(h('div', { class: 'row' }, terrainChips(), sizeSeg()));
-    else if (t === 'fill') p.appendChild(h('div', { class: 'row' }, terrainChips(), h('span', { class: 'hintline' }, 'Fläche antippen')));
+    if (t === 'brush') p.appendChild(h('div', { class: 'row' }, terrSeg(), sizeSeg(), terrainChips()));
+    else if (t === 'fill') p.appendChild(h('div', { class: 'row' }, terrSeg(), h('span', { class: 'hintline' }, 'Fläche antippen'), terrainChips()));
     else if (t === 'erase') p.appendChild(h('div', { class: 'row' }, sizeSeg(), h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Entfernt'), seg([{ v: 'terrain', l: 'Gelände' }, { v: 'object', l: 'Objekte' }, { v: 'both', l: 'Beides' }], S.eraseMode, function (v) { S.eraseMode = v; renderPalette(); }))));
-    else if (t === 'rect') p.appendChild(h('div', { class: 'row' }, terrainChips(), h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: S.rectBorder, onchange: function (e) { S.rectBorder = e.target.checked; } }), 'Mit Wandrand'), h('span', { class: 'hintline' }, 'Ziehen')));
+    else if (t === 'rect') p.appendChild(h('div', { class: 'row' }, terrSeg(), h('div', { class: 'grp' }, h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: S.rectBorder, onchange: function (e) { S.rectBorder = e.target.checked; } }), 'Mit Wandrand'), h('select', { id: 'rectWall', class: 'figsel', 'aria-label': 'Art der Wand', onchange: function (e) { S.rectWall = +e.target.value; S.rectBorder = true; renderPalette(); } }, [6, 42, 43, 44, 45, 46, 16].map(function (n) { return h('option', { value: n, selected: S.rectWall === n }, M.TERRAIN.filter(function (x) { return x.id === n; })[0].name); }))), terrainChips()));
     else if (t === 'object') {
       var box = h('div', { class: 'chips' });
       var cat = M.CATS.filter(function (c) { return c.key === S.objCat; })[0] || M.CATS[0];
       cat.objs.map(function (k) { return M.OBJECTS.filter(function (o) { return o.key === k; })[0]; }).forEach(function (o) {
-        var c2 = chipCanvas(function (gx, n) { gx.save(); gx.translate(n / 2, n / 2); gx.scale(n * .86, n * .86); R.drawObject(gx, o.key, 0, o.key === 'statue' ? S.stVar : undefined); gx.restore(); });
+        var c2 = chipCanvas(function (gx, n) { gx.save(); gx.translate(n / 2, n / 2); gx.scale(n * .86, n * .86); R.drawObject(gx, o.key, 0, S.varSel[o.key]); gx.restore(); });
         box.appendChild(h('button', { class: 'chip', 'data-obj': o.key, 'aria-pressed': String(S.objType === o.key), onclick: function () { if (S.objType !== o.key) S.objTo = null; S.objType = o.key; if (['kutsche', 'zelt', 'marktstand', 'ruine', 'boot', 'schlitten', 'karren'].indexOf(o.key) >= 0 && S.objSize < 2) S.objSize = 2; renderPalette(); } }, c2, h('span', null, o.name)));
       });
       p.appendChild(h('div', { class: 'row objrow' }, h('button', { class: 'btn', id: 'rotBtn', onclick: function () { S.objRot = (S.objRot + 1) & 3; renderPalette(); } }, icon('rotate', 20), 'Drehen ' + (S.objRot * 90) + '°'),
         h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Bereich'), seg(M.CATS.map(function (c) { return { v: c.key, l: c.name }; }), cat.key, function (v) { S.objCat = v; S.objTo = null; S.objType = M.CATS.filter(function (c) { return c.key === v; })[0].objs[0]; S.objSize = 1; renderPalette(); })),
-        S.objType === 'statue' ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Art'), seg(M.STATUES.map(function (b) { return { v: b.key, l: b.name }; }), S.stVar, function (v) { S.stVar = v; renderPalette(); })) : null,
+        M.VARIANTS[S.objType] ? h('div', { class: 'grp', id: 'objVar' }, h('span', { class: 'lbl' }, 'Art'), seg(M.VARIANTS[S.objType].map(function (b) { return { v: b.key, l: b.name }; }), S.varSel[S.objType] || M.VARIANTS[S.objType][0].key, function (v) { S.varSel[S.objType] = v; renderPalette(); })) : null,
         S.objType === 'treppe' ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Länge'), seg([{ v: 1, l: '1' }, { v: 2, l: '2' }, { v: 3, l: '3' }, { v: 4, l: '4' }], S.objSize, function (v) { S.objSize = v; renderPalette(); })) : null,
         (M.hasTarget(S.objType) && S.scene.levels) ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, S.objType === 'falle' ? 'Falltür nach' : 'Führt zu'), seg([{ v: -1, l: S.objType === 'falle' ? 'keine Falltür' : 'kein Ziel' }].concat(S.scene.levels.map(function (l, i) { return { v: i, l: l.name }; })), S.objTo === null ? -1 : S.objTo, function (v) { S.objTo = v < 0 ? null : v; renderPalette(); })) : null,
         S.objType === 'treppe' ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Breite'), seg([{ v: 1, l: '1' }, { v: 2, l: '2' }], S.objW, function (v) { S.objW = v; renderPalette(); })) : null,
@@ -507,7 +510,7 @@
     } else if (isFogBrush()) {
       n = S.brush; o = Math.floor((n - 1) / 2);
       for (y = cy - o; y < cy - o + n; y++) for (x = cx - o; x < cx - o + n; x++) if (M.fogSet(s, x, y, S.tool === 'reveal' ? 1 : S.tool === 'dim' ? 2 : S.tool === 'known' ? 3 : 0)) ch = true;
-    } else if (S.tool === 'object') { if (M.setObject(s, cx, cy, S.objType, S.objRot, S.objSize, S.objW, S.objTo, S.objType === 'statue' ? S.stVar : S.brVar)) ch = true; }
+    } else if (S.tool === 'object') { if (M.setObject(s, cx, cy, S.objType, S.objRot, S.objSize, S.objW, S.objTo, S.objType === 'bruecke' ? S.brVar : S.varSel[S.objType])) ch = true; }
     if (ch) sight();
     return ch;
   }
@@ -685,9 +688,18 @@
     });
   }
   /* Bauen, Hand-Werkzeug: Treppe oder Brücke nachträglich ändern */
+  /* Objekt mit mehreren Arten: Art und Richtung nachträglich ändern */
+  function variantDialog(o) {
+    var s = S.scene, list = M.VARIANTS[o.t], vr = o.v || list[0].key, rot = o.r | 0, nm = M.OBJECTS.filter(function (q) { return q.key === o.t; })[0].name;
+    modal(nm + ' ändern', h('div', { class: 'form' }, field('Art', seg(list.map(function (b) { return { v: b.key, l: b.name }; }), vr, function (v) { vr = v; })),
+      field('Richtung', seg([{ v: 0, l: '0°' }, { v: 1, l: '90°' }, { v: 2, l: '180°' }, { v: 3, l: '270°' }], rot, function (v) { rot = v; }))),
+      [{ label: 'Abbrechen' }, { label: 'Speichern', kind: 'primary', icon: 'check', onclick: function () { var sn = snapshot(); o.v = vr; o.r = rot; s.dv = (s.dv | 0) + 1; pushUndo(sn); touch(); invalidate(); } }]);
+    return true;
+  }
   function objectDialog(cell) {
     var s = S.scene, i = M.objectIndexAt(s, cell.x, cell.y); if (i < 0) return false;
     var o = s.objects[i]; if (o.t === 'teleport') return teleportDialog(o);
+    if (M.VARIANTS[o.t]) return variantDialog(o);
     if (o.t !== 'bruecke' && !M.hasTarget(o.t)) return false;
     if (o.t === 'falle' || o.t === 'geheimtuer') return targetDialog(o);
     var st = o.t === 'treppe', rot = o.r, len = o.z || 1, wid = o.w || 1, to = typeof o.to === 'number' ? o.to : -1, vr = o.v;
@@ -2147,7 +2159,7 @@
     if (d.kind === 'paint') { if (d.changed) { pushUndo(d.snap); touch(); } }
     else if (d.kind === 'rect') {
       var r = S.rectPrev; S.rectPrev = null;
-      if (r) { var ch = S.tool === 'rectfog' ? M.fogRect(S.scene, r.x1, r.y1, r.x2, r.y2, S.rectFog) : M.fillRect(S.scene, r.x1, r.y1, r.x2, r.y2, S.terrain, S.rectBorder); if (ch) { pushUndo(d.snap); touch(); } }
+      if (r) { var ch = S.tool === 'rectfog' ? M.fogRect(S.scene, r.x1, r.y1, r.x2, r.y2, S.rectFog) : M.fillRect(S.scene, r.x1, r.y1, r.x2, r.y2, S.terrain, S.rectBorder ? S.rectWall : false); if (ch) { pushUndo(d.snap); touch(); } }
       invalidate();
     } else if (d.kind === 'tokdrag') {
       if (!d.dragging) { tokenEdit(d.tok); return; }

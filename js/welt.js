@@ -57,7 +57,7 @@
       if (v === 2) continue; g.fillStyle = v ? 'rgba(8,10,34,.26)' : 'rgba(8,10,34,.55)'; g.fillRect(x * C, y * C, C, C);
     }
     if (M.outLight(s) === 2 && !s.dark) return;
-    s.objects.forEach(function (o) { if (!M.LIGHTS[o.t] || (o.t !== 'laterne' && M.flameOut(s, o.x, o.y))) return; glow(g, (o.x + .5) * C, (o.y + .5) * C, time, o.x); });
+    s.objects.forEach(function (o) { if (!M.lampOf(o) || (o.t !== 'laterne' && M.flameOut(s, o.x, o.y))) return; glow(g, (o.x + .5) * C, (o.y + .5) * C, time, o.x); });
     s.tokens.forEach(function (t) { if (t.torch && !t.dead && (t.lv | 0) === (s.lv | 0) && !M.flameOut(s, t.x, t.y)) glow(g, (t.x + t.size / 2) * C, (t.y + t.size / 2) * C, time, t.x); });
   }
   function glow(g, x, y, time, sd) { var r = C * 2.2 * (1 + .04 * Math.sin(time / 130 + sd)), gr = g.createRadialGradient(x, y, 4, x, y, r); gr.addColorStop(0, 'rgba(255,170,60,.3)'); gr.addColorStop(1, 'rgba(255,150,40,0)'); disc(g, x, y, r, gr); }
