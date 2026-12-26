@@ -64,6 +64,9 @@
     else if (id === 20) { fill('#b9dbe8'); speck(10, 'rgba(255,255,255,.45)', 'rgba(90,150,185,.25)', .2, .05);
       g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 2; for (i = 0; i < 3; i++) { x = r() * S; y = r() * S; g.beginPath(); g.moveTo(x, y); for (k = 0; k < 3; k++) { x += (r() - .5) * S * .4; y += (r() - .3) * S * .3; g.lineTo(x, y); } g.stroke(); }
       g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 6; g.beginPath(); g.moveTo(S * .15, S * .5); g.lineTo(S * .5, S * .15); g.stroke(); }
+    else if (id === 33) { fill('#8fc3da'); blob(S * (.3 + r() * .4), S * (.3 + r() * .4), S * (.18 + r() * .1), 'rgba(30,75,110,.45)', 'rgba(30,75,110,0)');
+      g.strokeStyle = '#1f4a66'; g.lineWidth = 2.5; x = S * (.35 + r() * .3); y = S * (.35 + r() * .3); for (i = 0; i < 5; i++) { var a = i * 1.26 + r() * .6, px = x, py = y; g.beginPath(); g.moveTo(px, py); for (k = 0; k < 3; k++) { a += (r() - .5) * .9; px += Math.cos(a) * S * .16; py += Math.sin(a) * S * .16; g.lineTo(px, py); } g.stroke(); }
+      g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 4; g.beginPath(); g.moveTo(S * .1, S * .35); g.lineTo(S * .35, S * .1); g.stroke(); }
     else if (id === 21) { fill('#59603c'); speck(26, 'rgba(30,34,20,.4)', 'rgba(140,150,80,.35)', .07, .05);
       for (i = 0; i < 3; i++) blob(r() * S, r() * S, S * (.1 + r() * .1), '#3d4634', 'rgba(150,160,100,.5)');
       g.strokeStyle = '#8c9a4a'; g.lineWidth = 2.5; for (i = 0; i < 4; i++) { x = r() * S; y = S * (.2 + r() * .8); for (k = -1; k <= 1; k++) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + k * 6, y - S * (.12 + r() * .08)); g.stroke(); } }
@@ -111,7 +114,7 @@
       g.beginPath(); g.moveTo(r() * S, r() * S); g.lineTo(r() * S, r() * S); g.stroke();
       return c;
     }
-    if (id >= 18 && id <= 27) return drawTile2(c, g, id, v, r, S);
+    if ((id >= 18 && id <= 27) || id === 33) return drawTile2(c, g, id, v, r, S);
     if (M.isDiag(id)) { /* Schrägwand: Steinboden mit Wanddreieck in einer Ecke */
       g.drawImage(drawSprite(fl || 1, v), 0, 0);
       var tri = [[[0, 0], [S, 0], [0, S]], [[0, 0], [S, 0], [S, S]], [[S, 0], [S, S], [0, S]], [[0, 0], [0, S], [S, S]]][id - M.DIAG0], dg = [[S, 0, 0, S], [0, 0, S, S], [S, 0, 0, S], [0, 0, S, S]][id - M.DIAG0];
@@ -633,7 +636,7 @@
   function fogCanvas(s) {
     var c = fogCache[s.id];
     if (c && c.v === s.fog.v && c.arr === M.fogArr(s) && c.cols === s.cols && c.rows === s.rows) return c.canvas;
-    var cols = s.cols, rows = s.rows, res = Math.max(4, Math.min(16, Math.floor(2048 / (Math.max(cols, rows) + 2))));
+    var cols = s.cols, rows = s.rows, res = Math.max(Math.min(4, Math.floor(8192 / (Math.max(cols, rows) + 2))), 1, Math.min(16, Math.floor(2048 / (Math.max(cols, rows) + 2))));
     var mw = cols + 2, mh = rows + 2, m = mk(mw, mh), mg = m.getContext('2d'), id = mg.createImageData(mw, mh), x, y;
     for (y = 0; y < mh; y++) for (x = 0; x < mw; x++) {
       var cx = Math.max(0, Math.min(cols - 1, x - 1)), cy = Math.max(0, Math.min(rows - 1, y - 1));
@@ -653,7 +656,7 @@
   }
   /* Kartenwissen: flache Graustufenkarte (nur Gelände und Mauern) für Felder der Stufe 3. */
   var knownCache = {};
-  var KNOWN_COL = { 0: '#d6d2c6', 1: '#bdbcb7', 2: '#a9a7a1', 3: '#9a9a93', 4: '#7d8187', 5: '#cbc9c0', 6: '#2c2d31', 7: '#7e807a', 8: '#5d5e5b', 9: '#c6c4bc', 10: '#d3d0c6', 18: '#e8e7e0', 19: '#dddcd6', 20: '#c9ced2', 21: '#6f726a', 22: '#d8d5ca', 23: '#aaa9a3', 24: '#a3a29a', 25: '#55564f', 26: '#c0beb5', 27: '#1d1e21' };
+  var KNOWN_COL = { 0: '#d6d2c6', 1: '#bdbcb7', 2: '#a9a7a1', 3: '#9a9a93', 4: '#7d8187', 5: '#cbc9c0', 6: '#2c2d31', 7: '#7e807a', 8: '#5d5e5b', 9: '#c6c4bc', 10: '#d3d0c6', 18: '#e8e7e0', 19: '#dddcd6', 20: '#c9ced2', 33: '#b4bcc4', 21: '#6f726a', 22: '#d8d5ca', 23: '#aaa9a3', 24: '#a3a29a', 25: '#55564f', 26: '#c0beb5', 27: '#1d1e21' };
   function knownCanvas(s) {
     var cols = s.cols, rows = s.rows, n = 0, sum = 0, i;
     var F = M.fogArr(s);
@@ -663,7 +666,7 @@
     s.objects.forEach(function (ob) { sum = (sum * 31 + ob.x * 131 + ob.y * 7 + ob.t.length) | 0; });
     var key = s.fog.v + ':' + sum + ':' + s.objects.length, c = knownCache[s.id];
     if (c && c.key === key && c.arr === F && c.cols === cols && c.rows === rows) return c.canvas;
-    var res = Math.max(6, Math.min(20, Math.floor(2048 / (Math.max(cols, rows) + 2)))), x, y, r = mulberry(5);
+    var res = Math.max(Math.min(6, Math.floor(8192 / (Math.max(cols, rows) + 2))), 1, Math.min(20, Math.floor(2048 / (Math.max(cols, rows) + 2)))), x, y, r = mulberry(5);
     var tile = mk(cols * res, rows * res), tg = tile.getContext('2d');
     for (y = 0; y < rows; y++) for (x = 0; x < cols; x++) {
       var t = s.terrain[y * cols + x], px = x * res, py = y * res, dgn = M.isDiag(t) ? t - M.DIAG0 : -1;
@@ -763,7 +766,7 @@
       if (t === 30) { g.drawImage(spriteFor(6, x, y), x * C - .25, y * C - .25, C + .5, C + .5); drawCracks(g, x * C, y * C, 3.4); continue; }
       if (t === 32) { drawRubble(g, x, y, M.thinInfo(s, x, y)); continue; }
       if (M.isThin(t)) { drawThin(g, x, y, t, M.thinInfo(s, x, y), !!M.doorAt(s, x, y)); continue; }
-      g.drawImage((root.RFBlend && root.RFBlend.tile(T, cols, s.rows, x, y, spriteFor)) || spriteFor(t, x, y, M.isDiag(t) ? M.diagFloor(s, x, y) : t === 15 ? M.windowDir(s, x, y) : 0), x * C - .25, y * C - .25, C + .5, C + .5);
+      g.drawImage((root.RFBlend && z >= .2 && root.RFBlend.tile(T, cols, s.rows, x, y, spriteFor)) || spriteFor(t, x, y, M.isDiag(t) ? M.diagFloor(s, x, y) : t === 15 ? M.windowDir(s, x, y) : 0), x * C - .25, y * C - .25, C + .5, C + .5);
     }
     for (gi = 0; gi < ghosts.length; gi++) if (ghosts[gi].over) for (y = y0; y <= y1; y++) for (x = x0; x <= x1; x++) ghostDraw(ghosts[gi], x, y, y * cols + x);
     /* Schatten an Wänden (Tiefe) und Tintenränder */
@@ -808,6 +811,7 @@
         if (hidden) g.globalAlpha = .38;
         drawBridge(g, o.z || 1, o.w || 1, o.v, hidden || o.up); g.restore(); continue;
       }
+      if (o.t === 'teleport' && o.v === 'verborgen' && st.playerView) continue;
       if (M.isSecret(o)) { root.RFWelt.secret(g, o, st.playerView); continue; }
       var f = M.fp(o), oz = M.isSquare(o.t) ? (o.z || 1) : 1, mv = o.id && st.fx && st.fx['obj:' + o.id]; g.save(); g.translate(((mv ? mv.px : o.x) + f.w / 2) * C, ((mv ? mv.py : o.y) + f.h / 2) * C);
       if (o.t === 'treppe') { g.scale(C, C); g.rotate((o.r || 0) * Math.PI / 2); drawStairs(g, o.z || 1, o.w || 1); }
@@ -822,6 +826,14 @@
       g.save(); g.font = '700 ' + Math.round(C * .22) + 'px "Avenir Next Condensed","Arial Narrow",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
       var tw = g.measureText(lab).width + C * .2; bx = Math.max(tw / 2, Math.min(s.cols * C - tw / 2, bx));
       g.fillStyle = 'rgba(28,20,9,.85)'; g.fillRect(bx - tw / 2, by - C * .16, tw, C * .32); g.fillStyle = '#f2e4c0'; g.fillText(lab, bx, by + 1); g.restore();
+    });
+    /* Ziel der Teleportfelder, nur für den Spielleiter */
+    if (!st.playerView) s.objects.forEach(function (o) {
+      if (o.t !== 'teleport') return;
+      var lab = '→ ' + (o.n || (typeof o.tx === 'number' ? 'Ziel' : 'kein Ziel')) + (o.v === 'verborgen' ? ' (Falle)' : '');
+      g.save(); g.font = '700 ' + Math.round(C * .22) + 'px "Avenir Next Condensed","Arial Narrow",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      var tw = g.measureText(lab).width + C * .2, bx = (o.x + .5) * C, by = (o.y + 1) * C + C * .18;
+      g.fillStyle = 'rgba(30,28,24,.62)'; g.fillRect(bx - tw / 2, by - C * .16, tw, C * .32); g.fillStyle = '#f3ead2'; g.fillText(lab, bx, by + 1); g.restore();
     });
     root.RFWelt.fire(g, s, st.time);
     root.RFWelt.dark(g, s, st.time);

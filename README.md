@@ -103,6 +103,12 @@ Jede Schadensart (Feuer, Kälte, Blitz, Säure, Energie, Gift, Gleißend, Nekrot
 
 Boot, Schlitten und Kutsche (Objekte unter „Lager und Wege“) lassen sich im Kampf-Modus antippen: bewegen, ein- und aussteigen. Boot nur auf Wasser, Schlitten nur auf Schnee und Pfaden, Kutsche auf festem Untergrund und Wiese (Brücken gehen für Kutsche und Schlitten). Die Weite ist wie bei Figuren im Bewegungsfenster einstellbar.
 
+## Teleportfelder, breite Karten
+- **Teleportfeld** (Objekte → Gebäude): im Bauen-Modus mit der Hand antippen, Namen vergeben, „sichtbar“ oder „verborgen (Falle)“ wählen, „Ziel antippen“. Betritt ein Spieler das Feld, fragt die App: nur diese Figur, alle Spieler oder bleiben.
+- **Breite Türen:** nebeneinander liegende Türfelder öffnen und schließen gemeinsam.
+- Karten bis 3000 × 120 Felder; beim Bootfahren fährt die Ansicht mit.
+- **Dünnes Eis** ist ein eigenes Gelände. Höhlenwände, Klippen und Wege gehen weich in den Untergrund über.
+
 ## Spuren von Zaubern
 
 Feuer brennt auf Holz, Gras, Wald und an brennbaren Objekten, geht nach 3 Kampfrunden (außerhalb eines Kampfes nach 60 Sekunden) aus und breitet sich nicht aus. Schall zerstört Fenster, brüchige Wände und zerbrechliche Objekte. Die übrigen Arten hinterlassen nur sichtbare Spuren (Psychisch keine). Löschen: Einstellungen der Karte oder Rückgängig im Bauen-Modus.

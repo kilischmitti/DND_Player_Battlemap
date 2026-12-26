@@ -100,12 +100,26 @@
     cv.style.transform = S.flip ? 'rotate(180deg)' : '';
     invalidate();
   }
+  /* Kamera folgt einem fahrenden Gefährt, wenn die Karte größer als der Bildschirm ist */
+  function follow(px, py, size) {
+    var s = S.scene, z = S.view.z;
+    if (s.cols * C * z > W) S.view.x = (px + size / 2) * C - W / 2 / z;
+    if (s.rows * C * z > H) S.view.y = (py + size / 2) * C - H / 2 / z;
+  }
   function fit() {
     var s = S.scene, padL = S.pres ? 110 : 100, padT = 30, padB = S.pres ? 80 : 130;
-    var z = Math.min((W - padL - 30) / (s.cols * C), (H - padT - padB) / (s.rows * C));
+    var z = Math.min((W - padL - 30) / (s.cols * C), (H - padT - padB) / (s.rows * C)), cx = s.cols * C / 2;
+    /* lange Reisekarte: auf die Höhe einpassen und bei der Gruppe beginnen */
+    var long = s.cols > s.rows * 4 && z < .2;
+    if (long) z = (H - padT - padB) / (s.rows * C);
     S.view.z = M.clamp(z, .12, 1.6);
     var mx = (W + padL - 30) / 2, my = (H + padT - padB) / 2; if (S.flip) { mx = W - mx; my = H - my; }
-    S.view.x = s.cols * C / 2 - mx / S.view.z; S.view.y = s.rows * C / 2 - my / S.view.z;
+    if (long) {
+      var p = s.tokens.filter(function (t) { return t.kind === 'player' && (t.lv | 0) === (s.lv | 0); })[0];
+      var half = (W - padL - 30) / 2 / S.view.z;
+      cx = M.clamp(p ? (p.x + .5) * C : half, half, Math.max(half, s.cols * C - half));
+    }
+    S.view.x = cx - mx / S.view.z; S.view.y = s.rows * C / 2 - my / S.view.z;
     invalidate();
   }
   function zoomAt(sx, sy, f) {
@@ -204,12 +218,14 @@
       else if (S.tool === 'object' || S.tool === 'fill' || S.tool === 'token') hc = { x: S.hover.x, y: S.hover.y, s: 1 };
     }
     window.RFWetter.showRoof = !!S.roofMode;
+    if (window.RFBlend) window.RFBlend.begin();
     R.render(g, {
       scene: sc, zone: zone, rzone: rzone, view: S.view, W: W, H: H, dpr: DPR, fx: S.fx, reach: S.reach, path: S.path, pathLabel: S.pathLabel, targets: targets,
       selId: S.sel, turnId: curFight() ? curFight().turnId : null, picked: S.action && S.action.type === 'pick' ? S.action.ids : null, effects: S.effects, rectPrev: S.rectPrev, hoverCell: hc, showHover: !!S.hover, time: now,
       playerView: S.pres, fogAlpha: !sc.fog.on ? 0 : S.pres ? 1 : S.mode === 'explore' ? .55 : S.mode === 'combat' ? .4 : 0,
       bgImg: S.bgImg, calib: S.calib ? S.calib.pts : null, area: area, showStarts: S.mode === 'build' && !S.pres
     });
+    if (window.RFBlend && window.RFBlend.pending) invalidate();
     if (sc.weather !== 'klar' && sc.weather !== 'hitze' && sc.weather !== 'kaelte') invalidate();
     if (M.burning(sc) || S.anims.length || S.reach || zone || rzone || targets || curFight() || S.rectPrev || S.aim) invalidate();
   }
@@ -583,8 +599,11 @@
   /* Tür antippen: auf/zu. Geschlossen sperrt das Feld. */
   function tryDoor(cell) {
     var s = S.scene, d = M.doorAt(s, cell.x, cell.y); if (!d) return false;
-    if (!d.closed && M.livingOverlap(s, cell.x, cell.y, 1, null)) { toast('Eine Figur steht im Türrahmen'); return true; }
-    var closed = M.toggleDoor(s, d); touch(); toast(closed ? 'Tür geschlossen' : 'Tür geöffnet'); return true;
+    /* nebeneinander liegende Türfelder sind eine breite Tür */
+    var doors = [d];
+    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (v) { for (var k = 1, n; (n = M.doorAt(s, d.x + v[0] * k, d.y + v[1] * k)) && n.r === d.r; k++) doors.push(n); });
+    if (!d.closed && doors.some(function (q) { return M.livingOverlap(s, q.x, q.y, 1, null); })) { toast('Eine Figur steht im Türrahmen'); return true; }
+    var closed = M.toggleDoor(s, d); doors.slice(1).forEach(function (q) { if (!!q.closed !== closed) M.toggleDoor(s, q); }); touch(); toast(closed ? 'Tür geschlossen' : 'Tür geöffnet'); return true;
   }
   /* Brücke antippen: Hängebrücke kappen oder wiederherstellen, magische/Baum-Brücke erscheinen lassen */
   function tryBridge(cell) {
@@ -629,10 +648,47 @@
     } }]);
     return true;
   }
+  /* Teleportfeld: Name des Ziels, Sichtbarkeit, Zielfeld antippen */
+  function teleportDialog(o) {
+    var s = S.scene, vr = o.v || 'sichtbar', name = h('input', { type: 'text', value: o.n || '', maxlength: 40, id: 'tp-name' });
+    function save() { var sn = snapshot(); o.n = name.value.trim(); o.v = vr; s.dv = (s.dv | 0) + 1; pushUndo(sn); touch(); invalidate(); }
+    var body = h('div', { class: 'form' }, field('Name des Ziels', name),
+      field('Für Spieler', seg([{ v: 'sichtbar', l: 'sichtbar' }, { v: 'verborgen', l: 'verborgen (Falle)' }], vr, function (v) { vr = v; })),
+      h('p', { class: 'muted' }, typeof o.tx === 'number' ? 'Ziel: Feld ' + (o.tx + 1) + ' / ' + (o.ty + 1) : 'Noch kein Ziel.'));
+    modal('Teleportfeld', body, [{ label: 'Abbrechen' }, { label: 'Speichern', onclick: save }, { label: 'Ziel antippen', kind: 'primary', onclick: function () {
+      save(); cancelAction(); setTool('hand'); S.action = { type: 'tpTarget', tp: o }; S.sel = null; renderHud(); invalidate(); toast('Jetzt das Zielfeld antippen (verschieben und zoomen geht)');
+    } }]);
+    return true;
+  }
+  function onTpTap(cell) {
+    var s = S.scene, o = S.action.tp; if (!M.inBounds(s, cell.x, cell.y)) return;
+    if (M.isWall(s, cell.x, cell.y)) { toast('Auf einer Wand ist kein Platz'); return; }
+    var sn = snapshot(); o.tx = cell.x; o.ty = cell.y; pushUndo(sn); S.action = null; s.dv = (s.dv | 0) + 1; touch(); renderHud(); invalidate(); toast('Ziel gesetzt');
+  }
+  /* Ansicht auf ein Feld setzen */
+  function centerOn(x, y) { var v = S.view; if (v.z < .5) v.z = .8; v.x = (x + .5) * C - W / 2 / v.z; v.y = (y + .5) * C - H / 2 / v.z; invalidate(); }
+  /* Teleport: Rückfrage wie bei Treppen */
+  function askTeleport(t, o) {
+    return new Promise(function (resolve) {
+      var s = S.scene, name = o.n || 'anderer Ort', done = false, go = function (all) {
+        var toks = all ? s.tokens.filter(function (k) { return k.kind === 'player' && !k.dead && (k.lv | 0) === (s.lv | 0); }) : [t];
+        if (toks.indexOf(t) < 0) toks.push(t);
+        var sn = snapshot(); M.teleport(s, toks, o); pushUndo(sn); M.updateSight(s); s.dv = (s.dv | 0) + 1; s.fog.v++;
+        centerOn(t.x, t.y); window.RFOnline.fx({ k: 'tp', lv: s.lv | 0, x: t.x, y: t.y });
+        touch(); renderPanel(); renderHud(); invalidate(); toast(t.name + (all ? ' und die Gruppe' : '') + ' → ' + name); done = true; resolve(true);
+      };
+      modal('Weiter nach ' + name + '?', h('p', null, dname(t) + ' betritt ein Teleportfeld.'), [
+        { label: 'Bleiben', onclick: function () { done = true; resolve(false); } },
+        { label: 'Alle Spieler', onclick: function () { go(true); } },
+        { label: 'Nur ' + dname(t), kind: 'primary', onclick: function () { go(false); } }
+      ], { onClose: function () { if (!done) { done = true; resolve(false); } } });
+    });
+  }
   /* Bauen, Hand-Werkzeug: Treppe oder Brücke nachträglich ändern */
   function objectDialog(cell) {
     var s = S.scene, i = M.objectIndexAt(s, cell.x, cell.y); if (i < 0) return false;
-    var o = s.objects[i]; if (o.t !== 'bruecke' && !M.hasTarget(o.t)) return false;
+    var o = s.objects[i]; if (o.t === 'teleport') return teleportDialog(o);
+    if (o.t !== 'bruecke' && !M.hasTarget(o.t)) return false;
     if (o.t === 'falle' || o.t === 'geheimtuer') return targetDialog(o);
     var st = o.t === 'treppe', rot = o.r, len = o.z || 1, wid = o.w || 1, to = typeof o.to === 'number' ? o.to : -1, vr = o.v;
     function num(list) { return list.map(function (n) { return { v: n, l: String(n) }; }); }
@@ -809,9 +865,10 @@
     window.RFOnline.fx({ k: 'veh', lv: s.lv | 0, id: v.id, pts: pts, riders: riders.map(function (t) { return t.id; }) });
     var f = S.fx['obj:' + v.id] = { px: x0, py: y0 }, offs = riders.map(function (t) { return [t.x - x0, t.y - y0]; }), seen = 0;
     riders.forEach(function (t, i) { S.fx[t.id] = { px: t.x, py: t.y }; });
-    await anim(Math.max(260, total * 150), function (p) {
+    await anim(Math.min(9000, Math.max(260, total * 150)), function (p) {
       var q = ease(p) * total, i = Math.min(total - 1, Math.floor(q)), u = q - i;
       f.px = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * u; f.py = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u;
+      follow(f.px, f.py, v.z || 1);
       riders.forEach(function (t, n) { S.fx[t.id].px = f.px + offs[n][0]; S.fx[t.id].py = f.py + offs[n][1]; });
       /* Spieler an Bord decken unterwegs auf, mit Blick in Fahrtrichtung */
       while (seen <= i) {
@@ -884,6 +941,8 @@
     S.busy = true; S.reach = null; S.path = null; S.pathLabel = ''; S.action = null; renderHud();
     var trap = t.kind === 'player' ? M.trapOnPath(s, path) : -1;
     if (trap >= 0) { path = path.slice(0, trap + 1); tg = { x: path[trap][0], y: path[trap][1] }; cost = fullCost[M.idx(s, tg.x, tg.y)]; }
+    var port = t.kind === 'player' ? M.teleportOnPath(s, path) : -1; /* auf dem Teleportfeld bleibt die Figur stehen */
+    if (port >= 0 && port < path.length - 1) { path = path.slice(0, port + 1); tg = { x: path[port][0], y: path[port][1] }; cost = fullCost[M.idx(s, tg.x, tg.y)]; }
     var pts = [[t.x, t.y]].concat(path), total = pts.length - 1, f = S.fx[t.id] = { px: t.x, py: t.y, hop: 0 };
     var x0 = t.x, y0 = t.y, reached = -1;
     window.RFOnline.fx({ k: 'move', id: t.id, pts: pts });
@@ -909,8 +968,9 @@
       await new Promise(function (r) { setTimeout(r, 700); });
       M.fallThrough(s, t, pit); afterLevelSwitch(); toast(t.name + ' fällt durch eine Falltür → ' + into); changed = true;
     } else {
-      var so = M.stairsUnder(s, t);
+      var so = M.stairsUnder(s, t), tp = t.dead ? null : M.teleportUnder(s, t);
       changed = !!so && (await askStairs(t, so));
+      if (!changed && tp) changed = await askTeleport(t, tp);
     }
     if (S.gmBack) { gmReturn(); return; }
     if (!changed && S.mode === 'combat') openMenu(t);
@@ -1583,6 +1643,11 @@
           h('div', { class: 'hud-btns' }, h('button', { class: 'btn', id: 'actCancel', onclick: cancelAction }, 'Abbrechen'))));
         return;
       }
+      if (a.type === 'tpTarget') {
+        hud.appendChild(h('div', { class: 'hud-card' }, h('div', { class: 'hud-t' }, icon('move', 22), h('b', null, 'Teleportfeld:'), ' Ziel antippen'),
+          h('div', { class: 'hud-btns' }, h('button', { class: 'btn', id: 'actCancel', onclick: cancelAction }, 'Abbrechen'))));
+        return;
+      }
       if (a.type === 'face' || a.type === 'line' || a.type === 'around') {
         hud.appendChild(h('div', { class: 'hud-card' },
           h('div', { class: 'hud-t' }, icon('eye', 22), h('b', null, dname(t)), a.type === 'line' ? ' blickt gezielt: Zielfeld antippen' : a.type === 'around' ? ' erkundet: Richtung antippen' : ': Blickrichtung antippen'),
@@ -1767,7 +1832,7 @@
     api = modal('Karten', body, [{ label: 'Schließen' }], { wide: true });
   }
   function newSceneDialog() {
-    var name = h('input', { type: 'text', value: 'Neue Karte', id: 'ns-name', maxlength: 40 }), cols = h('input', { type: 'number', value: 30, min: 5, max: 120, id: 'ns-cols' }), rows = h('input', { type: 'number', value: 30, min: 5, max: 120, id: 'ns-rows' });
+    var name = h('input', { type: 'text', value: 'Neue Karte', id: 'ns-name', maxlength: 40 }), cols = h('input', { type: 'number', value: 30, min: 5, max: M.MAXW, id: 'ns-cols' }), rows = h('input', { type: 'number', value: 30, min: 5, max: 120, id: 'ns-rows' });
     modal('Neue Karte', h('div', { class: 'form' }, field('Name', name), h('div', { class: 'grid2' }, field('Spalten', cols), field('Zeilen', rows))), [
       { label: 'Abbrechen' }, { label: 'Anlegen', kind: 'primary', icon: 'check', onclick: async function () {
         await saveNow(); S.scene = M.newScene(name.value.trim() || 'Neue Karte', +cols.value, +rows.value); await saveNow(); sceneChanged();
@@ -1862,8 +1927,10 @@
   async function glide(key, pts, extra) {
     var f = S.fx[key] = { px: pts[0][0], py: pts[0][1], hop: 0 }, total = pts.length - 1, end = pts[total];
     var others = extra.map(function (t) { return { t: t, f: S.fx[t.id] = { px: t.x, py: t.y }, dx: t.x - pts[0][0], dy: t.y - pts[0][1] }; });
-    await anim(Math.max(260, total * 150), function (p) {
+    var veh = key.indexOf('obj:') === 0 ? M.vehicleById(S.scene, key.slice(4)) : null;
+    await anim(veh ? Math.min(9000, Math.max(260, total * 150)) : Math.max(260, total * 150), function (p) {
       var q = ease(p) * total, i = Math.min(total - 1, Math.floor(q)), u = q - i;
+      if (veh) follow(f.px, f.py, veh.z || 1);
       f.px = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * u; f.py = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u; if (!extra.length) f.hop = Math.abs(Math.sin(q * Math.PI)) * 7;
       others.forEach(function (o) { o.f.px = f.px + o.dx; o.f.py = f.py + o.dy; });
     });
@@ -1880,6 +1947,7 @@
     if (e.k === 'bolt') boltFx(e.x, e.y, e.seed);
     else if (e.k === 'move' && tok(e.id) && e.pts.length > 1) glide(e.id, e.pts, []);
     else if (e.k === 'veh' && e.lv === (s.lv | 0) && M.vehicleById(s, e.id) && e.pts.length > 1) glide('obj:' + e.id, e.pts, e.riders.map(tok).filter(Boolean));
+    else if (e.k === 'tp' && e.lv === (s.lv | 0)) centerOn(e.x, e.y);
     else if (e.k === 'atk' && tok(e.a) && tok(e.t)) { var own = S.spell.fx; S.spell.fx = e.fx; playAttack(tok(e.a), tok(e.t), e.style, e.hit, true); S.spell.fx = own; }
     else if (e.k === 'area' && tok(e.a)) areaVisual(tok(e.a), e.spec, e.fx, e.hits.map(tok).filter(Boolean));
   }
@@ -1940,7 +2008,7 @@
     m = modal('Online-Modus', box, [{ label: 'Schließen' }], { onClose: function () { onlineDlg = null; } });
   }
   function openSettings() {
-    var s = S.scene, name = h('input', { type: 'text', value: s.name, maxlength: 40, id: 's-name' }), cols = h('input', { type: 'number', value: s.cols, min: 5, max: 120, id: 's-cols' }), rows = h('input', { type: 'number', value: s.rows, min: 5, max: 120, id: 's-rows' });
+    var s = S.scene, name = h('input', { type: 'text', value: s.name, maxlength: 40, id: 's-name' }), cols = h('input', { type: 'number', value: s.cols, min: 5, max: M.MAXW, id: 's-cols' }), rows = h('input', { type: 'number', value: s.rows, min: 5, max: 120, id: 's-rows' });
     var ft = h('input', { type: 'number', value: s.m, min: .5, max: 20, step: .5, id: 's-ft' }), diag = s.diag, grid = h('input', { type: 'checkbox', checked: s.grid, id: 's-grid' });
     var slowF = s.slowF, slowBoxes = M.SLOW.map(function (g) { return { key: g.key, name: g.name, box: h('input', { type: 'checkbox', checked: s.slowOff.indexOf(g.key) < 0, 'data-slow': g.key }) }; });
     var sOn = h('input', { type: 'checkbox', checked: s.sight.on, id: 's-sight' }), angle = s.sight.angle, keep = s.sight.keep, dist = {};
@@ -1959,7 +2027,7 @@
       h('div', { class: 'grid2' }, field('Blickwinkel', seg([{ v: 60, l: '60°' }, { v: 90, l: '90°' }, { v: 120, l: '120°' }, { v: 180, l: '180°' }], angle, function (v) { angle = v; })), field('Schon Gesehenes', seg([{ v: 'known', l: 'graue Karte' }, { v: 'open', l: 'bleibt offen' }], keep, function (v) { keep = v; }))),
       h('div', { class: 'grid2' }, field('Scharf (m)', dist.n), field('Schemenhaft (m)', dist.d)), h('div', { class: 'grid2' }, field('Erkunden, 180° (m)', dist.r), field('Gezielte Linie (m)', dist.l))), [
       { label: 'Abbrechen' }, { label: 'Speichern', kind: 'primary', icon: 'check', onclick: async function () {
-        var nc = M.clamp(+cols.value || s.cols, 5, 120), nr = M.clamp(+rows.value || s.rows, 5, 120);
+        var nc = M.clamp(+cols.value || s.cols, 5, M.MAXW), nr = M.clamp(+rows.value || s.rows, 5, 120);
         if ((nc < s.cols || nr < s.rows) && !(await confirmBox('Karte verkleinern?', 'Gelände und Objekte außerhalb der neuen Größe gehen verloren.', 'Verkleinern', true))) return false;
         s.name = name.value.trim() || s.name; s.m = Math.max(.5, +ft.value || 1.5); s.diag = diag; s.grid = grid.checked;
         s.slowF = slowF; s.slowOff = slowBoxes.filter(function (b) { return !b.box.checked; }).map(function (b) { return b.key; });
@@ -2103,6 +2171,7 @@
   }
   function handleTap(cell, pt) {
     var s = S.scene;
+    if (S.action && S.action.type === 'tpTarget') { onTpTap(cell); return; }
     if (S.roofMode) { var sn = snapshot(); if (M.roofToggle(s, cell.x, cell.y, S.roofMode === 'room')) { pushUndo(sn); wxApply(); } return; }
     if (S.mode === 'build' && S.tool === 'bg' && S.calib && pt) { addCalibPoint(toWorld(pt.x, pt.y)); return; }
     if (!M.inBounds(s, cell.x, cell.y)) { if (S.mode === 'combat' && !S.action) { S.sel = null; invalidate(); } return; }

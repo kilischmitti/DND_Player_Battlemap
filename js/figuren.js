@@ -198,6 +198,16 @@
     feuerelementar: elemental('#e8601e', '#ffc23a', WHITE), wasserelementar: elemental('#3f8fd2', '#8fd0f0', WHITE), luftelementar: elemental('#c9d6de', '#eef4f7', '#3a5a7a')
   };
 
+  Object.assign(MORE, {
+    frosch: function () { var c = '#7fb8c9', d = '#4f8aa0'; mirror(function (s) { path(d, [[s * .14, .14], [s * .42, .08, s * .42, .3], [s * .3, .36, s * .14, .28]]); limb(d, .05, [s * .12, .22, s * .2, .35]); }); oval(c, 0, .12, .27, .2); oval('#cfe9ef', 0, .2, .17, .09); mirror(function (s) { oval(c, s * .15, -.1, .09); dot('#fff', s * .15, -.11, .05); dot(INK, s * .15, -.11, .025); poly('#e8f8ff', [s * .08, -.03, s * .12, -.2, s * .15, -.04]); }); line(INK, .018, [-.17, .08, 0, .12, .17, .08]); },
+    krabbe: function () { var c = '#c2563a', d = '#8a3524'; mirror(function (s) { [[.3, .14], [.34, .24], [.26, .33]].forEach(function (p) { line(d, .035, [s * .12, .16, s * p[0], p[1], s * (p[0] + .06), p[1] + .08]); }); limb(c, .06, [s * .18, .08, s * .32, -.08]); oval(c, s * .34, -.16, .1, .09); poly('#2b1710', [s * .33, -.27, s * .37, -.14, s * .43, -.24]); }); oval(c, 0, .12, .25, .17); oval('#e0825a', 0, .06, .15, .07); mirror(function (s) { line(d, .025, [s * .07, -.02, s * .09, -.12]); dot(INK, s * .09, -.13, .032); }); },
+    krake: function () { var c = '#8a4a8a', d = '#5f2f66'; mirror(function (s) { [[.46, .2, .4, .04], [.38, .36, .48, .36], [.18, .38, .28, .3], [.06, .36, .1, .4]].forEach(function (p) { g.beginPath(); g.moveTo(s * .06, .04); g.quadraticCurveTo(s * p[0] * .5, p[1] + .08, s * p[0], p[1]); g.quadraticCurveTo(s * p[0] * 1.05, p[1] - .05, s * p[2], p[3]); g.strokeStyle = INK; g.lineWidth = .085; g.stroke(); g.strokeStyle = d; g.lineWidth = .05; g.stroke(); g.strokeStyle = INK; g.lineWidth = .024; }); }); oval(c, 0, -.14, .2, .24); oval('#a866a8', -.06, -.27, .06, .05); mirror(function (s) { oval('#ffd34d', s * .09, -.05, .05); dot(INK, s * .09, -.05, .022); }); },
+    mephit: function () { human({ k: .68, skin: '#bfe4f2', body: '#bfe4f2', leg: '#8fc3dc', bare: true, wings: '#7fb0cc', tail: true, claws: true, ears: 'gross', eye: '#2a6fd0', fangs: true }); mirror(function (s) { poly('#e8f8ff', [s * .03, -.22, s * .1, -.4, s * .11, -.2]); }); },
+    belebtruestung: function () { human({ skin: '#1d1a22', body: STEEL, leg: STEEL2, sleeve: STEEL, plate: STEEL2, hat: 'topfhelm', eye: '#63d9ff', right: 'sword', shield: '#4a4f5a' }); },
+    flugschwert: function () { g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(0, .34, .16, .04, 0, 0, 7); g.fill(); poly(STEEL, [-.045, .08, -.045, -.34, 0, -.44, .045, -.34, .045, .08]); line(STEEL2, .016, [0, -.34, 0, .06]); poly(GOLD, [-.17, .07, .17, .07, .14, .13, -.14, .13]); limb(LEATHER, .05, [0, .15, 0, .24]); oval(GOLD, 0, .27, .04); mirror(function (s) { line('#8fd8f2', .022, [s * .12, -.28, s * .2, -.2]); line('#8fd8f2', .022, [s * .11, -.12, s * .22, -.08]); }); },
+    wuergeteppich: function () { path('#8a2a34', [[-.3, .34], [-.4, .06, -.26, -.14], [-.3, -.34, -.08, -.34], [.04, -.44, .2, -.3], [.4, -.28, .3, -.04], [.42, .2, .28, .34], [0, .26, -.3, .34]]); path('#c9a15a', [[-.2, .22], [-.24, -.08, -.14, -.22], [.04, -.3, .18, -.18], [.24, .02, .18, .22], [0, .18, -.2, .22]]); path('#6a1f28', [[-.12, .14], [-.14, -.12, .02, -.18], [.14, -.1, .1, .14], [0, .1, -.12, .14]]); mirror(function (s) { dot('#ffd34d', s * .06, -.06, .025); }); [-.24, -.14, -.04, .06, .16, .24].forEach(function (x) { line('#e9d9b0', .018, [x, .32, x, .4]); }); }
+  });
+
   /* ---------- Liste: [Schlüssel, Name, Gruppe, Zeichnung] ---------- */
   var S = SPECIAL;
   var LIST = [
@@ -260,8 +270,10 @@
     ['lich', 'Lich', 'Monster', MORE.lich], ['medusa', 'Medusa', 'Monster', MORE.medusa],
     ['oni', 'Oni', 'Monster', H({ skin: '#4f7fc0', wide: 1.4, body: '#8a2a3a', sleeve: '#4f7fc0', hair: '#2b2a32', tusks: true, brow: true, eye: '#ffd34d', hat: 'hoerner', hatc: BONE, right: 'club' })],
     ['gargyl', 'Gargyl', 'Monster', H({ skin: '#8f8c84', body: '#8f8c84', leg: '#77746a', bare: true, wings: '#6f6c64', tail: true, claws: true, ears: 'gross', hat: 'hoerner', hatc: '#5a574f', eye: '#ffb03a', fangs: true })],
+    ['mephit', 'Mephit', 'Monster', MORE.mephit], ['belebtruestung', 'Belebte Rüstung', 'Monster', MORE.belebtruestung], ['flugschwert', 'Fliegendes Schwert', 'Monster', MORE.flugschwert], ['wuergeteppich', 'Würgeteppich', 'Monster', MORE.wuergeteppich],
     ['gallertwuerfel', 'Gallertwürfel', 'Monster', MORE.gallertwuerfel], ['eulenbaer', 'Eulenbär', 'Monster', MORE.eulenbaer], ['mantikor', 'Mantikor', 'Monster', MORE.mantikor], ['chimaere', 'Chimäre', 'Monster', MORE.chimaere], ['basilisk', 'Basilisk', 'Monster', MORE.basilisk],
     ['feuerelementar', 'Feuerelementar', 'Monster', MORE.feuerelementar], ['wasserelementar', 'Wasserelementar', 'Monster', MORE.wasserelementar], ['luftelementar', 'Luftelementar', 'Monster', MORE.luftelementar],
+    ['frosch', 'Frosch', 'Tiere', MORE.frosch], ['krabbe', 'Krabbe', 'Tiere', MORE.krabbe], ['krake', 'Krake', 'Tiere', MORE.krake],
     ['krokodil', 'Krokodil', 'Tiere', MORE.krokodil],
     ['wolf', 'Wolf', 'Tiere', S.wolf], ['baer', 'Bär', 'Tiere', S.baer], ['spinne', 'Spinne', 'Tiere', S.spinne], ['schlange', 'Schlange', 'Tiere', S.schlange], ['ratte', 'Ratte', 'Tiere', S.ratte], ['fledermaus', 'Fledermaus', 'Tiere', S.fledermaus], ['eber', 'Eber', 'Tiere', S.eber], ['pferd', 'Pferd', 'Tiere', S.pferd], ['hund', 'Hund', 'Tiere', S.hund], ['skorpion', 'Skorpion', 'Tiere', S.skorpion], ['rabe', 'Rabe', 'Tiere', S.rabe]
   ];

@@ -21,7 +21,21 @@
         rect('#4a3a2a', -.36, -.36, .72, .72); [-.2, 0, .2].forEach(function (a) { [-.2, .02, .24].forEach(function (b) { poly('#c9ced4', [a - .06, b, a, b - .16, a + .06, b]); }); }); return true;
       case 'geheimtuer':
         rect('#77746a', -.4, -.44, .8, .88); line(INK, .018, [-.4, -.15, .4, -.15]); line(INK, .018, [-.4, .15, .4, .15]); line(INK, .018, [0, -.44, 0, -.15]); line(INK, .018, [-.15, -.15, -.15, .15]); line(INK, .018, [.1, .15, .1, .44]); circ(GOLD, .24, 0, .05); return true;
+      case 'teleport': /* heller Durchgang: warmes Licht zwischen zwei Steinpfosten */
+        var lg = g.createRadialGradient(0, 0, .05, 0, 0, .62); lg.addColorStop(0, 'rgba(255,249,226,.92)'); lg.addColorStop(.55, 'rgba(255,238,188,.55)'); lg.addColorStop(1, 'rgba(255,232,170,0)');
+        g.fillStyle = lg; g.fillRect(-.5, -.5, 1, 1);
+        g.fillStyle = 'rgba(78,68,54,.75)'; g.fillRect(-.48, -.34, .1, .68); g.fillRect(.38, -.34, .1, .68);
+        g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(-.48, -.34, .1, .08); g.fillRect(.38, -.34, .1, .08);
+        return true;
       case 'statue':
+        if (v === 'eis') {
+          shadow(0, .32, .28, .07); var ic = '#cdeaf6', ic2 = '#8fc3da';
+          poly(ic2, [-.24, .32, -.16, .22, .16, .22, .24, .32]);
+          poly(ic, [-.13, .24, -.11, .02, -.2, .08, -.14, -.16, -.06, -.2, .06, -.2, .14, -.16, .2, .08, .11, .02, .13, .24]); oval(ic, 0, -.3, .1, .11);
+          line('#ffffff', .03, [-.07, -.12, -.09, .12]); line(ic2, .016, [.04, -.14, .09, .02, .05, .18]); line('#ffffff', .02, [-.05, -.35, -.02, -.38]);
+          [[-.26, .12], [.27, -.04], [.22, -.34]].forEach(function (p) { line('#ffffff', .018, [p[0] - .045, p[1], p[0] + .045, p[1]]); line('#ffffff', .018, [p[0], p[1] - .045, p[0], p[1] + .045]); });
+          return true;
+        }
         if (v === 'drache') {
           plinth(); var sc = '#5f8a5a', sc2 = '#47704a', belly = '#c7b978';
           [-1, 1].forEach(function (s) { poly(sc2, [s * .08, -.08, s * .46, -.36, s * .43, -.1, s * .35, -.14, s * .34, .06, s * .24, -.01, s * .2, .14, s * .08, .08]); line('#2f4a31', .014, [s * .08, -.07, s * .45, -.35]); });

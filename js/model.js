@@ -24,15 +24,16 @@
     { id: 24, key: 'schwierig', name: 'Schwieriges Gelände' }, { id: 25, key: 'kletterwand', name: 'Kletterwand' },
     { id: 26, key: 'schotter', name: 'Schotterweg' }, { id: 27, key: 'abgrund', name: 'Abgrund' },
     { id: 28, key: 'duennwand', name: 'Dünne Wand' }, { id: 29, key: 'duennhoehle', name: 'Dünne Höhlenwand' },
-    { id: 30, key: 'bruechig', name: 'Brüchige Wand' }, { id: 31, key: 'bruechig_duenn', name: 'Brüchige dünne Wand' }, { id: 32, key: 'schutt', name: 'Schutt' }
+    { id: 30, key: 'bruechig', name: 'Brüchige Wand' }, { id: 31, key: 'bruechig_duenn', name: 'Brüchige dünne Wand' }, { id: 32, key: 'schutt', name: 'Schutt' }, { id: 33, key: 'duenneis', name: 'Dünnes Eis' }
   ];
   /* Gelände mit erhöhten Bewegungskosten, in Gruppen, die je Karte abschaltbar sind */
   var SLOW = [
     { key: 'schnee', name: 'Tiefer Schnee', ids: [19] }, { key: 'sumpf', name: 'Sumpf', ids: [21] }, { key: 'wasser', name: 'Wasser', ids: [4] },
-    { key: 'eis', name: 'Eis und rutschige Steine', ids: [20, 23] }, { key: 'klettern', name: 'Kletterwand', ids: [25] }, { key: 'schwierig', name: 'Schwieriges Gelände', ids: [24] }
+    { key: 'eis', name: 'Eis und rutschige Steine', ids: [20, 23, 33] }, { key: 'klettern', name: 'Kletterwand', ids: [25] }, { key: 'schwierig', name: 'Schwieriges Gelände', ids: [24] }
   ];
   var ABYSS = 27;
-  var CLIFF = 8, MAXT = 32, DIAG0 = 11;
+  var CLIFF = 8, MAXT = 33, DIAG0 = 11;
+  var MAXW = 3000, MAXH = 120; /* lange Reisekarten: sehr breit, aber flach */
   function isDiag(t) { return t >= 11 && t <= 14; }
   function isThin(t) { return t === 28 || t === 29 || t === 31; }
   function isBrittle(t) { return t === 30 || t === 31; }
@@ -63,17 +64,18 @@
     { key: 'ruine', name: 'Ruine' }, { key: 'zaun', name: 'Zaun' }, { key: 'kisten', name: 'Kisten' }, { key: 'amboss', name: 'Amboss' }, { key: 'kessel', name: 'Kessel' },
     { key: 'tanne', name: 'Schneetanne' }, { key: 'busch', name: 'Busch' }, { key: 'stumpf', name: 'Baumstumpf' }, { key: 'kristall', name: 'Kristalle' },
     { key: 'holzstapel', name: 'Holzstapel' }, { key: 'hackklotz', name: 'Hackklotz' }, { key: 'heuballen', name: 'Heuballen' }, { key: 'saecke', name: 'Säcke' }, { key: 'bank', name: 'Bank' }, { key: 'stuhl', name: 'Stuhl' }, { key: 'schrank', name: 'Schrank' },
-    { key: 'waffenstaender', name: 'Waffenständer' }, { key: 'fackel', name: 'Fackel' }, { key: 'falle', name: 'Falle' }, { key: 'geheimtuer', name: 'Geheimtür' }, { key: 'laterne', name: 'Laterne' }, { key: 'anker', name: 'Anker' }, { key: 'netz', name: 'Fischernetz' }, { key: 'kaefig', name: 'Käfig' }, { key: 'sarg', name: 'Sarg' }, { key: 'leiter', name: 'Leiter' },
+    { key: 'waffenstaender', name: 'Waffenständer' }, { key: 'fackel', name: 'Fackel' }, { key: 'falle', name: 'Falle' }, { key: 'teleport', name: 'Teleportfeld' }, { key: 'geheimtuer', name: 'Geheimtür' }, { key: 'laterne', name: 'Laterne' }, { key: 'anker', name: 'Anker' }, { key: 'netz', name: 'Fischernetz' }, { key: 'kaefig', name: 'Käfig' }, { key: 'sarg', name: 'Sarg' }, { key: 'leiter', name: 'Leiter' },
     { key: 'pilze', name: 'Pilze' }, { key: 'grabstein', name: 'Grabstein' }, { key: 'skelett', name: 'Skelett' }
   ];
   var CATS = [
-    { key: 'bau', name: 'Gebäude', objs: ['tuer', 'geheimtuer', 'falle', 'treppe', 'bruecke', 'saeule', 'ruine', 'zaun'] },
+    { key: 'bau', name: 'Gebäude', objs: ['tuer', 'geheimtuer', 'falle', 'teleport', 'treppe', 'bruecke', 'saeule', 'ruine', 'zaun'] },
     { key: 'raum', name: 'Einrichtung', objs: ['tisch', 'bett', 'truhe', 'fass', 'kisten', 'regal', 'thron', 'altar', 'statue', 'spiegel', 'gemaelde', 'feuer', 'kessel', 'amboss', 'bank', 'stuhl', 'schrank', 'saecke', 'waffenstaender', 'fackel', 'laterne', 'kaefig', 'sarg', 'leiter'] },
     { key: 'natur', name: 'Draußen', objs: ['baum', 'tanne', 'busch', 'stumpf', 'fels', 'kristall', 'pilze', 'brunnen', 'grabstein', 'skelett', 'holzstapel', 'hackklotz', 'heuballen'] },
     { key: 'reise', name: 'Lager und Wege', objs: ['kutsche', 'karren', 'schlitten', 'boot', 'zelt', 'marktstand', 'wegweiser', 'anker', 'netz'] }
   ];
-  var STATUES = [{ key: 'ruestung', name: 'Rüstung' }, { key: 'drache', name: 'Drache' }, { key: 'stein', name: 'Steinstatue' }, { key: 'eisen', name: 'Eisenstatue' }];
-  var VARIANTS = { statue: STATUES };
+  var STATUES = [{ key: 'ruestung', name: 'Rüstung' }, { key: 'drache', name: 'Drache' }, { key: 'stein', name: 'Steinstatue' }, { key: 'eisen', name: 'Eisenstatue' }, { key: 'eis', name: 'Eisstatue' }];
+  var TELEPORTS = [{ key: 'sichtbar', name: 'sichtbar' }, { key: 'verborgen', name: 'verborgen' }];
+  var VARIANTS = { teleport: TELEPORTS, statue: STATUES };
   var BRIDGES = [{ key: 'haenge', name: 'Hängebrücke' }, { key: 'magie', name: 'Magische Brücke' }, { key: 'baum', name: 'Baumstamm' }];
   function isSquare(t) { return ['holzstapel', 'heuballen', 'kaefig', 'baum', 'fels', 'truhe', 'statue', 'kutsche', 'karren', 'schlitten', 'boot', 'zelt', 'marktstand', 'ruine', 'tanne', 'kristall'].indexOf(t) >= 0; }
   function variantOf(t, v) { var list = t === 'bruecke' ? BRIDGES : VARIANTS[t]; if (!list) return undefined; return list.some(function (b) { return b.key === v; }) ? v : list[0].key; }
@@ -82,7 +84,7 @@
 
   /* Die 15 Zustände (Namen wie im deutschen Regelwerk), dazu freie Eingabe. */
   var CONDITIONS = ['Blind', 'Bezaubert', 'Taub', 'Verängstigt', 'Gepackt', 'Kampfunfähig', 'Unsichtbar', 'Gelähmt',
-    'Versteinert', 'Vergiftet', 'Liegend', 'Festgesetzt', 'Betäubt', 'Bewusstlos', 'Erschöpft'];
+    'Versteinert', 'Vergiftet', 'Liegend', 'Festgesetzt', 'Betäubt', 'Bewusstlos', 'Erschöpft', 'Frostkrankheit'];
 
   var TOKEN_COLORS = {
     player: ['#4f86c6', '#6fb58a', '#9a6fc2', '#e08a4a', '#d9d3bf', '#c9a23c'],
@@ -94,7 +96,7 @@
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
   function newScene(name, cols, rows) {
-    cols = clamp(Math.round(cols || 30), 5, 120); rows = clamp(Math.round(rows || 30), 5, 120);
+    cols = clamp(Math.round(cols || 30), 5, MAXW); rows = clamp(Math.round(rows || 30), 5, MAXH);
     return {
       id: uid(), name: name || 'Neue Karte', cols: cols, rows: rows,
       m: 1.5, diag: 2, grid: true, slowF: 2, slowOff: [], sight: { ver: 2, on: true, angle: 90, keep: 'open', n: 6, d: 10, r: 15, l: 18 }, lv: 0, levels: null, /* Ebenen: levels = [{ name, data }], data nur für inaktive Ebenen */
@@ -126,7 +128,7 @@
     return {
       id: s.id, name: s.name, cols: s.cols, rows: s.rows, m: s.m, diag: s.diag, grid: s.grid,
       terrain: Array.prototype.map.call(s.terrain, function (v) { return v.toString(36); }).join(''), /* Basis 36: Ziffern und Buchstaben */
-      objects: s.objects.map(function (o) { var q = { x: o.x, y: o.y, t: o.t, r: o.r || 0, z: o.z || 1 }; if (o.id) q.id = o.id; if (o.burn) q.burn = JSON.parse(JSON.stringify(o.burn)); if (o.speed) q.speed = o.speed; if (o.known) q.known = true; if (o.open) q.open = true; if (o.under) q.under = o.under; if (o.closed) q.closed = true; if (o.t === 'treppe' && (o.w || 1) > 1) q.w = o.w; if (hasTarget(o.t) && typeof o.to === 'number' && o.to >= 0) q.to = o.to; if (o.v) q.v = o.v; if (o.t === 'bruecke') { q.up = !!o.up; if ((o.w || 1) > 1) q.w = o.w; } return q; }),
+      objects: s.objects.map(function (o) { var q = { x: o.x, y: o.y, t: o.t, r: o.r || 0, z: o.z || 1 }; if (o.id) q.id = o.id; if (o.burn) q.burn = JSON.parse(JSON.stringify(o.burn)); if (o.speed) q.speed = o.speed; if (o.known) q.known = true; if (o.open) q.open = true; if (o.under) q.under = o.under; if (o.closed) q.closed = true; if (o.t === 'treppe' && (o.w || 1) > 1) q.w = o.w; if (hasTarget(o.t) && typeof o.to === 'number' && o.to >= 0) q.to = o.to; if (o.v) q.v = o.v; if (o.t === 'teleport') { if (typeof o.tx === 'number') { q.tx = o.tx; q.ty = o.ty; } if (o.n) q.n = o.n; } if (o.t === 'bruecke') { q.up = !!o.up; if ((o.w || 1) > 1) q.w = o.w; } return q; }),
       tokens: s.tokens.map(function (t) { return JSON.parse(JSON.stringify(t)); }),
       fights: JSON.parse(JSON.stringify(s.fights || {})),
       counters: { player: s.counters.player, enemy: s.counters.enemy, npc: s.counters.npc | 0 }, starts: s.starts.map(function (p) { return { x: p.x, y: p.y }; }), updated: s.updated, marks: JSON.parse(JSON.stringify(s.marks || [])), zones: JSON.parse(JSON.stringify(s.zones || [])), dark: !!s.dark, time: s.time || 'mittag', moon: s.moon || 'neu', weather: s.weather || 'klar', range: JSON.parse(JSON.stringify(s.range || {})), roof: s.roof ? Array.prototype.join.call(s.roof, '') : '',
@@ -137,7 +139,7 @@
   }
 
   function deserialize(d) {
-    var cols = clamp(+d.cols || 30, 5, 120), rows = clamp(+d.rows || 30, 5, 120);
+    var cols = clamp(+d.cols || 30, 5, MAXW), rows = clamp(+d.rows || 30, 5, MAXH);
     var s = newScene(d.name, cols, rows);
     s.id = d.id || s.id;
     s.m = +d.m > 0 ? +d.m : (+d.ft > 0 ? Math.round(+d.ft * 0.3 * 100) / 100 : 1.5); /* ältere Karten speicherten Fuß (5 ft = 1,5 m) */
@@ -156,7 +158,7 @@
     }
     s.objects = (d.objects || []).filter(function (o) {
       return o && o.x >= 0 && o.y >= 0 && o.x < cols && o.y < rows && OBJECTS.some(function (k) { return k.key === o.t; });
-    }).map(function (o) { return { x: o.x | 0, y: o.y | 0, t: o.t, r: (o.r | 0) & 3, z: sizeFor(o.t, o.z), w: isLong(o.t) ? clamp(o.w | 0 || 1, 1, 2) : 1, v: variantOf(o.t, o.v), up: o.t === 'bruecke' && !!o.up, to: (hasTarget(o.t) && typeof o.to === 'number' && o.to >= 0) ? o.to | 0 : null, closed: o.t === 'tuer' && !!o.closed, id: typeof o.id === 'string' ? o.id : undefined, burn: o.burn ? { r: o.burn.r === null || o.burn.r === undefined ? null : +o.burn.r, t: +o.burn.t || 0, f: typeof o.burn.f === 'string' ? o.burn.f : undefined } : undefined, speed: o.speed ? clamp(o.speed | 0, 1, 60) : undefined, known: o.known ? true : undefined, open: o.open ? true : undefined, under: o.under > 0 ? o.under | 0 : undefined }; });
+    }).map(function (o) { return { x: o.x | 0, y: o.y | 0, t: o.t, r: (o.r | 0) & 3, z: sizeFor(o.t, o.z), w: isLong(o.t) ? clamp(o.w | 0 || 1, 1, 2) : 1, v: variantOf(o.t, o.v), up: o.t === 'bruecke' && !!o.up, to: (hasTarget(o.t) && typeof o.to === 'number' && o.to >= 0) ? o.to | 0 : null, closed: o.t === 'tuer' && !!o.closed, id: typeof o.id === 'string' ? o.id : undefined, burn: o.burn ? { r: o.burn.r === null || o.burn.r === undefined ? null : +o.burn.r, t: +o.burn.t || 0, f: typeof o.burn.f === 'string' ? o.burn.f : undefined } : undefined, speed: o.speed ? clamp(o.speed | 0, 1, 60) : undefined, known: o.known ? true : undefined, open: o.open ? true : undefined, under: o.under > 0 ? o.under | 0 : undefined, tx: o.t === 'teleport' && typeof o.tx === 'number' ? clamp(o.tx | 0, 0, cols - 1) : undefined, ty: o.t === 'teleport' && typeof o.ty === 'number' ? clamp(o.ty | 0, 0, rows - 1) : undefined, n: o.t === 'teleport' && typeof o.n === 'string' ? o.n.slice(0, 40) : undefined }; });
     s.tokens = (d.tokens || []).map(function (t) {
       return {
         id: t.id || uid(), lv: t.lv | 0, kind: t.kind === 'enemy' ? 'enemy' : t.kind === 'npc' ? 'npc' : 'player', hidden: !!t.hidden, name: String(t.name || 'Figur'),
@@ -441,7 +443,7 @@
   }
 
   function resize(s, cols, rows) {
-    cols = clamp(Math.round(cols), 5, 120); rows = clamp(Math.round(rows), 5, 120);
+    cols = clamp(Math.round(cols), 5, MAXW); rows = clamp(Math.round(rows), 5, MAXH);
     if (s.levels) { var cur = s.lv; for (var li = 0; li < s.levels.length; li++) { switchLevel(s, li); resizeOne(s, cols, rows); } switchLevel(s, cur); return; }
     resizeOne(s, cols, rows);
   }
@@ -478,11 +480,11 @@
     for (var i = 0; i < s.starts.length; i++) if (s.starts[i].x === x && s.starts[i].y === y) { s.starts.splice(i, 1); return false; }
     s.starts.push({ x: x, y: y }); return true;
   }
-  function findSpot(s, x, y, size, ignoreId) {
+  function findSpot(s, x, y, size, ignoreId, ok) {
     for (var r = 0; r < 12; r++) for (var dy = -r; dy <= r; dy++) for (var dx = -r; dx <= r; dx++) {
       if (r && Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
       var px = x + dx, py = y + dy;
-      if (inBounds(s, px, py) && inBounds(s, px + size - 1, py + size - 1) && canStandStatic(s, px, py, size) && !livingOverlap(s, px, py, size, ignoreId)) return { x: px, y: py };
+      if (inBounds(s, px, py) && inBounds(s, px + size - 1, py + size - 1) && canStandStatic(s, px, py, size) && !livingOverlap(s, px, py, size, ignoreId) && (!ok || ok(px, py))) return { x: px, y: py };
     }
     return null;
   }
@@ -1157,6 +1159,19 @@
     return null;
   }
   /* Figuren nehmen die Treppe: Ebene wechseln und auf die Gegentreppe (oder dasselbe Feld) setzen */
+  /* Teleportfeld mit Ziel unter der Figur bzw. erstes auf dem Weg */
+  function teleportAt(s, x, y) { var i = objectIndexAt(s, x, y), o = i >= 0 ? s.objects[i] : null; return o && o.t === 'teleport' && typeof o.tx === 'number' ? o : null; }
+  function teleportUnder(s, t) { for (var j = 0; j < t.size; j++) for (var i = 0; i < t.size; i++) { var o = teleportAt(s, t.x + i, t.y + j); if (o) return o; } return null; }
+  function teleportOnPath(s, path) { for (var i = 0; i < path.length; i++) if (teleportAt(s, path[i][0], path[i][1])) return i; return -1; }
+  /* Figuren auf freie Felder rund um das Ziel setzen (nie auf ein Teleportfeld) */
+  function teleport(s, toks, o) {
+    toks.forEach(function (t) {
+      /* Liegt das Ziel an Land, landet niemand im Wasser */
+      var wet = terrainAt(s, o.tx, o.ty) === 4, spot = (!wet && findSpot(s, o.tx, o.ty, t.size, t.id, function (x, y) { return terrainAt(s, x, y) !== 4; })) || findSpot(s, o.tx, o.ty, t.size, t.id);
+      if (spot) { t.x = spot.x; t.y = spot.y; } else { t.x = o.tx; t.y = o.ty; }
+      delete t.veh;
+    });
+  }
   function takeStairs(s, toks, o) {
     var from = s.lv, to = o.to;
     toks.forEach(function (t) { t.lv = to; });
@@ -1172,7 +1187,7 @@
   var api = {
     CELL: CELL, TERRAIN: TERRAIN, WALL: WALL, CLIFF: CLIFF, OBJECTS: OBJECTS, CONDITIONS: CONDITIONS, TOKEN_COLORS: TOKEN_COLORS,
     uid: uid, clamp: clamp, newScene: newScene, serialize: serialize, deserialize: deserialize,
-    switchLevel: switchLevel, addLevel: addLevel, removeLevel: removeLevel, stairsUnder: stairsUnder, takeStairs: takeStairs, hasTarget: hasTarget, pitUnder: pitUnder, fallThrough: fallThrough,
+    switchLevel: switchLevel, addLevel: addLevel, removeLevel: removeLevel, stairsUnder: stairsUnder, takeStairs: takeStairs, teleportUnder: teleportUnder, teleportOnPath: teleportOnPath, teleport: teleport, hasTarget: hasTarget, pitUnder: pitUnder, fallThrough: fallThrough,
     appendInit: appendInit, SLOW: SLOW, BRIDGES: BRIDGES, isSquare: isSquare, moveMult: moveMult, bridgeAt: bridgeAt, toggleBridge: toggleBridge, meleeDistance: meleeDistance, RANGED: RANGED, rangedOf: rangedOf, rangedCheck: rangedCheck, rangedZone: rangedZone, setSight: setSight, WEAPONS: WEAPONS, weaponOf: weaponOf, reachOf: reachOf, TIMES: TIMES, WEATHER: WEATHER, timeDef: timeDef, weatherDef: weatherDef, outLight: outLight, isNight: isNight, isIndoor: isIndoor, weatherRange: weatherRange, roofToggle: roofToggle, roofAll: roofAll, douse: douse, flameOut: flameOut, LIGHTS: LIGHTS, lightMap: lightMap, fogCells: fogCells, isSecret: isSecret, secretAt: secretAt, toggleSecret: toggleSecret, trapOnPath: trapOnPath, endZone: endZone, addZone: addZone, pruneZones: pruneZones, provokes: provokes, cover: cover, reachCells: reachCells, inReach: inReach, reachZone: reachZone, isBrittle: isBrittle, isThin: isThin, thinInfo: thinInfo, CATS: CATS, STATUES: STATUES, fellTree: fellTree, updateSight: updateSight, fogArr: fogArr,
     idx: idx, inBounds: inBounds, terrainAt: terrainAt, isWall: isWall, doorAt: doorAt, diagFloor: diagFloor, isDiag: isDiag, wallT: wallT, fp: fp, windowDir: windowDir, toggleDoor: toggleDoor, DIAG0: DIAG0,
     setObject: setObject, removeObject: removeObject, objectIndexAt: objectIndexAt, setTerrain: setTerrain,
@@ -1183,7 +1198,7 @@
     fogSet: fogSet, fogRect: fogRect, fogAll: fogAll, fogRevealed: fogRevealed, tokenVisible: tokenVisible,
     areaSpec: areaSpec, pointInArea: pointInArea, areaHits: areaHits, areaPoints: areaPoints,
     areaCells: areaCells, applySpell: applySpell, fightList: fightList, fightOf: fightOf, joinFight: joinFight, leaveFight: leaveFight, setMembers: setMembers, eligible: eligible, tickMarks: tickMarks, burning: burning, clearMarks: clearMarks, BURN_ROUNDS: BURN_ROUNDS,
-    VEHICLES: VEHICLES, isVehicle: isVehicle, vehicleById: vehicleById, vehicleToken: vehicleToken, vehicleFits: vehicleFits, ridersOf: ridersOf, vehiclesNear: vehiclesNear, seat: seat, board: board, leave: leave, syncRiders: syncRiders,
+    MAXW: MAXW, MAXH: MAXH, VEHICLES: VEHICLES, isVehicle: isVehicle, vehicleById: vehicleById, vehicleToken: vehicleToken, vehicleFits: vehicleFits, ridersOf: ridersOf, vehiclesNear: vehiclesNear, seat: seat, board: board, leave: leave, syncRiders: syncRiders,
     distance: distance, rollInit: rollInit, initOrder: initOrder, startCombat: startCombat, endCombat: endCombat, resetCombat: resetCombat, nextTurn: nextTurn
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.RFModel = api;
