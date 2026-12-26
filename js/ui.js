@@ -376,8 +376,8 @@
   }
   function chipCanvas(drawFn) { var c = document.createElement('canvas'); c.width = c.height = 96; c.className = 'chipcv'; drawFn(c.getContext('2d'), 96); return c; }
   function renderPalette() {
-    var p = $('palette'), oldBox = p.querySelector('.chips'), keepX = oldBox ? oldBox.scrollLeft : 0, t = S.tool, listKey = t + '|' + S.objCat + '|' + S.terrCat; p.innerHTML = '';
-    if (renderPalette.key === listKey && keepX) setTimeout(function () { var b = p.querySelector('.chips'); if (b) b.scrollLeft = keepX; }, 0); /* Liste bleibt beim Antippen stehen */
+    var p = $('palette'), oldBox = p.querySelector('.chips'), keepX = oldBox ? oldBox.scrollLeft : 0, keepP = p.scrollLeft, t = S.tool, listKey = t + '|' + S.objCat + '|' + S.terrCat; p.innerHTML = '';
+    if (renderPalette.key === listKey && (keepX || keepP)) setTimeout(function () { var b = p.querySelector('.chips'); if (b) b.scrollLeft = keepX; p.scrollLeft = keepP; }, 0); /* Liste bleibt beim Antippen stehen */
     renderPalette.key = listKey;
     function terrainChips() {
       var box = h('div', { class: 'chips' });
