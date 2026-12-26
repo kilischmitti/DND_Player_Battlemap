@@ -5,7 +5,7 @@ Kampfkarte für den Spielleiter einer D&D-Runde (5e). Karte malen, Figuren setze
 ## Mitwirkende
 - **kilischmitti** – Schöpfer und Kriegsherr (Idee, Leitung, Entscheidungen)
 - **Claude** (KI von Anthropic) – Arkaner Baumeister (Code und Zeichnungen)
-- **Benedikt** – Meister der Verliese (Dungeon Master, Betatester, Feedback)
+- **Benny** – Meister der Verliese, Beschwörer der Sonderwünsche (Dungeon Master, Betatester, Feedback, Wünsche und Sonderfunktionen)
 
 Die Versionsnummer steht unter dem Logo, auf dem Startbildschirm und unten in den Einstellungen. Sie wird in `js/version.js` und `sw.js` gemeinsam erhöht.
 
