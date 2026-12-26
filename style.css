@@ -355,3 +355,10 @@ input.num { width: 56px; text-align: center; padding: 0 4px; min-height: 40px; f
 @media (max-width: 1000px) { .figs-open #palette { display: none; } }
 .slot { position: relative; } .cnt { position: absolute; right: 3px; top: 3px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: var(--brass); color: #1c1409; font: 700 13px/22px sans-serif; text-align: center; }
 .figs-open #krVer { display: none; }
+/* Merkmale der Objekte in der Palette */
+.chip { position: relative; }
+.fb-l, .fb-r { position: absolute; top: 4px; display: flex; flex-direction: column; gap: 2px; pointer-events: none; } .fb-l { left: 3px; } .fb-r { right: 3px; }
+.fbadge { display: inline-grid; place-items: center; flex: none; width: 19px; height: 19px; border-radius: 6px; border: 1px solid #0008; color: #15110a; font: 700 12px/1 sans-serif; } .fbadge svg { width: 14px; height: 14px; stroke-width: 2.4; }
+.f-level { background: #c3a0f5; } .f-tap { background: #f0c365; } .f-drive { background: #7fcf9b; } .f-light { background: #ffe36b; } .f-trap { background: #f08377; } .f-secret { background: #d5dbe8; } .f-cover { background: #9db4d8; } .f-var, .f-size { background: #1c2338; color: #fff; border-color: #ffffff70; }
+.objinfo { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 15px; color: var(--muted); min-height: 24px; } .objinfo b { color: var(--text); } .objinfo span { display: inline-flex; align-items: center; gap: 6px; }
+.chip[data-obj] { width: 94px; }

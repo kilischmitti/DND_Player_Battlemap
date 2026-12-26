@@ -1149,6 +1149,25 @@
 
   /* ---------- Deckung: Linien von der besten Ecke des Angreifers zu den vier Ecken des Ziels ---------- */
   var COVER_OBJ = ['saeule', 'baum', 'tanne', 'fels', 'statue', 'kisten', 'fass', 'tisch', 'regal', 'schrank', 'ruine', 'zaun', 'holzstapel', 'heuballen', 'altar', 'marktstand', 'kutsche', 'karren', 'brunnen', 'truhe', 'thron', 'saecke', 'bett'];
+  /* Was ein Objekt kann, für die Symbole in der Palette: [Zeichen, Text]. Aus denselben Listen wie die Funktionen selbst. */
+  function objFeatures(t, v) {
+    var out = [], num = function (n) { return String(n).replace('.', ','); };
+    if (t === 'teleport') out.push(['level', 'Bringt Figuren an einen anderen Ort']);
+    if (t === 'treppe') out.push(['level', 'Führt auf eine andere Ebene']);
+    if (t === 'geheimtuer') out.push(['level', 'Kann auf eine andere Ebene führen']);
+    if (t === 'falle') out.push(['trap', 'Stoppt Spieler, die darauf laufen'], ['level', 'Kann als Falltür auf eine andere Ebene führen']);
+    if (t === 'falle' || t === 'geheimtuer') out.push(['secret', 'Für Spieler verborgen, bis du sie aufdeckst']);
+    if (t === 'teleport' && v === 'verborgen') out.push(['secret', 'Für Spieler verborgen']);
+    if (VEHICLES[t]) out.push(['drive', 'Fährt mit Figuren, ' + VEHICLES[t].rule]);
+    if (t === 'tuer') out.push(['tap', 'Antippen öffnet und schließt']);
+    if (t === 'bruecke') out.push(['tap', v === 'haenge' ? 'Antippen kappt sie' : 'Antippen lässt sie erscheinen']);
+    if (t === 'baum' || t === 'tanne') out.push(['tap', 'Antippen: als Brücke fällen']);
+    var l = lampOf({ t: t, v: v }); if (l) out.push(['light', 'Leuchtet ' + num(l[0]) + ' m hell und ' + num(l[1]) + ' m dämmrig']);
+    if (COVER_OBJ.indexOf(t) >= 0) out.push(['cover', 'Gibt Deckung']);
+    return out;
+  }
+  /* Einstellbare Größe: Text oder null */
+  function objSizes(t) { return t === 'boot' ? 'Größe 1 bis 6' : isSquare(t) ? 'Größe 1 bis 4' : t === 'treppe' ? 'Länge 1 bis 4, Breite 1 bis 2' : t === 'bruecke' ? 'Länge 1 bis 8, Breite 1 bis 2' : null; }
   function cover(s, a, b) {
     function inside(t, x, y) { return x >= t.x && y >= t.y && x < t.x + t.size && y < t.y + t.size; }
     function blocked(x0, y0, x1, y1) {
@@ -1268,7 +1287,7 @@
     CELL: CELL, TERRAIN: TERRAIN, WALL: WALL, CLIFF: CLIFF, OBJECTS: OBJECTS, CONDITIONS: CONDITIONS, TOKEN_COLORS: TOKEN_COLORS,
     uid: uid, clamp: clamp, newScene: newScene, serialize: serialize, deserialize: deserialize,
     switchLevel: switchLevel, addLevel: addLevel, removeLevel: removeLevel, stairsUnder: stairsUnder, takeStairs: takeStairs, teleportUnder: teleportUnder, teleportOnPath: teleportOnPath, teleport: teleport, hasTarget: hasTarget, pitUnder: pitUnder, fallThrough: fallThrough,
-    appendInit: appendInit, SLOW: SLOW, BRIDGES: BRIDGES, isSquare: isSquare, moveMult: moveMult, bridgeAt: bridgeAt, toggleBridge: toggleBridge, meleeDistance: meleeDistance, RANGED: RANGED, rangedOf: rangedOf, rangedCheck: rangedCheck, rangedZone: rangedZone, setSight: setSight, WEAPONS: WEAPONS, weaponOf: weaponOf, reachOf: reachOf, TIMES: TIMES, WEATHER: WEATHER, timeDef: timeDef, weatherDef: weatherDef, outLight: outLight, isNight: isNight, isIndoor: isIndoor, weatherRange: weatherRange, roofToggle: roofToggle, roofAll: roofAll, douse: douse, flameOut: flameOut, LIGHTS: LIGHTS, lampOf: lampOf, baseT: baseT, TCATS: TCATS, VARIANTS: VARIANTS, lightMap: lightMap, fogCells: fogCells, isSecret: isSecret, secretAt: secretAt, toggleSecret: toggleSecret, trapOnPath: trapOnPath, endZone: endZone, addZone: addZone, pruneZones: pruneZones, provokes: provokes, cover: cover, reachCells: reachCells, inReach: inReach, reachZone: reachZone, isBrittle: isBrittle, isThin: isThin, thinInfo: thinInfo, CATS: CATS, STATUES: STATUES, fellTree: fellTree, updateSight: updateSight, fogArr: fogArr,
+    objFeatures: objFeatures, objSizes: objSizes, appendInit: appendInit, SLOW: SLOW, BRIDGES: BRIDGES, isSquare: isSquare, moveMult: moveMult, bridgeAt: bridgeAt, toggleBridge: toggleBridge, meleeDistance: meleeDistance, RANGED: RANGED, rangedOf: rangedOf, rangedCheck: rangedCheck, rangedZone: rangedZone, setSight: setSight, WEAPONS: WEAPONS, weaponOf: weaponOf, reachOf: reachOf, TIMES: TIMES, WEATHER: WEATHER, timeDef: timeDef, weatherDef: weatherDef, outLight: outLight, isNight: isNight, isIndoor: isIndoor, weatherRange: weatherRange, roofToggle: roofToggle, roofAll: roofAll, douse: douse, flameOut: flameOut, LIGHTS: LIGHTS, lampOf: lampOf, baseT: baseT, TCATS: TCATS, VARIANTS: VARIANTS, lightMap: lightMap, fogCells: fogCells, isSecret: isSecret, secretAt: secretAt, toggleSecret: toggleSecret, trapOnPath: trapOnPath, endZone: endZone, addZone: addZone, pruneZones: pruneZones, provokes: provokes, cover: cover, reachCells: reachCells, inReach: inReach, reachZone: reachZone, isBrittle: isBrittle, isThin: isThin, thinInfo: thinInfo, CATS: CATS, STATUES: STATUES, fellTree: fellTree, updateSight: updateSight, fogArr: fogArr,
     idx: idx, inBounds: inBounds, terrainAt: terrainAt, isWall: isWall, doorAt: doorAt, diagFloor: diagFloor, isDiag: isDiag, wallT: wallT, fp: fp, windowDir: windowDir, wallLook: wallLook, toggleDoor: toggleDoor, DIAG0: DIAG0,
     setObject: setObject, removeObject: removeObject, objectIndexAt: objectIndexAt, setTerrain: setTerrain,
     floodFill: floodFill, fillRect: fillRect, resize: resize,

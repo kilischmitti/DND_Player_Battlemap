@@ -120,6 +120,7 @@ Boot, Schlitten und Kutsche (Objekte unter „Lager und Wege“) lassen sich im 
 - Gelände ist in **Böden, Wände, Natur, Wege und Wasser** sortiert. Neue Beläge sind nur Optik: Holzarten zählen als Holz, Steinböden als Stein, alle Mauern als Wand, tiefes Wasser als Wasser, Laubboden als Erde.
 - **Rechteck mit Wandrand:** daneben die Art der Wand wählen.
 - **Art:** Boote, Wagen, Schlitten, Möbel, Bäume, Felsen und mehr gibt es in mehreren Arten. Vorhandene Objekte im Bauen-Modus mit der Hand antippen, um Art und Richtung zu ändern.
+- **Symbole an den Objekten:** links die Funktion (Ebene oder Ort wechseln, antippbar, Fahrzeug, Licht, Falle, verborgen, Deckung), rechts die Zahl der Arten und ein Pfeil für einstellbare Größe. Zum gewählten Objekt steht alles ausgeschrieben darüber.
 - Karten mit neuen Belägen brauchen auf allen Geräten Version 61 oder neuer.
 
 ## Spuren von Zaubern

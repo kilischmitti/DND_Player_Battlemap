@@ -32,6 +32,7 @@
     brush: 'M4 20l1-4L16.5 4.5a2.1 2.1 0 013 3L8 19z M14.5 6.5l3 3', fill: 'M6 10l6-6 7 7-6 6a2 2 0 01-2.8 0L6 12.8a2 2 0 010-2.8z M5 20h5 M19 14c1 1.4 1.6 2.4 1.6 3.4a1.6 1.6 0 01-3.2 0c0-1 .6-2 1.6-3.4z',
     eraser: 'M5 16l8-9 6 6-6 7H8z M6 20h14 M9 11l6 6', rect: 'M4 6h16v12H4z M4 6l3 3 M20 6l-3 3', object: 'M12 3l8 4.5v9L12 21l-8-4.5v-9z M12 12l8-4.5 M12 12v9 M12 12L4 7.5',
     token: 'M12 3.5a3.2 3.2 0 100 6.4 3.2 3.2 0 000-6.4z M5.5 20.5c0-4.2 2.7-6.6 6.5-6.6s6.5 2.4 6.5 6.6z',
+    f_level: 'M4 20h5v-5h5v-5h5V5 M15 5h4v4', f_trap: 'M12 4l9 16H3z M12 10v4.5 M12 17.3v.2', f_secret: 'M3 3l18 18 M10 6a9 9 0 0112 6 13 13 0 01-2.5 3.6 M6 7.8A13 13 0 002 12s4 6.5 10 6.5c1.4 0 2.7-.3 3.8-.8', f_drive: 'M12 4a8 8 0 100 16 8 8 0 000-16z M12 10a2 2 0 100 4 2 2 0 000-4z M12 4v6 M12 14v6 M4 12h6 M14 12h6', f_tap: 'M9 12V5.5a2 2 0 014 0V12 M13 11l5 1.5c1.5.5 2 1.5 1.7 3L19 20H10l-4.5-5c-1.200-1.500.8-3 2-2L9 14.500', f_light: 'M12 3c1 4 5 5.500 5 10a5 5 0 01-10 0c0-2.500 1.500-3.500 2-5.500 1 .8 1.500 1.500 2 2.500 1-2 1.500-4 1-7z', f_cover: 'M12 3l7.500 3v5.500c0 4.500-3 7.500-7.500 9.500-4.500-2-7.500-5-7.500-9.500V6z', f_size: 'M5 19L19 5 M12 5h7v7 M5 12v7h7',
     hand: 'M8 13V6.5a1.5 1.5 0 013 0V12 M11 11.5V4.5a1.5 1.5 0 013 0V12 M14 12V6a1.5 1.5 0 013 0v7.5c0 4-2.2 7-6.2 7-3 0-4.4-1.6-6-4.4l-1.8-3.2a1.5 1.5 0 012.6-1.5L8 14',
     undo: 'M9 14L4 9l5-5 M4 9h10.5a5.5 5.5 0 010 11H9', redo: 'M15 14l5-5-5-5 M20 9H9.5a5.5 5.5 0 000 11H15',
     gear: 'M12 15a3 3 0 100-6 3 3 0 000 6z M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z',
@@ -359,10 +360,25 @@
       S.view.z = z; S.view.x = x0 + (x1 - x0) * e - mx / z; S.view.y = y0 + (y1 - y0) * e - my / z;
     });
   }
+  /* Welche Art eines Objekts gerade gewählt ist, und seine Merkmale als Symbole */
+  function objVarOf(k) { return k === 'bruecke' ? S.brVar : S.varSel[k] || (M.VARIANTS[k] ? M.VARIANTS[k][0].key : undefined); }
+  function objKinds(k) { return (k === 'bruecke' ? M.BRIDGES : M.VARIANTS[k] || []).length; }
+  function badge(k, extra) { return h('i', { class: 'fbadge f-' + k }, icon('f_' + k, 14), extra || null); }
+  function objBadges(k) {
+    var n = objKinds(k), z = M.objSizes(k);
+    return [h('span', { class: 'fb-l', 'aria-hidden': 'true' }, M.objFeatures(k, objVarOf(k)).map(function (f) { return badge(f[0]); })),
+      h('span', { class: 'fb-r', 'aria-hidden': 'true' }, n > 1 ? h('i', { class: 'fbadge f-var' }, String(n)) : null, z ? badge('size') : null)];
+  }
+  function objInfo(k) {
+    var n = objKinds(k), z = M.objSizes(k), items = M.objFeatures(k, objVarOf(k)).map(function (f) { return h('span', null, badge(f[0]), f[1]); });
+    if (n > 1) items.push(h('span', null, h('i', { class: 'fbadge f-var' }, String(n)), n + ' Arten')); if (z) items.push(h('span', null, badge('size'), z));
+    return h('div', { class: 'objinfo', id: 'objInfo' }, h('b', null, M.OBJECTS.filter(function (o) { return o.key === k; })[0].name + ':'), items.length ? items : h('span', null, 'nur Dekoration'));
+  }
   function chipCanvas(drawFn) { var c = document.createElement('canvas'); c.width = c.height = 96; c.className = 'chipcv'; drawFn(c.getContext('2d'), 96); return c; }
   function renderPalette() {
-    var p = $('palette'); p.innerHTML = '';
-    var t = S.tool;
+    var p = $('palette'), oldBox = p.querySelector('.chips'), keepX = oldBox ? oldBox.scrollLeft : 0, t = S.tool, listKey = t + '|' + S.objCat + '|' + S.terrCat; p.innerHTML = '';
+    if (renderPalette.key === listKey && keepX) setTimeout(function () { var b = p.querySelector('.chips'); if (b) b.scrollLeft = keepX; }, 0); /* Liste bleibt beim Antippen stehen */
+    renderPalette.key = listKey;
     function terrainChips() {
       var box = h('div', { class: 'chips' });
       var tc = M.TCATS.filter(function (c) { return c.key === S.terrCat; })[0] || M.TCATS[0];
@@ -388,7 +404,7 @@
       var cat = M.CATS.filter(function (c) { return c.key === S.objCat; })[0] || M.CATS[0];
       cat.objs.map(function (k) { return M.OBJECTS.filter(function (o) { return o.key === k; })[0]; }).forEach(function (o) {
         var c2 = chipCanvas(function (gx, n) { gx.save(); gx.translate(n / 2, n / 2); gx.scale(n * .86, n * .86); R.drawObject(gx, o.key, 0, S.varSel[o.key]); gx.restore(); });
-        box.appendChild(h('button', { class: 'chip', 'data-obj': o.key, 'aria-pressed': String(S.objType === o.key), onclick: function () { if (S.objType !== o.key) S.objTo = null; S.objType = o.key; if (['kutsche', 'zelt', 'marktstand', 'ruine', 'boot', 'schlitten', 'karren'].indexOf(o.key) >= 0 && S.objSize < 2) S.objSize = 2; renderPalette(); } }, c2, h('span', null, o.name)));
+        box.appendChild(h('button', { class: 'chip', 'data-obj': o.key, 'aria-pressed': String(S.objType === o.key), onclick: function () { if (S.objType !== o.key) S.objTo = null; S.objType = o.key; if (['kutsche', 'zelt', 'marktstand', 'ruine', 'boot', 'schlitten', 'karren'].indexOf(o.key) >= 0 && S.objSize < 2) S.objSize = 2; renderPalette(); } }, c2, objBadges(o.key), h('span', null, o.name)));
       });
       p.appendChild(h('div', { class: 'row objrow' }, h('button', { class: 'btn', id: 'rotBtn', onclick: function () { S.objRot = (S.objRot + 1) & 3; renderPalette(); } }, icon('rotate', 20), 'Drehen ' + (S.objRot * 90) + '°'),
         h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Bereich'), seg(M.CATS.map(function (c) { return { v: c.key, l: c.name }; }), cat.key, function (v) { S.objCat = v; S.objTo = null; S.objType = M.CATS.filter(function (c) { return c.key === v; })[0].objs[0]; S.objSize = 1; renderPalette(); })),
@@ -399,7 +415,7 @@
         S.objType === 'bruecke' ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Art'), seg(M.BRIDGES.map(function (b) { return { v: b.key, l: b.name }; }), S.brVar, function (v) { S.brVar = v; renderPalette(); })) : null,
         S.objType === 'bruecke' ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Länge'), seg([1, 2, 3, 4, 5, 6, 8].map(function (n) { return { v: n, l: String(n) }; }), S.objSize, function (v) { S.objSize = v; renderPalette(); })) : null,
         S.objType === 'bruecke' ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Breite'), seg([{ v: 1, l: '1' }, { v: 2, l: '2' }], S.objW, function (v) { S.objW = v; renderPalette(); })) : null,
-        M.isSquare(S.objType) ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Größe in Feldern'), seg((S.objType === 'boot' ? [1, 2, 3, 4, 5, 6] : [1, 2, 3, 4]).map(function (n) { return { v: n, l: String(n) }; }), S.objSize, function (v) { S.objSize = v; renderPalette(); })) : null, box));
+        M.isSquare(S.objType) ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Größe in Feldern'), seg((S.objType === 'boot' ? [1, 2, 3, 4, 5, 6] : [1, 2, 3, 4]).map(function (n) { return { v: n, l: String(n) }; }), S.objSize, function (v) { S.objSize = v; renderPalette(); })) : null, objInfo(S.objType), box));
     } else if (t === 'token') {
       var cols = M.TOKEN_COLORS[S.tokKind], sw = h('div', { class: 'swatches' });
       var cur = S.tokColor && cols.indexOf(S.tokColor) >= 0 ? S.tokColor : null;
