@@ -60,8 +60,8 @@
   function warm(T, cols, rows, spriteFor) {
     if (T === warmT) return; warmT = T; warmI = 0; clearTimeout(timer);
     (function step() {
-      var t0 = performance.now(), key, x, y, end = cols * rows;
-      while (warmI < end && performance.now() - t0 < 12) {
+      var t0 = performance.now(), key, x, y, end = cols * rows, soft = !!document.getElementById('welcome'); /* hinter dem Startbild in kleinen Häppchen */
+      while (warmI < end && performance.now() - t0 < (soft ? 4 : 12)) {
         x = warmI % cols; y = Math.floor(warmI / cols); warmI++;
         key = around(T, cols, rows, x, y);
         if (key && !SMALL.at.has(key)) {
@@ -69,7 +69,7 @@
           make(SMALL, key, NB.slice(), x, y, spriteFor);
         }
       }
-      if (warmI < end) timer = setTimeout(step, 4);
+      if (warmI < end) timer = setTimeout(step, soft ? 10 : 4);
     })();
   }
   var WU = new Float64Array(81), WV = new Float64Array(81);

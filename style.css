@@ -281,8 +281,8 @@ input.num { width: 56px; text-align: center; padding: 0 4px; min-height: 40px; f
 #welcome::before { content: ''; position: absolute; inset: 14px; border: 2px solid var(--brass-dim); border-radius: 18px; box-shadow: inset 0 0 0 5px #0b0e17, inset 0 0 0 6px var(--brass-dim); pointer-events: none; opacity: .8; }
 #welcome.gone { opacity: 0; transform: scale(1.04); pointer-events: none; }
 #welcome p { margin: 0; }
-#welcome h1 { margin: 0; font-size: clamp(52px, 11vw, 120px); line-height: 1.05; font-variant: small-caps; letter-spacing: .06em; color: var(--brass); text-shadow: 0 3px 0 #4a3718, 0 0 34px rgba(230,160,60,.45); }
-.wel-pre { font-size: clamp(16px, 2.6vw, 24px); letter-spacing: .3em; text-transform: uppercase; color: var(--muted); }
+#welcome h1 { margin: 0; font-size: clamp(52px, 11vw, 120px); line-height: 1.05; font-variant: small-caps; letter-spacing: .06em; padding-left: .06em; color: var(--brass); text-shadow: 0 3px 0 #4a3718, 0 0 34px rgba(230,160,60,.45); }
+.wel-pre { font-size: clamp(16px, 2.6vw, 24px); letter-spacing: .3em; padding-left: .3em; text-transform: uppercase; color: var(--muted); }
 .wel-sub { font-size: clamp(17px, 2.4vw, 23px); font-style: italic; }
 #welCv { width: 100%; max-width: 900px; height: min(46vh, 400px); }
 #welGo { position: relative; min-height: 60px; padding: 12px 34px; font-size: 22px; font-weight: 700; color: #2c2319; background: linear-gradient(#e6c276, #c2974c); border: 2px solid #f1d9a0; border-radius: 14px; box-shadow: 0 6px 22px rgba(0,0,0,.45); }
@@ -317,9 +317,9 @@ input.num { width: 56px; text-align: center; padding: 0 4px; min-height: 40px; f
 .fightsel .btn[aria-pressed="true"] { border-color: #ffcf4d; box-shadow: inset 0 0 0 2px #ffcf4d; }
 
 /* Version und Mitwirkende */
-#welInfo { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 30px; margin-top: 12px; font-size: 14px; color: #cfc6ae; }
+#welInfo { display: grid; grid-template-columns: repeat(3, minmax(0, 200px)); justify-content: center; gap: 6px 16px; margin-top: 12px; font-size: 14px; color: #cfc6ae; }
 #welInfo span { white-space: pre-line; } #welInfo div { display: flex; flex-direction: column; } #welInfo b { color: var(--brass); font-size: 16px; }
-#welInfo .wel-ver { flex-basis: 100%; font-size: 14px; opacity: .85; }
+#welInfo .wel-ver { grid-column: 1 / -1; font-size: 14px; opacity: .85; }
 .about p { margin: 0 0 8px; } .about b { color: var(--brass); } .about small { display: block; opacity: .75; font-size: 13px; }
 /* 26px sind auf dem iPad 5 mm */
 .kr-ver { position: absolute; right: max(26px, env(safe-area-inset-right)); bottom: max(26px, env(safe-area-inset-bottom)); z-index: 45; font-size: 12px; line-height: 14px; color: #efe6cf; opacity: .75; text-shadow: 0 0 3px #000, 0 1px 2px #000; pointer-events: none; }

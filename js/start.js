@@ -19,7 +19,7 @@
     var r = cv.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1), W = r.width, H = r.height;
     if (cv.width !== Math.round(W * d) || cv.height !== Math.round(H * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); }
     g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H);
-    var u = Math.min(W / 6.6, H / 2.5), cx = W / 2, floor = H - u * .34, fl = calm ? 1 : .94 + .06 * Math.sin(t / 130) + .03 * Math.sin(t / 47);
+    var u = Math.min(W / 6.6, H / 3.05), cx = W / 2, floor = H - u * .34, fl = calm ? 1 : .94 + .06 * Math.sin(t / 130) + .03 * Math.sin(t / 47);
     var glow = g.createRadialGradient(cx, floor - u * .5, 0, cx, floor - u * .5, u * 3.3 * fl);
     glow.addColorStop(0, 'rgba(255,170,70,.42)'); glow.addColorStop(.5, 'rgba(200,100,40,.14)'); glow.addColorStop(1, 'rgba(200,100,40,0)');
     g.fillStyle = glow; g.fillRect(0, 0, W, H);
@@ -41,7 +41,7 @@
     if (e) { e.preventDefault(); e.stopPropagation(); }
     if (closed) return; closed = true; cancelAnimationFrame(raf);
     document.removeEventListener('keydown', close, true);
-    box.classList.add('gone'); setTimeout(function () { box.remove(); }, 450);
+    box.classList.add('gone'); window.dispatchEvent(new Event('kr-start')); setTimeout(function () { box.remove(); }, 450);
   }
   box.addEventListener('click', close); document.addEventListener('keydown', close, true);
   if (calm) window.addEventListener('resize', function () { if (!closed) draw(0); });

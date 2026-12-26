@@ -198,8 +198,12 @@
     S.effects.push(e);
     return anim(dur, function (p) { e.p = p; }).then(function () { var i = S.effects.indexOf(e); if (i >= 0) S.effects.splice(i, 1); });
   }
+  /* Solange das Startbild die Karte verdeckt, reicht ein einziges Bild dahinter; sonst ruckelt die Startanimation bei großen Karten */
+  function covered() { var w = $('welcome'); return !!w && !w.classList.contains('gone'); }
+  var behind = false;
   function frame() {
     raf = 0;
+    if (covered()) { if (behind || !S.scene) return; behind = true; } else behind = false;
     var now = performance.now(), keep = [], cur = S.anims;
     S.anims = []; /* Animationen, die während des Durchlaufs neu starten, landen in der neuen Liste */
     cur.forEach(function (a) {
@@ -2441,6 +2445,7 @@
     document.addEventListener('pointerdown', function (e) { if (S.menuTok && !e.target.closest('#menu') && e.target.id !== 'cv') closeMenu(); });
     $('presExit').addEventListener('click', exitPlayerView);
     window.addEventListener('resize', function () { resize(); });
+    window.addEventListener('kr-start', invalidate);
     window.addEventListener('pagehide', saveNow);
     document.addEventListener('visibilitychange', function () { if (document.hidden) saveNow(); });
     if (window.ResizeObserver) new ResizeObserver(function () { resize(); }).observe(stage);
