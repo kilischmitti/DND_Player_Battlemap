@@ -34,7 +34,7 @@
   }
   /* Gerechnet wird jeder Übergang nur einmal. Fehlt die große Fassung noch, steht solange die kleine da. */
   var tick = 0, spent = 0, big = true, api, NB = new Array(9);
-  function begin(scale) { tick++; spent = 0; big = scale > .5; api.pending = false; }
+  function begin(scale) { tick++; spent = 0; big = scale > .5 && !api.quick; /* quick: im Flug reicht die kleine Fassung */ api.pending = false; }
   function around(T, cols, rows, x, y) {
     var t = T[y * cols + x], mixed = false, q = 0, i, j, n; if (!SOFT[t]) return null;
     for (j = -1; j <= 1; j++) for (i = -1; i <= 1; i++) {

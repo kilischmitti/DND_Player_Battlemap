@@ -128,7 +128,8 @@ Feuer brennt auf Holz, Gras, Wald und an brennbaren Objekten, geht nach 3 Kampfr
 
 ## Figuren
 
-- **Auswahl mit Bildern:** Knopf „Bilder“ neben der Figurenliste, nach Bereichen sortiert und mit Suche. Über 250 Figuren, darunter Schwärme, Untote, Drachen, Riesen, Feen, Konstrukte und Tiere. In Bauen → Figuren lässt sich das Aussehen vor dem Setzen wählen.
+- **Figuren-Inventar:** Feld „Figur“ antippen (beim Bearbeiten, in Bauen → Figuren und beim Hinzufügen im Kampf). Alle Figuren sind mit Bild nach Bereichen geordnet, Reiter springen zum Bereich, dazu gibt es eine Suche. Bei den Klassen zuerst das Volk, dann die Klasse antippen. „Automatisch nach Name“ wählt die Figur passend zum Namen. Die kleine Zahl zeigt, wie oft eine Figur schon auf der Karte steht.
+- **Übersicht (Bauen):** Zeigt alle gesetzten Figuren aller Ebenen mit Bild, Anzahl je Art und Suche. Zeile antippen bearbeitet, die Positionstaste fliegt zur Figur.
 - **Breite Türen:** Mehrere Türfelder nebeneinander werden als Falttür gezeichnet.
 
 Jede Figur ist eine selbst gezeichnete Spielfigur im Stil der Objekte (12 Klassen, Völker und Leute, Monster, Tiere) auf einem Sockel. Sockel und Rand: Spieler grün und rund, NPC blau als Raute, Gegner rot und eckig. Auswahl über „Bearbeiten“ oder beim Hinzufügen; „Automatisch“ richtet sich nach dem Namen.

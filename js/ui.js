@@ -4,7 +4,7 @@
   var M = window.RFModel, R = window.RFRender, Store = window.RFStore, C = M.CELL;
 
   var S = {
-    scene: null, mode: 'build', tool: 'brush', terrain: 1, brush: 1, objType: 'tuer', objRot: 0, objSize: 1, objW: 1, eraseMode: 'both', diagRot: 0, objTo: null, brVar: 'haenge', tokWeapon: 'schwert', varSel: {}, tokFig: '', terrCat: 'boden', rectWall: 6, objCat: 'bau', flip: (function () { try { return localStorage.getItem('kr-flip') === '1'; } catch (e) { return false; } })(), tokKind: 'player', tokColor: null,
+    scene: null, mode: 'build', tool: 'brush', terrain: 1, brush: 1, objType: 'tuer', objRot: 0, objSize: 1, objW: 1, eraseMode: 'both', diagRot: 0, objTo: null, brVar: 'haenge', tokWeapon: 'schwert', varSel: {}, tokFig: '', tokRace: '', terrCat: 'boden', rectWall: 6, objCat: 'bau', flip: (function () { try { return localStorage.getItem('kr-flip') === '1'; } catch (e) { return false; } })(), tokKind: 'player', tokColor: null,
     rectBorder: false, sel: null, action: null, reach: null, path: null, pathLabel: '', view: { x: 0, y: 0, z: 1 }, pres: false, panel: false,
     penSeen: false, undo: [], redo: [], fx: {}, effects: [], anims: [], hover: null, rectPrev: null, atkStyle: 'melee', busy: false, menuTok: null,
     buildTool: 'brush', prevMode: 'build', pvTool: 'reveal', rectFog: 1, spell: { shape: 'single', sizes: { sphere: 6, cone: 4.5, line: 9, cube: 4.5, cylinder: 3, emanation: 4.5 }, width: 1.5, fx: 'fire' },
@@ -83,6 +83,7 @@
   function touch() {
     sight();
     S.scene.updated = Date.now();
+    if (S.figList) { clearTimeout(figListTimer); figListTimer = setTimeout(renderFigList, 120); }
     clearTimeout(saveTimer);
     saveTimer = setTimeout(saveNow, 450);
   }
@@ -311,6 +312,52 @@
     (S.mode === 'explore' ? FOG_TOOLS : TOOLS).forEach(function (t) {
       tb.appendChild(h('button', { class: 'tool', 'data-tool': t[0], 'aria-pressed': String(S.tool === t[0]), onclick: function () { setTool(t[0]); } }, icon(TOOL_ICON[t[0]] || t[0], 26), h('span', null, t[1])));
     });
+    if (S.mode === 'build' && !S.guest) tb.appendChild(h('button', { class: 'tool', id: 'figListBtn', 'aria-pressed': String(!!S.figList), onclick: function () { S.figList = !S.figList; renderToolbar(); renderFigList(); } }, icon('list', 26), h('span', null, 'Übersicht')));
+  }
+  /* Übersicht der gesetzten Figuren (Bauen): Zeile antippen bearbeitet, Positionstaste fliegt hin */
+  var KINDS = [['player', 'Spieler'], ['enemy', 'Gegner'], ['npc', 'NPC']], figListTimer = 0;
+  function renderFigList() {
+    clearTimeout(figListTimer);
+    var on = !!S.figList && S.mode === 'build' && !S.pres && !S.guest && !!S.scene, old = $('figlist'); $('app').classList.toggle('figs-open', on);
+    if (!on) { if (old) old.remove(); return; }
+    var s = S.scene, all = s.tokens, flt = S.figFilter || 'all', keep = old ? old.querySelector('.fl-rows').scrollTop : 0;
+    if (!old) {
+      old = h('div', { id: 'figlist' }, h('div', { class: 'fl-head' }, h('b', null, 'Figuren auf der Karte'), h('button', { class: 'btn ghost icon-only', 'aria-label': 'Übersicht schließen', onclick: function () { S.figList = false; renderToolbar(); renderFigList(); } }, icon('close', 20))),
+        h('div', { class: 'fl-tabs' }), h('input', { type: 'search', id: 'flFind', placeholder: 'Name suchen', 'aria-label': 'Gesetzte Figur suchen', value: S.figFind || '', oninput: function (e) { S.figFind = e.target.value; renderFigList(); } }), h('div', { class: 'fl-rows' }));
+      $('stage').appendChild(old);
+    }
+    var tabs = old.querySelector('.fl-tabs'), rows = old.querySelector('.fl-rows'), q = (S.figFind || '').trim().toLowerCase(); tabs.innerHTML = rows.innerHTML = '';
+    [['all', 'Alle']].concat(KINDS).forEach(function (k) {
+      var n = all.filter(function (t) { return k[0] === 'all' || t.kind === k[0]; }).length;
+      tabs.appendChild(h('button', { type: 'button', class: 'fl-tab', 'data-kind': k[0], 'aria-pressed': String(flt === k[0]), onclick: function () { S.figFilter = k[0]; rows.scrollTop = 0; renderFigList(); } }, h('b', null, String(n)), k[1]));
+    });
+    KINDS.forEach(function (k) {
+      if (flt !== 'all' && flt !== k[0]) return;
+      var list = all.filter(function (t) { return t.kind === k[0] && (!q || t.name.toLowerCase().indexOf(q) >= 0); }).sort(function (a, b) { return a.name.localeCompare(b.name, 'de', { numeric: true }); }); if (!list.length) return;
+      rows.appendChild(h('h3', null, k[1]));
+      list.forEach(function (t) {
+        var info = []; if (s.levels) info.push(s.levels[t.lv | 0].name); if (t.hidden) info.push('versteckt'); if (t.dead) info.push('besiegt');
+        var f = window.RFFig.get(window.RFFig.keyFor(t)); if (!info.length && f) info.push(f.name);
+        rows.appendChild(h('div', { class: 'fl-row' + (t.dead ? ' dead' : '') + (S.sel === t.id ? ' on' : ''), 'data-id': t.id, style: '--c:' + t.color },
+          h('button', { type: 'button', class: 'fl-main', 'aria-label': t.name + ' bearbeiten', onclick: function () { tokenEdit(t); } }, figCanvas(f.key, t.race, 88), h('span', null, h('b', null, t.name), h('small', null, info.join(' · ')))),
+          h('button', { type: 'button', class: 'btn fl-pos', 'aria-label': 'Position von ' + t.name + ' zeigen', onclick: function () { flyTo(t); } }, icon('target', 24))));
+      });
+    });
+    if (!rows.children.length) rows.appendChild(h('p', { class: 'muted' }, all.length ? 'Keine Figur gefunden' : 'Noch keine Figur gesetzt'));
+    rows.scrollTop = keep;
+  }
+  /* Zur Figur fliegen: bei weiten Wegen erst herauszoomen, dann landen. Antippen der Karte bricht ab. */
+  function flyTo(t) {
+    if (S.busy) return; closeMenu();
+    if (S.scene.levels && (t.lv | 0) !== (S.scene.lv | 0)) { gotoLevel(t.lv | 0); }
+    var id = S.fly = (S.fly || 0) + 1, side = S.figList && S.mode === 'build' ? $('figlist').offsetWidth + 12 : 0, mx = (W - side) / 2, my = H / 2;
+    var z0 = S.view.z, z1 = Math.max(z0, .9), x0 = S.view.x + mx / z0, y0 = S.view.y + my / z0, x1 = (t.x + t.size / 2) * C, y1 = (t.y + t.size / 2) * C;
+    var dist = Math.hypot(x1 - x0, y1 - y0), low = Math.max(.2, Math.min(W, H) / Math.max(1, dist)), dip = Math.max(0, Math.log(Math.min(z0, z1) / low)) * (dist > W / z0 * .6 ? 1 : 0);
+    S.sel = t.id; Array.prototype.forEach.call(document.querySelectorAll('.fl-row'), function (el) { el.classList.toggle('on', el.getAttribute('data-id') === t.id); });
+    anim(M.clamp(450 + dist * .09, 500, 1700), function (p) {
+      if (S.fly !== id) return; window.RFBlend.quick = p < 1; var e = ease(p), z = Math.exp(Math.log(z0) + (Math.log(z1) - Math.log(z0)) * e - dip * Math.sin(Math.PI * p));
+      S.view.z = z; S.view.x = x0 + (x1 - x0) * e - mx / z; S.view.y = y0 + (y1 - y0) * e - my / z;
+    });
   }
   function chipCanvas(drawFn) { var c = document.createElement('canvas'); c.width = c.height = 96; c.className = 'chipcv'; drawFn(c.getContext('2d'), 96); return c; }
   function renderPalette() {
@@ -358,7 +405,7 @@
       var cur = S.tokColor && cols.indexOf(S.tokColor) >= 0 ? S.tokColor : null;
       sw.appendChild(h('button', { class: 'sw auto', 'aria-pressed': String(!cur), title: 'Automatisch', onclick: function () { S.tokColor = null; renderPalette(); } }, 'A'));
       cols.forEach(function (c) { sw.appendChild(h('button', { class: 'sw', style: 'background:' + c, 'aria-pressed': String(cur === c), 'aria-label': 'Farbe ' + c, onclick: function () { S.tokColor = c; renderPalette(); } })); });
-      p.appendChild(h('div', { class: 'row tokrow' }, h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Figur'), seg([{ v: 'player', l: 'Spieler' }, { v: 'enemy', l: 'Gegner' }, { v: 'npc', l: 'NPC' }], S.tokKind, function (v) { S.tokKind = v; S.tokColor = null; renderPalette(); })), h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Aussehen'), figSelect(S.tokFig, 'palFig', function (v) { S.tokFig = v; })), sw, h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Nahkampfwaffe'), weaponSelect(S.tokWeapon, 'palWeapon', pickNewWeapon)), newReach(), h('span', { class: 'hintline' }, 'Feld antippen setzt eine Figur, Figur antippen bearbeitet sie')));
+      p.appendChild(h('div', { class: 'row tokrow' }, h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Figur'), seg([{ v: 'player', l: 'Spieler' }, { v: 'enemy', l: 'Gegner' }, { v: 'npc', l: 'NPC' }], S.tokKind, function (v) { S.tokKind = v; S.tokColor = null; renderPalette(); })), h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Aussehen'), figSlot({ id: 'palFig', fig: S.tokFig, race: S.tokRace, first: function () { return S.tokKind; }, onchange: function (v, rc) { S.tokFig = v; S.tokRace = rc; } })), sw, h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Nahkampfwaffe'), weaponSelect(S.tokWeapon, 'palWeapon', pickNewWeapon)), newReach(), h('span', { class: 'hintline' }, 'Feld antippen setzt eine Figur, Figur antippen bearbeitet sie')));
     } else if (t === 'bg') p.appendChild(bgRow());
     else if (t === 'start') p.appendChild(h('div', { class: 'row' }, h('span', { class: 'hintline' }, 'Feld antippen setzt oder entfernt ein Startfeld. Die Nummer ist die Reihenfolge der Spieler (' + S.scene.starts.length + ' gesetzt).'),
       h('button', { class: 'btn', id: 'startsClear', disabled: !S.scene.starts.length, onclick: function () { S.scene.starts = []; touch(); renderPalette(); invalidate(); } }, icon('trash', 20), 'Alle löschen')));
@@ -473,7 +520,7 @@
   function applyChrome() {
     var app = $('app');
     app.className = 'mode-' + S.mode + (S.pres ? ' pres' : '') + (S.guest ? ' guest' : '') + (S.panel && S.mode === 'combat' ? ' panel-open' : '');
-    sight(); renderHeader(); renderToolbar(); renderPalette(); renderViewBtns(); renderHud(); renderPanel(); renderFogFab(); renderLvbar();
+    sight(); renderHeader(); renderToolbar(); renderPalette(); renderViewBtns(); renderHud(); renderPanel(); renderFogFab(); renderLvbar(); renderFigList();
     resize();
   }
   function setMode(m) {
@@ -526,49 +573,80 @@
     if (M.isWall(s, cell.x, cell.y)) { toast('Auf einer Wand ist kein Platz'); return; }
     if (M.livingOverlap(s, cell.x, cell.y, 1, null)) { toast('Das Feld ist besetzt'); return; }
     var t = M.newToken(s, S.tokKind, cell.x, cell.y, S.tokColor); setWeapon(t, S.tokWeapon); if (S.tokReach) t.reach = S.tokReach;
-    if (S.tokFig) { t.fig = S.tokFig; if (S.tokKind !== 'player') t.name = figName(S.tokFig); }
+    if (S.tokFig) { t.fig = S.tokFig; if (S.tokRace) t.race = S.tokRace; if (S.tokKind !== 'player') t.name = figName(S.tokFig); }
     s.tokens.push(t); S.sel = t.id; touch(); renderPanel(); invalidate();
   }
-  /* Figur wählen: Liste plus Knopf für die Auswahl mit Bildern */
-  function figSelect(value, id, onchange) {
-    var sel = h('select', { id: id, class: 'figsel' }, h('option', { value: '' }, 'Automatisch')), groups = {};
-    figGroups().forEach(function (gr) { sel.appendChild(groups[gr] = h('optgroup', { label: gr })); });
-    root_figs().forEach(function (f) { groups[f.group].appendChild(h('option', { value: f.key }, f.name)); });
-    sel.value = value || '';
-    var btn = h('button', { type: 'button', class: 'btn figbtn', 'data-figpick': id, onclick: function () { figPicker(sel.value, function (k) { sel.value = k; sel.dispatchEvent(new Event('change', { bubbles: true })); }); } }, icon('token', 20), 'Bilder');
-    var box = h('div', { class: 'figpick' }, sel, btn);
-    sel.addEventListener('change', function () { if (onchange) onchange(sel.value); });
-    Object.defineProperty(box, 'value', { get: function () { return sel.value; }, set: function (v) { sel.value = v || ''; } });
-    return box;
-  }
-  var GROUP_ORDER = ['Menschen und Humanoide', 'Untote', 'Ungeheuer', 'Drachen', 'Riesen', 'Teufel und Dämonen', 'Elementare und Geister', 'Feen und Pflanzen', 'Konstrukte', 'Schwärme', 'Tiere', 'Völker und Leute', 'Klassen'];
-  function figGroups() { var all = []; root_figs().forEach(function (f) { if (all.indexOf(f.group) < 0) all.push(f.group); }); return all.sort(function (a, b) { return (GROUP_ORDER.indexOf(a) + 99) % 99 - (GROUP_ORDER.indexOf(b) + 99) % 99; }); }
-  var lastGroup = null;
-  function figPicker(value, done) {
-    var cur = value && window.RFFig.get(value), group = cur ? cur.group : lastGroup || GROUP_ORDER[0], grid = h('div', { class: 'figgrid', id: 'figGrid' }), tabs = h('div', { class: 'figtabs' }), dlg;
-    var find = h('input', { type: 'search', placeholder: 'Suchen, z. B. Wolf', id: 'figFind', 'aria-label': 'Figur suchen', oninput: draw });
-    function norm(t) { return t.toLowerCase(); }
+  /* Feld mit der gewählten Figur; Antippen öffnet das Figuren-Inventar. .value = Figur, .race = Volk */
+  function figCanvas(key, race, px) { var c = document.createElement('canvas'); c.width = c.height = px; paintFig(c, key, race); return c; }
+  function paintFig(c, key, race) { var px = c.width, g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, px, px); g.translate(px / 2, px * .515); window.RFFig.draw(g, key, px * .86, race); }
+  function raceName(k) { return (window.RFFig.races.filter(function (r) { return r.key === (k || 'mensch'); })[0] || { name: '' }).name; }
+  function figSlot(o) {
+    var box = h('button', { type: 'button', class: 'figslot', id: o.id, 'data-figpick': o.id, onclick: function () { figInventory({ fig: box.value, race: box.race, first: o.first && o.first(), pick: function (f, r) { box.value = f; box.race = r; draw(); if (o.onchange) o.onchange(f, r); box.dispatchEvent(new Event('change', { bubbles: true })); } }); } });
+    box.value = o.fig || ''; box.race = o.race || 'mensch';
     function draw() {
-      var q = norm(find.value.trim());
-      tabs.innerHTML = ''; figGroups().forEach(function (gr) { tabs.appendChild(h('button', { type: 'button', class: 'btn figtab', 'aria-pressed': String(!q && gr === group), onclick: function () { group = lastGroup = gr; find.value = ''; draw(); } }, gr)); });
-      grid.innerHTML = '';
-      var list = root_figs().filter(function (f) { return q ? norm(f.name).indexOf(q) >= 0 : f.group === group; });
-      list.forEach(function (f) {
-        var c = document.createElement('canvas'); c.width = c.height = 144; var gx = c.getContext('2d'); gx.translate(72, 74); window.RFFig.draw(gx, f.key, 124);
-        grid.appendChild(h('button', { type: 'button', class: 'figcell', 'data-fig': f.key, 'aria-pressed': String(f.key === value), onclick: function () { dlg.close(); done(f.key); } }, c, h('span', null, f.name)));
-      });
-      if (!list.length) grid.appendChild(h('p', { class: 'muted' }, 'Keine Figur gefunden'));
+      var f = box.value && window.RFFig.get(box.value), auto = !f && o.auto && o.auto(), key = f ? f.key : auto;
+      box.innerHTML = ''; box.appendChild(h('span', { class: 'slotpic' }, key ? figCanvas(key, box.race, 112) : icon('token', 26)));
+      box.appendChild(h('span', { class: 'slottxt' }, h('b', null, f ? f.name : 'Automatisch'), h('small', null, key && window.RFFig.isClass(key) ? raceName(box.race) : f ? f.group : 'nach dem Namen')));
+      box.appendChild(icon('grid', 22));
     }
-    draw();
-    dlg = modal('Figur wählen', h('div', { class: 'form' }, find, tabs, grid), [{ label: 'Automatisch', onclick: function () { done(''); } }, { label: 'Abbrechen' }], { wide: true, focus: false });
+    box.redraw = draw; draw(); return box;
+  }
+  /* Bereiche des Inventars: Name, Kurzname auf dem Reiter, Figur als Zeichen */
+  var FIG_GROUPS = [['Menschen und Humanoide', 'Humanoide', 'goblin'], ['Untote', 'Untote', 'skelett'], ['Ungeheuer', 'Ungeheuer', 'mimik'], ['Drachen', 'Drachen', 'drache'], ['Riesen', 'Riesen', 'frostriese'], ['Teufel und Dämonen', 'Dämonen', 'teufel'], ['Elementare und Geister', 'Elementare', 'feuerelementar'], ['Feen und Pflanzen', 'Feen', 'pilzwesen'], ['Konstrukte', 'Konstrukte', 'golem'], ['Schwärme', 'Schwärme', 'fledermausschwarm'], ['Tiere', 'Tiere', 'wolf'], ['Völker und Leute', 'Völker', 'elf'], ['Klassen', 'Klassen', 'magier']];
+  function figInventory(o) {
+    var placed = {}; S.scene.tokens.forEach(function (t) { var k = window.RFFig.keyFor(t); placed[k] = (placed[k] || 0) + 1; });
+    var fig = o.fig, race = o.race || 'mensch', dlg, secs = [], order = FIG_GROUPS.slice();
+    if (o.first === 'player') order = order.slice(11).reverse().concat(order.slice(0, 11));
+    var find = h('input', { type: 'search', placeholder: 'Suchen, z. B. Wolf', id: 'figFind', 'aria-label': 'Figur suchen', oninput: filter });
+    var tabs = h('div', { class: 'invtabs', role: 'tablist' }), grid = h('div', { class: 'invgrid', id: 'figGrid' }), none = h('p', { class: 'muted', hidden: true }, 'Keine Figur gefunden');
+    /* Bilder erst zeichnen, wenn sie ins Blickfeld rollen */
+    var io = 'IntersectionObserver' in window ? new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { io.unobserve(e.target); show(e.target); } }); }, { root: grid, rootMargin: '300px' }) : null;
+    function show(c) { c._on = true; paintFig(c, c._key, c._race || (c._cls ? race : null)); }
+    function cell(key, name, attr, on, click, raceKey) {
+      var c = document.createElement('canvas'); c.width = c.height = 128; c._key = key; c._race = raceKey; c._cls = window.RFFig.isClass(key);
+      var b = h('button', Object.assign({ type: 'button', class: 'slot', 'aria-pressed': String(on), 'aria-label': name, onclick: click }, attr), c, h('span', null, name));
+      if (io) io.observe(c); else show(c); b._c = c; return b;
+    }
+    order.forEach(function (gr) {
+      var list = root_figs().filter(function (f) { return f.group === gr[0]; }), sec = { gr: gr, cells: [], el: h('section', null, h('h3', null, gr[0])) };
+      if (gr[0] === 'Klassen') {
+        sec.races = h('div', { class: 'slots raceslots' }, window.RFFig.races.map(function (rc) {
+          return cell('moench', rc.name, { 'data-race': rc.key }, rc.key === race, function (e) {
+            race = rc.key; Array.prototype.forEach.call(sec.races.children, function (b) { b.setAttribute('aria-pressed', String(b === e.currentTarget)); });
+            sec.cells.forEach(function (q) { if (q.b._c._on) show(q.b._c); }); o.pick(fig, race);
+          }, rc.key);
+        }));
+        sec.el.appendChild(sec.raceBox = h('div', null, h('p', { class: 'lbl' }, 'Zuerst das Volk'), sec.races, h('p', { class: 'lbl' }, 'Dann die Klasse')));
+      }
+      var slots = h('div', { class: 'slots' }); sec.el.appendChild(slots);
+      list.forEach(function (f) { var b = cell(f.key, f.name, { 'data-fig': f.key }, f.key === fig, function () { fig = f.key; dlg.close(); o.pick(fig, race); }); if (placed[f.key]) { b.appendChild(h('i', { class: 'cnt' }, String(placed[f.key]))); b.setAttribute('aria-label', f.name + ', ' + placed[f.key] + ' auf der Karte'); } sec.cells.push({ f: f, b: b }); slots.appendChild(b); });
+      sec.tab = h('button', { type: 'button', class: 'invtab', role: 'tab', 'aria-label': gr[0], onclick: function () { if (find.value) { find.value = ''; filter(); } grid.scrollTop = sec.el.offsetTop; mark(sec); } }, figCanvas(gr[2], null, 88), h('span', null, gr[1]));
+      tabs.appendChild(sec.tab); grid.appendChild(sec.el); secs.push(sec);
+    });
+    grid.appendChild(none);
+    function mark(s) { secs.forEach(function (q) { q.tab.setAttribute('aria-selected', String(q === s)); }); }
+    grid.addEventListener('scroll', function () {
+      if (find.value) return; var y = grid.scrollTop + 40, cur = secs[0];
+      secs.forEach(function (q) { if (q.el.offsetTop <= y) cur = q; });
+      if (grid.scrollTop + grid.clientHeight >= grid.scrollHeight - 2) { var on = secs.filter(function (q) { return q.tab.getAttribute('aria-selected') === 'true'; })[0]; if (on && on.el.offsetTop > grid.scrollTop) return; }
+      mark(cur);
+    });
+    function filter() {
+      var q = find.value.trim().toLowerCase(), any = false;
+      secs.forEach(function (s) {
+        var n = 0; s.cells.forEach(function (c) { var ok = !q || c.f.name.toLowerCase().indexOf(q) >= 0; c.b.hidden = !ok; if (ok) n++; });
+        if (s.raceBox) s.raceBox.hidden = !!q; s.el.hidden = !n; any = any || n;
+      });
+      none.hidden = !!any; grid.scrollTop = 0; mark(q ? null : secs[0]);
+    }
+    dlg = modal('Figur wählen', h('div', { class: 'inv' }, find, tabs, grid), [{ label: 'Automatisch nach Name', onclick: function () { o.pick('', race); } }, { label: 'Schließen' }], { wide: true, focus: false, onClose: function () { if (io) io.disconnect(); } });
+    dlg.el.classList.add('invcard');
+    var at = fig && secs.filter(function (s) { return s.gr[0] === window.RFFig.get(fig).group; })[0] || secs[0]; mark(at);
+    if (at !== secs[0]) grid.scrollTop = at.el.offsetTop;
   }
   /* Name passend zur Figur, durchgezählt, z. B. "Goblin 2" */
   function figName(key) { var base = window.RFFig.get(key).name.split('/')[0], n = 1; while (S.scene.tokens.some(function (k) { return k.name === base + ' ' + n; })) n++; return base + ' ' + n; }
   function root_figs() { return window.RFFig.list; }
-  function raceSelect(value, id, onchange) {
-    var sel = h('select', { id: id, class: 'figsel', onchange: function (e) { if (onchange) onchange(e.target.value); } }, window.RFFig.races.map(function (r) { return h('option', { value: r.key }, r.name); }));
-    sel.value = value || 'mensch'; return sel;
-  }
   function tokenEdit(t) {
     var s = S.scene, kind = t.kind, color = t.color;
     var name = h('input', { type: 'text', value: t.name, maxlength: 30, id: 'f-name' });
@@ -587,22 +665,22 @@
       swWrap.appendChild(h('input', { type: 'color', value: color, class: 'colorpick', 'aria-label': 'Eigene Farbe', onchange: function (e) { color = e.target.value; drawSw(); } }));
     }
     drawSw();
-    var figSel = figSelect(t.fig, 'f-fig'), raceSel = raceSelect(t.race, 'f-race');
+    var lastRace = t.race || 'mensch', figSel = figSlot({ id: 'f-fig', fig: t.fig, race: t.race, first: function () { return kind; }, auto: function () { return window.RFFig.keyFor(Object.assign({}, t, { fig: '', kind: kind, name: name.value })); } });
     var dvIn = h('input', { type: 'number', id: 'f-dv', value: t.dv || 0, min: 0, max: 36, step: 1.5 }), torchIn = h('input', { type: 'checkbox', id: 'f-torch', checked: !!t.torch });
     /* Dunkelsicht nach Volk vorschlagen (SRD): 18 m, bei Zwerg und Ork 36 m */
-    raceSel.addEventListener('change', function () { dvIn.value = { elf: 18, halbelf: 18, gnom: 18, halbork: 18, tiefling: 18, drachenblut: 18, zwerg: 36, ork: 36 }[raceSel.value] || 0; });
+    figSel.addEventListener('change', function () { if (figSel.race === lastRace) return; lastRace = figSel.race; dvIn.value = { elf: 18, halbelf: 18, gnom: 18, halbork: 18, tiefling: 18, drachenblut: 18, zwerg: 36, ork: 36 }[figSel.race] || 0; });
     /* Vorschau: genau so sieht die Figur danach auf der Karte aus */
     var prev = h('canvas', { id: 'f-preview', width: 240, height: 240, 'aria-label': 'Vorschau der Figur' });
     function drawPrev() {
-      var g2 = prev.getContext('2d'), d = Object.assign({}, t, { x: 0, y: 0, size: 1, kind: kind, color: color, name: name.value, abbr: abbr.value.trim().slice(0, 3), fig: figSel.value, race: raceSel.value, dead: false, hidden: false, conds: [], conc: null });
+      var g2 = prev.getContext('2d'), d = Object.assign({}, t, { x: 0, y: 0, size: 1, kind: kind, color: color, name: name.value, abbr: abbr.value.trim().slice(0, 3), fig: figSel.value, race: figSel.race, dead: false, hidden: false, conds: [], conc: null });
       g2.setTransform(1, 0, 0, 1, 0, 0); g2.clearRect(0, 0, 240, 240); g2.setTransform(2.9, 0, 0, 2.9, 120 - C * 1.45, 122 - C * 1.45);
       R.drawToken(g2, d, { fx: {}, time: 0 });
     }
     var body = h('div', { class: 'form' },
-      h('div', { class: 'figprev' }, prev),
+      h('div', { class: 'figprev', onclick: function () { figSel.click(); } }, prev),
       h('div', { class: 'grid2' }, field('Name', name), field('Kürzel (max. 3)', abbr)),
       field('Art', seg([{ v: 'player', l: 'Spieler' }, { v: 'enemy', l: 'Gegner' }, { v: 'npc', l: 'NPC' }], kind, function (v) { kind = v; if (M.TOKEN_COLORS.player.concat(M.TOKEN_COLORS.enemy, M.TOKEN_COLORS.npc).indexOf(color) >= 0 && M.TOKEN_COLORS[v].indexOf(color) < 0) color = M.TOKEN_COLORS[v][0]; drawSw(); })),
-      h('div', { class: 'grid2' }, field('Figur', figSel, '„Automatisch“ richtet sich nach dem Namen'), field('Volk', raceSel, 'wirkt bei den 12 Klassen')),
+      h('div', { class: 'field' }, h('span', { class: 'lbl' }, 'Figur'), figSel),
       h('div', { class: 'grid2' }, field('Dunkelsicht (m)', dvIn, '0 = keine'), h('label', { class: 'check' }, torchIn, 'Trägt eine Lichtquelle (6 m hell, 6 m dämmrig)')),
       field('Farbe', swWrap),
       h('label', { class: 'check' }, hid, 'Versteckt (Spieler sehen die Figur nicht)'),
@@ -611,13 +689,14 @@
       h('div', { class: 'grid2' }, field('Nahkampfwaffe', wsel), field('Reichweite (m)', rch)),
       field('Fernkampfwaffe', rsel));
     ['input', 'change', 'click'].forEach(function (ev) { body.addEventListener(ev, function () { setTimeout(drawPrev, 0); }); });
+    name.addEventListener('input', figSel.redraw);
     drawPrev();
     modal('Figur bearbeiten', body, [
       { label: 'Duplizieren', icon: 'copy', onclick: function () { duplicateToken(t); } },
       { label: 'Entfernen', icon: 'trash', kind: 'danger', onclick: function () { removeToken(t); } },
       { label: 'Fertig', kind: 'primary', icon: 'check', onclick: function () {
         var wasHidden = t.hidden;
-        t.name = name.value.trim() || t.name; t.abbr = abbr.value.trim().slice(0, 3); t.kind = kind; t.fig = figSel.value; t.race = raceSel.value; t.dv = Math.max(0, +dvIn.value || 0); t.torch = torchIn.checked; t.color = color; t.hidden = kind !== 'player' && hid.checked;
+        t.name = name.value.trim() || t.name; t.abbr = abbr.value.trim().slice(0, 3); t.kind = kind; t.fig = figSel.value; t.race = figSel.race; t.dv = Math.max(0, +dvIn.value || 0); t.torch = torchIn.checked; t.color = color; t.hidden = kind !== 'player' && hid.checked;
         var oldSize = t.size; t.size = sizeVal;
         if (!M.canStandStatic(s, t.x, t.y, t.size)) { t.x = M.clamp(t.x, 0, s.cols - t.size); t.y = M.clamp(t.y, 0, s.rows - t.size); }
         if (oldSize !== t.size && M.livingOverlap(s, t.x, t.y, t.size, t.id)) toast('Achtung: Figuren überlappen sich');
@@ -1722,7 +1801,7 @@
         hud.appendChild(h('div', { class: 'hud-card' },
           h('div', { class: 'hud-t' }, icon('plus', 22), h('b', null, 'Figur hinzufügen'), ': Feld antippen'),
           seg([{ v: 'enemy', l: 'Gegner' }, { v: 'npc', l: 'NPC' }], a.kind, function (v) { a.kind = v; renderHud(); }),
-          h('div', { class: 'hud-row' }, h('span', { class: 'lbl' }, 'Figur'), figSelect(a.fig, 'spawnFig', function (v) { a.fig = v; }), raceSelect(a.race, 'spawnRace', function (v) { a.race = v; })),
+          h('div', { class: 'hud-row' }, h('span', { class: 'lbl' }, 'Figur'), figSlot({ id: 'spawnFig', fig: a.fig, race: a.race, onchange: function (v, rc) { a.fig = v; a.race = rc; } })),
           h('div', { class: 'hud-row' }, h('span', { class: 'lbl' }, 'Initiative'), ini, h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: a.hidden, id: 'spawnHidden', onchange: function (e) { a.hidden = e.target.checked; } }), 'Versteckt')),
           h('div', { class: 'hud-row' }, h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!a.auto, id: 'spawnAuto', onchange: function (e) { a.auto = e.target.checked; renderHud(); } }), 'Automatisch hinten anhängen')),
           h('div', { class: 'hud-row' }, h('span', { class: 'lbl' }, 'Nahkampfwaffe'), weaponSelect(S.tokWeapon, 'spawnWeapon', pickNewWeapon)), newReach(),
@@ -2161,6 +2240,7 @@
   function onDown(e) {
     e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (x) { /* ok */ }
     if (e.pointerType === 'pen') S.penSeen = true;
+    S.fly = (S.fly || 0) + 1; if (window.RFBlend.quick) { window.RFBlend.quick = false; invalidate(); }
     var p = pos(e); ptrs.set(e.pointerId, { x: p.x, y: p.y, type: e.pointerType });
     closeMenu();
     if (ptrs.size === 2) { cancelStroke(); var a = Array.from(ptrs.values()); gest = { d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1, cx: (a[0].x + a[1].x) / 2, cy: (a[0].y + a[1].y) / 2 }; return; }
