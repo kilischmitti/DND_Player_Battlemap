@@ -317,6 +317,34 @@
     }
     g.restore();
   }
+  /* Breite Tür: nebeneinander liegende Türfelder gleicher Richtung und Stellung */
+  function foldGroup(s, o) {
+    var up = (o.r | 0) & 1, dx = up ? 0 : 1, dy = up ? 1 : 0, a = 0, b = 0;
+    function same(x, y) { var d = M.doorAt(s, x, y); return d && ((d.r | 0) & 1) === up && !!d.closed === !!o.closed; }
+    while (same(o.x - dx * (a + 1), o.y - dy * (a + 1))) a++;
+    while (same(o.x + dx * (b + 1), o.y + dy * (b + 1))) b++;
+    return a + b ? { first: a === 0, n: a + b + 1, up: up } : null;
+  }
+  /* Falttür über n Felder, läuft nach rechts. k = 0 zu, 1 offen: beide Flügel falten sich zum Rand zusammen. */
+  function drawFold(g, n, k) {
+    var len = n / 2 / n, fold = Math.min(.085, .62 / n), pitch = len * (1 - k) + fold * k, amp = Math.min(.2, Math.sqrt(Math.max(0, len * len - pitch * pitch))), i, sd;
+    g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+    g.strokeStyle = 'rgba(28,20,14,.5)'; g.lineWidth = .05; g.beginPath(); g.moveTo(.02, .5); g.lineTo(n - .02, .5); g.stroke();
+    g.strokeStyle = 'rgba(190,198,208,.55)'; g.lineWidth = .018; g.stroke(); /* Laufschiene */
+    [0, 1].forEach(function (side) {
+      sd = side ? -1 : 1; var x0 = side ? n - .03 : .03, pts = [];
+      for (i = 0; i <= n; i++) pts.push([x0 + sd * i * (pitch - .03 / n), .5 + (i % 2 ? -1 : 1) * amp * (i === 0 ? .4 : 1)]);
+      for (i = 0; i < n; i++) {
+        var p = pts[i], q = pts[i + 1], a = Math.atan2(q[1] - p[1], q[0] - p[0]), l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        g.save(); g.translate(p[0], p[1]); g.rotate(a); var w = .19 - .09 * k;
+        g.fillStyle = i % 2 ? '#8f6640' : '#a1764c'; g.strokeStyle = INK; g.lineWidth = .036; g.beginPath(); g.rect(0, -w / 2, l, w); g.fill(); g.stroke();
+        g.strokeStyle = 'rgba(40,24,10,.5)'; g.lineWidth = .014; g.beginPath(); g.moveTo(l * .14, 0); g.lineTo(l * .86, 0); g.stroke(); g.restore();
+      }
+      pts.slice(0, n).forEach(function (p2) { g.fillStyle = '#77808b'; g.strokeStyle = INK; g.lineWidth = .02; g.beginPath(); g.arc(p2[0], p2[1], .035, 0, 7); g.fill(); g.stroke(); });
+      var e = pts[n]; g.fillStyle = BRASS; g.strokeStyle = INK; g.lineWidth = .024; g.beginPath(); g.arc(e[0] - sd * .09 * (1 - k), e[1], .05, 0, 7); g.fill(); g.stroke();
+    });
+    g.restore();
+  }
   function drawObject(g, t, rot, open) {
     var i;
     g.save(); g.rotate((rot || 0) * Math.PI / 2);
@@ -448,7 +476,7 @@
     var lay = f.lay !== undefined ? f.lay : (t.dead ? 1 : 0), sc = (f.scale || 1) * (1 - lay * 0.22), alpha = f.alpha !== undefined ? f.alpha : 1;
     var cx = (p.x + t.size / 2) * C + (f.ox || 0), cy = (p.y + t.size / 2) * C + (f.oy || 0) - (f.hop || 0), rad = sz * 0.43;
     var npc = t.kind === 'npc', player = t.kind === 'player', isTurn = st.turnId === t.id && !t.dead, isSel = st.selId === t.id, target = st.targets && st.targets.has(t.id);
-    var seat = st.seat && st.seat[t.id]; if (seat) { cx += seat.dx; cy += seat.dy; sc *= seat.sc; }
+    var seat = st.seat && st.seat[t.id]; if (seat) { cx = seat.x; cy = seat.y; sc *= seat.k; }
     g.save(); g.translate(cx, cy);
     g.globalAlpha = alpha * (lay > .5 ? .8 : 1) * (t.hidden && !st.playerView ? .5 : 1);
     if (st.picked && st.picked[t.id]) { /* für den Kampf gewählt: goldener Ring */
@@ -826,9 +854,10 @@
       }
       if (o.t === 'teleport' && o.v === 'verborgen' && st.playerView) continue;
       if (M.isSecret(o)) { root.RFWelt.secret(g, o, st.playerView); continue; }
+      if (o.t === 'tuer') { var fd = foldGroup(s, o); if (fd) { if (fd.first) { var df = st.fx && st.fx['tuer:' + o.x + ',' + o.y]; g.save(); g.translate(o.x * C, o.y * C); g.scale(C, C); if (fd.up) { g.translate(1, 0); g.rotate(Math.PI / 2); } drawFold(g, fd.n, df ? df.k : o.closed ? 0 : 1); g.restore(); } continue; } }
       var f = M.fp(o), oz = M.isSquare(o.t) ? (o.z || 1) : 1, mv = o.id && st.fx && st.fx['obj:' + o.id]; g.save(); g.translate(((mv ? mv.px : o.x) + f.w / 2) * C, ((mv ? mv.py : o.y) + f.h / 2) * C);
       if (o.t === 'treppe') { g.scale(C, C); g.rotate((o.r || 0) * Math.PI / 2); drawStairs(g, o.z || 1, o.w || 1); }
-      else { g.scale(C * oz, C * oz); root.RFDeko.lw = Math.pow(oz, -.55); drawObject(g, o.t, o.r, o.t === 'tuer' ? !o.closed : o.v); root.RFDeko.lw = 1; }
+      else { g.scale(C * oz, C * oz); root.RFDeko.lw = Math.pow(oz, -.55); drawObject(g, o.t, M.isVehicle(o) ? (mv && mv.ang !== undefined ? mv.ang / (Math.PI / 2) : M.heading(o) / 2) : o.r, o.t === 'tuer' ? !o.closed : o.v); root.RFDeko.lw = 1; }
       g.restore();
     }
     /* Zielebene der Treppen als Plakette unter der Treppe, erst nach allen Objekten, damit nichts sie verdeckt */
@@ -899,21 +928,23 @@
         g.fillStyle = '#f2e6c4'; g.fillText(st.pathLabel, lx, ly + 1);
       }
     }
+    /* Insassen eines Gefährts stehen auf dem Deck, drehen mit und werden kleiner, wenn der Platz nicht reicht */
+    st.seat = {};
+    s.objects.forEach(function (o) {
+      if (!o.id || !M.isVehicle(o)) return;
+      var list = M.ridersOf(s, o), mv = st.fx && st.fx['obj:' + o.id], z2 = (o.z || 1) / 2, a = mv && mv.ang !== undefined ? mv.ang : M.heading(o) * Math.PI / 4, ca = Math.cos(a), sa = Math.sin(a);
+      M.deckSpots(o, list.length).forEach(function (p, i) { st.seat[list[i].id] = { x: ((mv ? mv.px : o.x) + z2 + p.u * ca - p.v * sa) * C, y: ((mv ? mv.py : o.y) + z2 + p.u * sa + p.v * ca) * C, k: Math.min(1, p.k / list[i].size) }; });
+    });
     /* Figuren (Gefallene zuerst). Gegner kommen unter den Nebel, Spielerfiguren darüber. */
     if (s.sight && s.sight.on && s.fog.on) s.tokens.forEach(function (t) { /* Blickrichtung als Keil */
       if (t.kind !== 'player' || t.dead || (t.lv | 0) !== (s.lv | 0)) return;
-      var p = tokenPos(t, st.fx), cx = (p.x + t.size / 2) * C, cy = (p.y + t.size / 2) * C, a = (t.face === undefined ? 90 : t.face) * Math.PI / 180, rr0 = C * t.size * .5;
-      g.save(); g.translate(cx, cy); g.rotate(a); g.fillStyle = '#f2d27a'; g.strokeStyle = '#1c1409'; g.lineWidth = 2;
+      var p = tokenPos(t, st.fx), cx = (p.x + t.size / 2) * C, cy = (p.y + t.size / 2) * C, a = (t.face === undefined ? 90 : t.face) * Math.PI / 180, rr0 = C * t.size * .5, se = st.seat[t.id]; if (se) { cx = se.x; cy = se.y; }
+      g.save(); g.translate(cx, cy); if (se) g.scale(se.k, se.k); g.rotate(a); g.fillStyle = '#f2d27a'; g.strokeStyle = '#1c1409'; g.lineWidth = 2;
       g.beginPath(); g.moveTo(rr0 + 13, 0); g.lineTo(rr0 - 3, -10); g.lineTo(rr0 - 3, 10); g.closePath(); g.fill(); g.stroke(); g.restore();
     });
     var fogOn = !!(s.fog && s.fog.on && st.fogAlpha > 0);
     function shown(tk) { return !(st.playerView && !M.tokenVisible(s, tk)); }
-    var toks = s.tokens.filter(function (t) { return (t.lv | 0) === (s.lv | 0); }).sort(function (a, b) { return (b.dead ? 1 : 0) - (a.dead ? 1 : 0) || (tokenPos(a, st.fx).y - tokenPos(b, st.fx).y); });
-    /* Insassen eines Gefährts: kleiner und nebeneinander, damit alle zu sehen sind */
-    var seats = {};
-    toks.forEach(function (t) { if (t.veh) (seats[t.x + ',' + t.y] = seats[t.x + ',' + t.y] || []).push(t); });
-    st.seat = {};
-    Object.keys(seats).forEach(function (key) { var list = seats[key], n = list.length, cols = Math.ceil(Math.sqrt(n)); list.forEach(function (t, i) { st.seat[t.id] = n === 1 ? { dx: 0, dy: 0, sc: .72 } : { dx: (i % cols - (cols - 1) / 2) * C * .9 / cols, dy: (Math.floor(i / cols) - (Math.ceil(n / cols) - 1) / 2) * C * .9 / cols, sc: Math.max(.34, 1.05 / cols) }; }); });
+    var toks = s.tokens.filter(function (t) { return (t.lv | 0) === (s.lv | 0); }).sort(function (a, b) { return (b.dead ? 1 : 0) - (a.dead ? 1 : 0) || ((st.seat[a.id] ? st.seat[a.id].y / C : tokenPos(a, st.fx).y) - (st.seat[b.id] ? st.seat[b.id].y / C : tokenPos(b, st.fx).y)); });
     toks.filter(function (tk) { return tk.kind === 'enemy' && shown(tk); }).forEach(function (tk) { drawToken(g, tk, st); });
     if (fogOn) { drawFog(g, s, st.fogAlpha); drawKnown(g, s, st.fogAlpha); }
     toks.filter(function (tk) { return tk.kind !== 'enemy' && shown(tk); }).forEach(function (tk) { drawToken(g, tk, st); });

@@ -51,7 +51,7 @@ input, select { -webkit-user-select: text; user-select: text; }
 .seg button { border: 0; background: none; color: var(--muted); min-height: 38px; padding: 0 16px; border-radius: 999px; font-size: 17px; display: inline-flex; align-items: center; gap: 6px; }
 .seg button[aria-pressed="true"] { background: var(--brass); color: #231a0b; font-weight: 600; }
 .seg.mode button { min-height: 42px; padding: 0 20px; }
-input[type="text"], input[type="number"], select {
+input[type="text"], input[type="number"], input[type="search"], select {
   background: var(--slate); border: 1px solid var(--line); border-radius: var(--r); min-height: 44px; padding: 0 12px; font-size: 17px; color: var(--text); width: 100%; min-width: 0;
 }
 input[type="checkbox"] { width: 24px; height: 24px; accent-color: var(--brass); }
@@ -323,3 +323,12 @@ input.num { width: 56px; text-align: center; padding: 0 4px; min-height: 40px; f
 .about p { margin: 0 0 8px; } .about b { color: var(--brass); } .about small { display: block; opacity: .75; font-size: 13px; }
 /* 26px sind auf dem iPad 5 mm */
 .kr-ver { position: absolute; right: max(26px, env(safe-area-inset-right)); bottom: max(26px, env(safe-area-inset-bottom)); z-index: 45; font-size: 12px; line-height: 14px; color: #efe6cf; opacity: .75; text-shadow: 0 0 3px #000, 0 1px 2px #000; pointer-events: none; }
+
+/* Figurenauswahl mit Bildern */
+.figpick { display: flex; gap: 8px; align-items: center; } .figpick select { flex: 1; min-width: 150px; } .figbtn { flex: none; }
+.figtabs { display: flex; flex-wrap: wrap; gap: 6px; } .figtab { min-height: 44px; padding: 6px 12px; font-size: 15px; } .figtab[aria-pressed="true"] { background: var(--brass); color: #1c1409; border-color: var(--brass); }
+.figgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; max-height: 52vh; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 2px; }
+.figcell { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: inherit; font: inherit; font-size: 14px; line-height: 1.2; }
+.figcell canvas { width: 72px; height: 72px; background: #d9d2c2; border-radius: 10px; } .figcell[aria-pressed="true"] { border-color: var(--brass); box-shadow: 0 0 0 2px var(--brass-dim); }
+#figFind { min-height: 44px; font-size: 16px; }
+#palette .row.tokrow { flex-wrap: wrap; min-width: 0; row-gap: 10px; } #palette .tokrow > * { flex: none; } #palette .tokrow .num, #palette .tokrow b { white-space: nowrap; }

@@ -164,7 +164,7 @@
     return {
       id: s.id, name: s.name, cols: s.cols, rows: s.rows, m: s.m, diag: s.diag, grid: s.grid,
       terrain: Array.prototype.map.call(s.terrain, encT).join(''), /* ein Zeichen je Feld: 0-9, a-z, A-Z */
-      objects: s.objects.map(function (o) { var q = { x: o.x, y: o.y, t: o.t, r: o.r || 0, z: o.z || 1 }; if (o.id) q.id = o.id; if (o.burn) q.burn = JSON.parse(JSON.stringify(o.burn)); if (o.speed) q.speed = o.speed; if (o.known) q.known = true; if (o.open) q.open = true; if (o.under) q.under = o.under; if (o.closed) q.closed = true; if (o.t === 'treppe' && (o.w || 1) > 1) q.w = o.w; if (hasTarget(o.t) && typeof o.to === 'number' && o.to >= 0) q.to = o.to; if (o.v) q.v = o.v; if (o.t === 'teleport') { if (typeof o.tx === 'number') { q.tx = o.tx; q.ty = o.ty; } if (o.n) q.n = o.n; } if (o.t === 'bruecke') { q.up = !!o.up; if ((o.w || 1) > 1) q.w = o.w; } return q; }),
+      objects: s.objects.map(function (o) { var q = { x: o.x, y: o.y, t: o.t, r: o.r || 0, z: o.z || 1 }; if (o.id) q.id = o.id; if (o.burn) q.burn = JSON.parse(JSON.stringify(o.burn)); if (o.speed) q.speed = o.speed; if (typeof o.h === 'number') q.h = o.h; if (o.known) q.known = true; if (o.open) q.open = true; if (o.under) q.under = o.under; if (o.closed) q.closed = true; if (o.t === 'treppe' && (o.w || 1) > 1) q.w = o.w; if (hasTarget(o.t) && typeof o.to === 'number' && o.to >= 0) q.to = o.to; if (o.v) q.v = o.v; if (o.t === 'teleport') { if (typeof o.tx === 'number') { q.tx = o.tx; q.ty = o.ty; } if (o.n) q.n = o.n; } if (o.t === 'bruecke') { q.up = !!o.up; if ((o.w || 1) > 1) q.w = o.w; } return q; }),
       tokens: s.tokens.map(function (t) { return JSON.parse(JSON.stringify(t)); }),
       fights: JSON.parse(JSON.stringify(s.fights || {})),
       counters: { player: s.counters.player, enemy: s.counters.enemy, npc: s.counters.npc | 0 }, starts: s.starts.map(function (p) { return { x: p.x, y: p.y }; }), updated: s.updated, marks: JSON.parse(JSON.stringify(s.marks || [])), zones: JSON.parse(JSON.stringify(s.zones || [])), dark: !!s.dark, time: s.time || 'mittag', moon: s.moon || 'neu', weather: s.weather || 'klar', range: JSON.parse(JSON.stringify(s.range || {})), roof: s.roof ? Array.prototype.join.call(s.roof, '') : '',
@@ -197,7 +197,7 @@
     }
     s.objects = (d.objects || []).filter(function (o) {
       return o && o.x >= 0 && o.y >= 0 && o.x < cols && o.y < rows && OBJECTS.some(function (k) { return k.key === o.t; });
-    }).map(function (o) { return { x: o.x | 0, y: o.y | 0, t: o.t, r: (o.r | 0) & 3, z: sizeFor(o.t, o.z), w: isLong(o.t) ? clamp(o.w | 0 || 1, 1, 2) : 1, v: variantOf(o.t, o.v), up: o.t === 'bruecke' && !!o.up, to: (hasTarget(o.t) && typeof o.to === 'number' && o.to >= 0) ? o.to | 0 : null, closed: o.t === 'tuer' && !!o.closed, id: typeof o.id === 'string' ? o.id : undefined, burn: o.burn ? { r: o.burn.r === null || o.burn.r === undefined ? null : +o.burn.r, t: +o.burn.t || 0, f: typeof o.burn.f === 'string' ? o.burn.f : undefined } : undefined, speed: o.speed ? clamp(o.speed | 0, 1, 60) : undefined, known: o.known ? true : undefined, open: o.open ? true : undefined, under: o.under > 0 ? o.under | 0 : undefined, tx: o.t === 'teleport' && typeof o.tx === 'number' ? clamp(o.tx | 0, 0, cols - 1) : undefined, ty: o.t === 'teleport' && typeof o.ty === 'number' ? clamp(o.ty | 0, 0, rows - 1) : undefined, n: o.t === 'teleport' && typeof o.n === 'string' ? o.n.slice(0, 40) : undefined }; });
+    }).map(function (o) { return { x: o.x | 0, y: o.y | 0, t: o.t, r: (o.r | 0) & 3, z: sizeFor(o.t, o.z), w: isLong(o.t) ? clamp(o.w | 0 || 1, 1, 2) : 1, v: variantOf(o.t, o.v), up: o.t === 'bruecke' && !!o.up, to: (hasTarget(o.t) && typeof o.to === 'number' && o.to >= 0) ? o.to | 0 : null, closed: o.t === 'tuer' && !!o.closed, id: typeof o.id === 'string' ? o.id : undefined, burn: o.burn ? { r: o.burn.r === null || o.burn.r === undefined ? null : +o.burn.r, t: +o.burn.t || 0, f: typeof o.burn.f === 'string' ? o.burn.f : undefined } : undefined, speed: o.speed ? clamp(o.speed | 0, 1, 60) : undefined, h: VEHICLES[o.t] && typeof o.h === 'number' ? o.h & 7 : undefined, known: o.known ? true : undefined, open: o.open ? true : undefined, under: o.under > 0 ? o.under | 0 : undefined, tx: o.t === 'teleport' && typeof o.tx === 'number' ? clamp(o.tx | 0, 0, cols - 1) : undefined, ty: o.t === 'teleport' && typeof o.ty === 'number' ? clamp(o.ty | 0, 0, rows - 1) : undefined, n: o.t === 'teleport' && typeof o.n === 'string' ? o.n.slice(0, 40) : undefined }; });
     s.tokens = (d.tokens || []).map(function (t) {
       return {
         id: t.id || uid(), lv: t.lv | 0, kind: t.kind === 'enemy' ? 'enemy' : t.kind === 'npc' ? 'npc' : 'player', hidden: !!t.hidden, name: String(t.name || 'Figur'),
@@ -449,7 +449,7 @@
     if (i >= 0) {
       var o = s.objects[i];
       if (o.t === type && o.r === (rot & 3) && (o.z || 1) === z && (o.w || 1) === w && (o.to === undefined ? null : o.to) === tt && o.v === vr && o.x === x && o.y === y) return false;
-      o.v = vr; o.up = vr === 'haenge'; o.t = type; o.r = rot & 3; o.z = z; o.w = w; o.to = tt; o.x = x; o.y = y; if (type !== 'tuer') o.closed = false; s.dv = (s.dv | 0) + 1; return true;
+      delete o.h; o.v = vr; o.up = vr === 'haenge'; o.t = type; o.r = rot & 3; o.z = z; o.w = w; o.to = tt; o.x = x; o.y = y; if (type !== 'tuer') o.closed = false; s.dv = (s.dv | 0) + 1; return true;
     }
     s.objects.push({ x: x, y: y, t: type, r: rot & 3, z: z, w: w, to: tt, v: vr, up: vr === 'haenge', closed: type === 'tuer' }); s.dv = (s.dv | 0) + 1; return true;
   }
@@ -597,7 +597,8 @@
     var N = s.cols * s.rows, cost = new Int16Array(N).fill(-1), prev = new Int32Array(N).fill(-1);
     var buckets = [], maxC = Math.max(0, Math.floor(range)), start = idx(s, tok.x, tok.y);
     cost[start] = 0; buckets[0] = [start];
-    function passable(x, y) { return tok.veh ? vehicleFits(s, tok.veh, x, y) : canStandStatic(s, x, y, tok.size); }
+    var fits = tok.veh ? vehicleGrid(s, tok.veh) : null;
+    function passable(x, y) { return fits ? fits(x, y) : canStandStatic(s, x, y, tok.size); }
     var dirs = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 0], [1, -1, 0], [-1, 1, 0], [-1, -1, 0]];
     for (var c = 0; c <= maxC; c++) {
       var b = buckets[c]; if (!b) continue;
@@ -962,10 +963,40 @@
     }
     return true;
   }
+  /* Wie vehicleFits, aber für die ganze Karte auf einmal: jedes Feld einmal prüfen, danach nur noch Summen vergleichen */
+  function vehicleGrid(s, o) {
+    var v = VEHICLES[o.t], z = o.z || 1, W = s.cols, H = s.rows, br = blockCache(s).br, bad = new Uint8Array(W * H), sum = new Int32Array((W + 1) * (H + 1)), x, y;
+    s.objects.forEach(function (q) { if (q === o) return; var f = fp(q); for (var j = 0; j < f.h; j++) for (var i = 0; i < f.w; i++) { var k = (q.y + j) * W + q.x + i; if (!(v.bridge && br[k]) && k < W * H) bad[k] = 1; } });
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+      var c = y * W + x; if (!bad[c]) { if (v.bridge && br[c]) { if (isWall(s, x, y)) bad[c] = 1; } else if (v.ground.indexOf(baseT(s.terrain[c])) < 0 || isWall(s, x, y)) bad[c] = 1; }
+      sum[(y + 1) * (W + 1) + x + 1] = bad[c] + sum[y * (W + 1) + x + 1] + sum[(y + 1) * (W + 1) + x] - sum[y * (W + 1) + x];
+    }
+    return function (px, py) { return px >= 0 && py >= 0 && px + z <= W && py + z <= H && sum[(py + z) * (W + 1) + px + z] - sum[py * (W + 1) + px + z] - sum[(py + z) * (W + 1) + px] + sum[py * (W + 1) + px] === 0; };
+  }
+  function vehicleAt(s, x, y) { for (var i = s.objects.length - 1; i >= 0; i--) { var o = s.objects[i], z = o.z || 1; if (isVehicle(o) && x >= o.x && x < o.x + z && y >= o.y && y < o.y + z) return o; } return null; }
   function ridersOf(s, o) { return o.id ? s.tokens.filter(function (t) { return t.veh === o.id && (t.lv | 0) === (s.lv | 0); }) : []; }
   function nextTo(t, o) { var z = o.z || 1; return t.x <= o.x + z && t.x + t.size >= o.x && t.y <= o.y + z && t.y + t.size >= o.y; }
   function vehiclesNear(s, t) { return s.objects.filter(function (o) { return isVehicle(o) && nextTo(t, o); }); }
-  function seat(s, o) { var z = o.z || 1; ridersOf(s, o).forEach(function (t, i) { t.x = Math.min(s.cols - t.size, o.x + i % z); t.y = Math.min(s.rows - t.size, o.y + Math.floor(i / z) % z); }); }
+  /* Platz an Deck je Art: [Mitte x, halbe Länge, halbe Breite] als Anteil der Größe, Bug links */
+  var DECK = { ruderboot: [.02, .3, .13], kanu: [0, .27, .08], floss: [0, .36, .27], segelboot: [.04, .32, .14], langschiff: [0, .32, .1], segler: [0, .32, .11], kahn: [0, .38, .17], wrack: [-.04, .28, .12], kutsche: [.12, .24, .15], planwagen: [.12, .26, .17], kaefigwagen: [.1, .26, .15], haendler: [.1, .28, .18], last: [.03, .32, .14], hunde: [.08, .3, .12], prunk: [.03, .32, .14] };
+  /* Fahrtrichtung 0 bis 7 in 45-Grad-Schritten, 0 = Bug nach links */
+  function heading(o) { return typeof o.h === 'number' ? o.h : (o.r | 0) * 2; }
+  /* Plätze für n Insassen: u, v = Abstand zur Mitte in Feldern (vor dem Drehen), k = Größe der Figur (1 = normal) */
+  function deckSpots(o, n) {
+    var z = o.z || 1, d = DECK[o.v] || DECK[VARIANTS[o.t] ? VARIANTS[o.t][0].key : ''] || [0, .3, .15], L = d[1] * 2 * z, W = d[2] * 2 * z, best = null, c, out = [];
+    for (c = 1; c <= n; c++) { var rw = Math.ceil(n / c), k = Math.min(1, L / c, W / rw * 1.15); if (!best || k > best.k + .001) best = { k: k, c: c, rw: rw }; }
+    if (!best) return out;
+    var stepX = Math.min(L / best.c, 1.25), stepY = Math.min(W / best.rw, 1.1);
+    for (var i = 0; i < n; i++) { var row = Math.floor(i / best.c), inRow = Math.min(best.c, n - row * best.c); out.push({ u: d[0] * z + (i % best.c - (inRow - 1) / 2) * stepX, v: (row - (best.rw - 1) / 2) * stepY, k: Math.max(.3, best.k) }); }
+    return out;
+  }
+  function seat(s, o) {
+    var z = o.z || 1, list = ridersOf(s, o), a = heading(o) * Math.PI / 4, ca = Math.cos(a), sa = Math.sin(a);
+    deckSpots(o, list.length).forEach(function (p, i) {
+      var t = list[i], px = o.x + z / 2 + p.u * ca - p.v * sa, py = o.y + z / 2 + p.u * sa + p.v * ca;
+      t.x = clamp(Math.floor(px), o.x, Math.max(o.x, Math.min(s.cols, o.x + z) - t.size)); t.y = clamp(Math.floor(py), o.y, Math.max(o.y, Math.min(s.rows, o.y + z) - t.size));
+    });
+  }
   function board(s, t, o) { if (!o.id) o.id = uid(); t.veh = o.id; seat(s, o); }
   function leave(s, t) {
     var o = vehicleById(s, t.veh); if (!o) { delete t.veh; return true; }
@@ -1247,7 +1278,7 @@
     fogSet: fogSet, fogRect: fogRect, fogAll: fogAll, fogRevealed: fogRevealed, tokenVisible: tokenVisible,
     areaSpec: areaSpec, pointInArea: pointInArea, areaHits: areaHits, areaPoints: areaPoints,
     areaCells: areaCells, applySpell: applySpell, fightList: fightList, fightOf: fightOf, joinFight: joinFight, leaveFight: leaveFight, setMembers: setMembers, eligible: eligible, tickMarks: tickMarks, burning: burning, clearMarks: clearMarks, BURN_ROUNDS: BURN_ROUNDS,
-    MAXW: MAXW, MAXH: MAXH, VEHICLES: VEHICLES, isVehicle: isVehicle, vehicleById: vehicleById, vehicleToken: vehicleToken, vehicleFits: vehicleFits, ridersOf: ridersOf, vehiclesNear: vehiclesNear, seat: seat, board: board, leave: leave, syncRiders: syncRiders,
+    MAXW: MAXW, MAXH: MAXH, VEHICLES: VEHICLES, isVehicle: isVehicle, vehicleById: vehicleById, vehicleToken: vehicleToken, vehicleFits: vehicleFits, vehicleGrid: vehicleGrid, vehicleAt: vehicleAt, nextTo: nextTo, ridersOf: ridersOf, vehiclesNear: vehiclesNear, seat: seat, heading: heading, deckSpots: deckSpots, board: board, leave: leave, syncRiders: syncRiders,
     distance: distance, rollInit: rollInit, initOrder: initOrder, startCombat: startCombat, endCombat: endCombat, resetCombat: resetCombat, nextTurn: nextTurn
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.RFModel = api;

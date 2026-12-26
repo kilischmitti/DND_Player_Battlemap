@@ -108,7 +108,7 @@ Jede Schadensart (Feuer, Kälte, Blitz, Säure, Energie, Gift, Gleißend, Nekrot
 
 ## Gefährte
 
-Boot, Schlitten und Kutsche (Objekte unter „Lager und Wege“) lassen sich im Kampf-Modus antippen: bewegen, ein- und aussteigen. Boot nur auf Wasser, Schlitten nur auf Schnee und Pfaden, Kutsche auf festem Untergrund und Wiese (Brücken gehen für Kutsche und Schlitten). Die Weite ist wie bei Figuren im Bewegungsfenster einstellbar.
+Boot, Schlitten und Kutsche (Objekte unter „Lager und Wege“) lassen sich im Kampf-Modus antippen: bewegen, ein- und aussteigen. Boot nur auf Wasser, Schlitten nur auf Schnee und Pfaden, Kutsche auf festem Untergrund und Wiese (Brücken gehen für Kutsche und Schlitten). Die Weite ist wie bei Figuren im Bewegungsfenster einstellbar. Figur auswählen, dann das Gefährt zweimal antippen: Sie geht hin und steigt ein. Gefährt mit Figuren antippen öffnet das Menü mit *Boot bewegen*, *Alle aussteigen* und den Aktionen jeder Figur. Gefährte drehen sich in Fahrtrichtung; Figuren stehen auf dem Deck und werden kleiner gezeichnet, wenn der Platz knapp ist.
 
 ## Teleportfelder, breite Karten
 - **Teleportfeld** (Objekte → Gebäude): im Bauen-Modus mit der Hand antippen, Namen vergeben, „sichtbar“ oder „verborgen (Falle)“ wählen, „Ziel antippen“. Betritt ein Spieler das Feld, fragt die App: nur diese Figur, alle Spieler oder bleiben.
@@ -120,13 +120,16 @@ Boot, Schlitten und Kutsche (Objekte unter „Lager und Wege“) lassen sich im 
 - Gelände ist in **Böden, Wände, Natur, Wege und Wasser** sortiert. Neue Beläge sind nur Optik: Holzarten zählen als Holz, Steinböden als Stein, alle Mauern als Wand, tiefes Wasser als Wasser, Laubboden als Erde.
 - **Rechteck mit Wandrand:** daneben die Art der Wand wählen.
 - **Art:** Boote, Wagen, Schlitten, Möbel, Bäume, Felsen und mehr gibt es in mehreren Arten. Vorhandene Objekte im Bauen-Modus mit der Hand antippen, um Art und Richtung zu ändern.
-- Karten mit neuen Belägen brauchen auf allen Geräten Version 60 oder neuer.
+- Karten mit neuen Belägen brauchen auf allen Geräten Version 61 oder neuer.
 
 ## Spuren von Zaubern
 
 Feuer brennt auf Holz, Gras, Wald und an brennbaren Objekten, geht nach 3 Kampfrunden (außerhalb eines Kampfes nach 60 Sekunden) aus und breitet sich nicht aus. Schall zerstört Fenster, brüchige Wände und zerbrechliche Objekte. Die übrigen Arten hinterlassen nur sichtbare Spuren (Psychisch keine). Löschen: Einstellungen der Karte oder Rückgängig im Bauen-Modus.
 
 ## Figuren
+
+- **Auswahl mit Bildern:** Knopf „Bilder“ neben der Figurenliste, nach Bereichen sortiert und mit Suche. Über 250 Figuren, darunter Schwärme, Untote, Drachen, Riesen, Feen, Konstrukte und Tiere. In Bauen → Figuren lässt sich das Aussehen vor dem Setzen wählen.
+- **Breite Türen:** Mehrere Türfelder nebeneinander werden als Falttür gezeichnet.
 
 Jede Figur ist eine selbst gezeichnete Spielfigur im Stil der Objekte (12 Klassen, Völker und Leute, Monster, Tiere) auf einem Sockel. Sockel und Rand: Spieler grün und rund, NPC blau als Raute, Gegner rot und eckig. Auswahl über „Bearbeiten“ oder beim Hinzufügen; „Automatisch“ richtet sich nach dem Namen.
 
