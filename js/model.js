@@ -27,7 +27,7 @@
     { id: 30, key: 'bruechig', name: 'Brüchige Wand' }, { id: 31, key: 'bruechig_duenn', name: 'Brüchige dünne Wand' }, { id: 32, key: 'schutt', name: 'Schutt' }, { id: 33, key: 'duenneis', name: 'Dünnes Eis' },
     { id: 34, key: 'holz_dunkel', name: 'Dunkles Holz' }, { id: 35, key: 'holz_grau', name: 'Verwittertes Holz' }, { id: 36, key: 'parkett', name: 'Parkett' },
     { id: 37, key: 'stein_blau', name: 'Blaue Steinplatten' }, { id: 38, key: 'fliesen', name: 'Fliesen' }, { id: 39, key: 'stein_rissig', name: 'Rissige Steinplatten' }, { id: 40, key: 'stein_reif', name: 'Bereifter Stein' }, { id: 41, key: 'teppichboden', name: 'Teppichboden' },
-    { id: 42, key: 'wand_sand', name: 'Sandsteinmauer' }, { id: 43, key: 'wand_ziegel', name: 'Ziegelmauer' }, { id: 44, key: 'wand_holz', name: 'Holzwand' }, { id: 45, key: 'palisade', name: 'Palisade' }, { id: 46, key: 'wand_eis', name: 'Eiswand' },
+    { id: 42, key: 'wand_sand', name: 'Sandstein' }, { id: 43, key: 'wand_ziegel', name: 'Ziegelmauer' }, { id: 44, key: 'wand_holz', name: 'Holzwand' }, { id: 45, key: 'palisade', name: 'Palisade' }, { id: 46, key: 'wand_eis', name: 'Eiswand' },
     { id: 47, key: 'laub', name: 'Laubboden' }, { id: 48, key: 'tiefwasser', name: 'Tiefes Wasser' }
   ];
   /* Neue Beläge sind nur Optik: Für alle Regeln zählt das Grundgelände (Holz, Stein, Wand, Erde, Wasser). */
