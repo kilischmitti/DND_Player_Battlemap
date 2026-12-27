@@ -2041,6 +2041,18 @@
     if (M.douse(s)) toast('Wind und Wetter löschen Feuer oder vertreiben Nebel');
     sight(); s.fog.v++; touch(); renderViewBtns(); renderFogFab(); renderHud(); invalidate();
   }
+  /* Regler für die Stärke der Darstellung. Beim Ziehen wird das Fenster durchsichtig, damit man die Wirkung auf der Karte sieht. */
+  function powerSlider(s) {
+    var val = h('span', { class: 'val', id: 'wxPowerVal' }), timer = 0, row;
+    var inp = h('input', { type: 'range', min: 10, max: 100, step: 5, id: 'wxPower', 'aria-label': 'Stärke des Effekts in Prozent', oninput: function () {
+      s.wxInt[s.weather] = +inp.value; show(); invalidate(); peek(1200);
+    }, onchange: function () { touch(); peek(500); } });
+    function show() { val.textContent = inp.value + ' %'; inp.setAttribute('aria-valuetext', inp.value + ' Prozent'); }
+    function peek(ms) { var b = row.closest('.backdrop'); if (!b) return; b.classList.add('peek'); clearTimeout(timer); timer = setTimeout(function () { b.classList.remove('peek'); }, ms); }
+    inp.value = M.weatherPower(s); show();
+    row = h('div', { class: 'wxpower' }, h('div', { class: 'wxp-head' }, h('span', { class: 'lbl' }, 'Stärke des Effekts'), val), inp, h('p', { class: 'muted' }, 'Normal ist 20 %. Ändert nur die Darstellung, nicht Regeln und Sichtweite.'));
+    return row;
+  }
   function openWeather() {
     cancelAction(); closeMenu();
     var s = S.scene, box = h('div', { class: 'form' });
@@ -2055,6 +2067,7 @@
       box.appendChild(h('h3', null, 'Wetter: ' + w.name));
       box.appendChild(h('div', { class: 'wxrow' }, M.WEATHER.map(function (d) { return ib(d.key, d.name, s.weather === d.key, function () { s.weather = d.key; }, null, true); })));
       var hint = window.RFWetter.hint(s); if (hint) box.appendChild(h('p', { class: 'warnline', id: 'wxHint' }, hint));
+      if (s.weather !== 'klar') box.appendChild(powerSlider(s));
       if (s.weather !== 'klar') box.appendChild(h('div', { class: 'stepper' }, h('span', { class: 'lbl' }, 'Sichtweite (Hausregel)'),
         h('button', { type: 'button', class: 'btn icon-only', id: 'wxLess', 'aria-label': 'Sicht kürzer', onclick: function () { s.range[s.weather] = lim ? Math.max(3, lim - 3) : 30; wxApply(); draw(); } }, icon('minus', 20)),
         h('span', { class: 'ftbox', id: 'wxRange' }, lim ? lim + ' m' : 'unbegrenzt'),
@@ -2079,7 +2092,7 @@
     hud.appendChild(card); hud.className = '';
   }
   function lightningTick() {
-    var s = S.scene; if (s.weather !== 'gewitter' || document.hidden || Math.random() > .13) return;
+    var s = S.scene; if (s.weather !== 'gewitter' || document.hidden || Math.random() > Math.min(.42, .13 * M.weatherPower(s) / 20)) return;
     strike(Math.floor(Math.random() * s.cols), Math.floor(Math.random() * s.rows));
   }
   function boltFx(x, y, seed) { var s = S.scene; effect(700, function (gx, p) { window.RFWetter.bolt(gx, (x + .5) * C, (y + .5) * C, p, seed, s.cols * C, s.rows * C); }); }

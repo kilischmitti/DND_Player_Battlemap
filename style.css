@@ -362,3 +362,7 @@ input.num { width: 56px; text-align: center; padding: 0 4px; min-height: 40px; f
 .f-level { background: #c3a0f5; } .f-tap { background: #f0c365; } .f-drive { background: #7fcf9b; } .f-light { background: #ffe36b; } .f-trap { background: #f08377; } .f-secret { background: #d5dbe8; } .f-cover { background: #9db4d8; } .f-var, .f-size { background: #1c2338; color: #fff; border-color: #ffffff70; }
 .objinfo { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 15px; color: var(--muted); min-height: 24px; } .objinfo b { color: var(--text); } .objinfo span { display: inline-flex; align-items: center; gap: 6px; }
 .chip[data-obj] { width: 94px; }
+/* Stärke der Wettereffekte */
+.wxpower { display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-hi); } .wxpower p { margin: 0; font-size: 14px; }
+.wxp-head { display: flex; justify-content: space-between; align-items: center; } .wxpower input { width: 100%; height: 44px; margin: 0; accent-color: var(--brass); touch-action: none; }
+.backdrop.peek { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; } .backdrop.peek .card { background: transparent; border-color: transparent; box-shadow: none; } .backdrop.peek .card * { visibility: hidden; } .backdrop.peek .wxpower, .backdrop.peek .wxpower * { visibility: visible; }

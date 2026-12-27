@@ -64,40 +64,53 @@
     g.save(); g.beginPath();
     for (y = v.y0; y <= v.y1; y++) { var run = -1; for (x = v.x0; x <= v.x1 + 1; x++) { var out = x <= v.x1 && !M.isIndoor(s, y * s.cols + x); if (out && run < 0) run = x; if (!out && run >= 0) { g.rect(run * C, y * C, (x - run) * C, C); run = -1; } } }
     g.clip();
-    var area = Math.min(2.5, W * H / (900 * 900)), i, t = time / 1000;
-    function wash(col) { g.fillStyle = col; g.fillRect(X0, Y0, W, H); }
+    var area = Math.min(2.5, W * H / (900 * 900)), t = time / 1000;
+    /* f: 1 = normale Stärke (20 %), 5 = volle Stärke (100 %). Mehr Teilchen, dazu länger, dicker und schneller. */
+    var f = M.weatherPower(s) / 20, big = 1 + (f - 1) * .16, fast = 1 + (f - 1) * .12;
+    function al(a, lim) { return Math.min(Math.max(a, lim), f < 1 ? a * f : a * (1 + (f - 1) * .5)).toFixed(3); }
+    function wash(rgb, a, lim) { g.fillStyle = 'rgba(' + rgb + ',' + al(a, lim || .5) + ')'; g.fillRect(X0, Y0, W, H); }
     function streaks(n, len, dx, speed, col, width) {
+      len *= big; speed *= fast; width *= 1 + (f - 1) * .1;
       g.strokeStyle = col; g.lineWidth = width; g.lineCap = 'round'; g.beginPath();
       for (var k = 0; k < n; k++) { var px = X0 + ((h(k) * W + t * speed * dx) % W + W) % W, py = Y0 + (h(k + 999) * H + t * speed * (.8 + h(k + 5) * .4)) % H; g.moveTo(px, py); g.lineTo(px - dx * len, py - len); }
       g.stroke();
     }
     function flakes(n, dx, speed, size) {
+      speed *= fast; size *= big; if (f > 1) n = Math.round(n * (1 + (f - 1) * .15));
       g.fillStyle = 'rgba(255,255,255,.92)'; g.beginPath();
       for (var k = 0; k < n; k++) { var px = X0 + ((h(k) * W + t * speed * dx + Math.sin(t * 1.4 + k) * 18) % W + W) % W, py = Y0 + (h(k + 999) * H + t * speed * (.6 + h(k + 5))) % H, r = size * (.5 + h(k + 3)); g.moveTo(px + r, py); g.arc(px, py, r, 0, 7); }
       g.fill();
     }
     function gusts(n, speed, col, width) {
+      speed *= fast; width *= big; if (f > 1) n = Math.round(n * (1 + (f - 1) * .3));
       g.strokeStyle = col; g.lineWidth = width; g.lineCap = 'round';
-      for (var k = 0; k < n; k++) { var px = X0 + (h(k) * (W + 300) + t * speed * (.7 + h(k + 2) * .6)) % (W + 300) - 150, py = Y0 + h(k + 50) * H, l = 60 + h(k + 7) * 110; g.beginPath(); g.moveTo(px, py); g.quadraticCurveTo(px + l * .5, py - 14 * h(k + 8), px + l, py); g.stroke(); }
+      for (var k = 0; k < n; k++) { var px = X0 + (h(k) * (W + 300) + t * speed * (.7 + h(k + 2) * .6)) % (W + 300) - 150, py = Y0 + h(k + 50) * H, l = (60 + h(k + 7) * 110) * big; g.beginPath(); g.moveTo(px, py); g.quadraticCurveTo(px + l * .5, py - 14 * h(k + 8), px + l, py); g.stroke(); }
+    }
+    /* Aufschlagende Tropfen, erst über der normalen Stärke */
+    function splashes(n) {
+      if (f <= 1) return; g.strokeStyle = 'rgba(215,232,255,.6)'; g.lineWidth = 1.6; g.beginPath();
+      for (var k = 0; k < n; k++) { var c = t * 2.2 + h(k + 70), q = c % 1, z = k + Math.floor(c) * 37, px = X0 + h(z) * W, py = Y0 + h(z + 400) * H, r = 2 + q * 9; g.moveTo(px + r, py); g.ellipse(px, py, r, r * .5, 0, 0, 7); }
+      g.stroke();
     }
     function banks(n, rgb, alpha, speed) {
+      n = Math.round(n * (1 + (f - 1) * .3)); alpha = al(alpha, .72); speed *= fast;
       for (var k = 0; k < n; k++) {
         var r = 140 + h(k + 4) * 190, px = X0 + (h(k) * (W + 2 * r) + t * speed * (.5 + h(k + 9))) % (W + 2 * r) - r, py = Y0 + h(k + 30) * H, gr = g.createRadialGradient(px, py, 0, px, py, r);
         gr.addColorStop(0, 'rgba(' + rgb + ',' + alpha + ')'); gr.addColorStop(1, 'rgba(' + rgb + ',0)'); g.fillStyle = gr; g.fillRect(px - r, py - r, 2 * r, 2 * r);
       }
     }
-    var n = function (k) { return Math.round(k * Math.max(.4, area)); };
-    if (w === 'regen') { wash('rgba(40,70,120,.08)'); streaks(n(140), 22, -.2, 620, 'rgba(190,220,255,.65)', 2); }
-    else if (w === 'starkregen') { wash('rgba(20,40,80,.2)'); streaks(n(360), 36, -.3, 900, 'rgba(190,220,255,.7)', 2.4); }
-    else if (w === 'gewitter') { wash('rgba(12,18,48,.32)'); streaks(n(300), 34, -.45, 950, 'rgba(180,210,255,.65)', 2.4); }
-    else if (w === 'sturm') { wash('rgba(25,35,60,.24)'); streaks(n(220), 30, 1.3, 620, 'rgba(190,215,250,.55)', 2); gusts(n(22), 700, 'rgba(235,240,250,.5)', 3); }
+    var n = function (k) { return Math.round(k * f * Math.max(.4, area)); };
+    if (w === 'regen') { wash('40,70,120', .08); streaks(n(140), 22, -.2, 620, 'rgba(190,220,255,.65)', 2); splashes(n(26)); }
+    else if (w === 'starkregen') { wash('20,40,80', .2); streaks(n(360), 36, -.3, 900, 'rgba(190,220,255,.7)', 2.4); splashes(n(60)); }
+    else if (w === 'gewitter') { wash('12,18,48', .32); streaks(n(300), 34, -.45, 950, 'rgba(180,210,255,.65)', 2.4); splashes(n(50)); }
+    else if (w === 'sturm') { wash('25,35,60', .24); streaks(n(220), 30, 1.3, 620, 'rgba(190,215,250,.55)', 2); gusts(n(22), 700, 'rgba(235,240,250,.5)', 3); }
     else if (w === 'wind') { gusts(n(26), 520, 'rgba(255,255,255,.55)', 3); }
-    else if (w === 'schnee') { wash('rgba(220,232,250,.12)'); flakes(n(240), .2, 80, 3.2); }
-    else if (w === 'schneesturm') { wash('rgba(225,235,250,.28)'); banks(9, '240,246,255', .34, 190); flakes(n(420), 2.4, 160, 3); gusts(n(14), 600, 'rgba(255,255,255,.55)', 3); }
-    else if (w === 'nebel') { wash('rgba(200,208,218,.22)'); banks(16, '222,228,236', .4, 26); }
-    else if (w === 'sandsturm') { wash('rgba(190,140,60,.3)'); banks(9, '214,168,90', .42, 260); streaks(n(260), 10, 3.5, 190, 'rgba(120,80,30,.6)', 2.2); }
-    else if (w === 'hitze') { wash('rgba(255,130,30,.13)'); }
-    else if (w === 'kaelte') { wash('rgba(130,190,255,.16)'); }
+    else if (w === 'schnee') { wash('220,232,250', .12); flakes(n(240), .2, 80, 3.2); }
+    else if (w === 'schneesturm') { wash('225,235,250', .28); banks(9, '240,246,255', .34, 190); flakes(n(420), 2.4, 160, 3); gusts(n(14), 600, 'rgba(255,255,255,.55)', 3); }
+    else if (w === 'nebel') { wash('200,208,218', .22); banks(16, '222,228,236', .4, 26); }
+    else if (w === 'sandsturm') { wash('190,140,60', .3); banks(9, '214,168,90', .42, 260); streaks(n(260), 10, 3.5, 190, 'rgba(120,80,30,.6)', 2.2); }
+    else if (w === 'hitze') { wash('255,130,30', .13); }
+    else if (w === 'kaelte') { wash('130,190,255', .16); }
     g.restore();
   }
   function bolt(g, x, y, p, seed, W, H) {

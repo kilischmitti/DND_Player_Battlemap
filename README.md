@@ -151,6 +151,7 @@ Jede Figur ist eine selbst gezeichnete Spielfigur im Stil der Objekte (12 Klasse
 
 - Sieben Tageszeiten, nachts Neumond oder Vollmond (Dämmerlicht).
 - Wetter mit Regelhinweisen nach SRD 5.2.1. Die verkürzte Sichtweite ist eine Hausregel und einstellbar. Blitze sind nur ein Effekt.
+- **Stärke des Effekts:** Regler je Wetter von 10 bis 100 %. 20 % ist normal, 100 % das Fünffache. Ändert nur die Darstellung (bei Gewitter auch, wie oft Blitze zu sehen sind), nicht Regeln oder Sichtweite.
 - Höhlen und Innenräume raum- oder feldweise markieren; dort wirken Uhrzeit und Wetter nicht.
 - Gedächtnis: Am Tag Erkundetes bleibt nachts erkennbar, nur im Dunkeln Gesehenes bleibt auch tagsüber dunkler.
 
