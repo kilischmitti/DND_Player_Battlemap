@@ -24,6 +24,10 @@
         box.appendChild(h('button', { type: 'button', class: 'btn primary', id: 'sesStart', onclick: async function () { await K.start(name.value.trim() || 'Sitzung'); A.header(); dlg.close(); A.toast('Aufnahme läuft'); } }, h('span', { class: 'recdot' }), 'Aufnahme starten'));
         box.appendChild(h('p', { class: 'muted' }, 'Zeichnet Wege, Angriffe, Zauber, Türen, Aufgedecktes, Zustände und Kämpfe auf. Am Ende gibt es Statistiken und einen Zeitraffer.'));
       }
+      var file = h('input', { type: 'file', accept: '.json,application/json', class: 'sr', id: 'sesFile', onchange: async function (e) {
+        var f = e.target.files[0]; e.target.value = ''; if (!f) return; var d;
+        try { d = JSON.parse(await f.text()); if (!d.session) { A.toast(d.scenes ? 'Das ist eine Kartendatei, bitte unter „Karten“ laden' : 'Datei nicht lesbar'); return; } await take(d); } catch (x) { A.toast('Datei nicht lesbar'); return; } draw();
+      } });
       if (old.length) {
         box.appendChild(h('h3', null, 'Frühere Sitzungen'));
         old.forEach(function (q) {
@@ -31,8 +35,24 @@
             h('button', { type: 'button', class: 'btn icon-only', 'aria-label': 'Sitzung löschen', onclick: async function () { if (await A.confirm('Sitzung löschen?', '„' + q.name + '“ mit Zeitraffer und Statistik wird gelöscht. Deine Karten bleiben.', 'Löschen', true)) { await K.remove(q.id); draw(); } } }, A.icon('trash', 20))));
         });
       }
+      box.appendChild(h('div', { class: 'row wrap' }, h('button', { type: 'button', class: 'btn', id: 'sesLoad', onclick: function () { file.click(); } }, A.icon('upload', 20), 'Sitzung aus Datei laden'), file));
     }
     dlg = A.modal('Spielsitzung', box, [{ label: 'Schließen' }], { focus: false, onClose: function () { clearTimeout(tick); } }); draw();
+  }
+
+  /* ---------- Als Datei sichern und laden ---------- */
+  function endMaps(ses) { var d = new Date(ses.head.end).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }); return ses.res.ends.map(function (e) { var m = K.final(e); m.name = m.name.slice(0, 40) + ' (Ende ' + d + ')'; return m; }); }
+  async function saveFile() {
+    var ses = last, imgs = {}, ids = ses.head.imgs || [], i, v; for (i = 0; i < ids.length; i++) { v = await root.RFStore.getImage(ids[i]); if (v) imgs[ids[i]] = v; }
+    A.download('kriegsrat-sitzung-' + A.slug(ses.head.name) + '.json', { app: 'kriegsrat', v: 1, session: { head: ses.head, events: ses.events }, images: imgs, scenes: await A.packScenes(endMaps(ses)) });
+  }
+  async function keepEnd() { var n = await A.importScenes(await A.packScenes(endMaps(last))); A.toast(n === 1 ? 'Endstand liegt jetzt unter „Karten“' : n + ' Endstände liegen jetzt unter „Karten“'); }
+  async function take(d) {
+    var im = d.images || {}, k, neu = await K.add(d.session); /* wirft bei unlesbarer Datei */
+    for (k in im) if (typeof im[k] === 'string' && !await root.RFStore.getImage(k)) await root.RFStore.putImage(k, im[k]);
+    A.toast(neu ? 'Sitzung geladen' : 'Diese Sitzung ist schon vorhanden');
+    var sc = d.scenes || []; if (sc.length && await A.confirm('Endstand übernehmen?', (sc.length === 1 ? 'Die Karte „' + sc[0].name + '“' : sc.length + ' Karten') + ' mit allen Figuren wie am Ende der Sitzung. Sie kommt neu dazu, deine Karten bleiben unverändert.', 'Übernehmen')) { await A.importScenes(sc); A.toast('Endstand liegt jetzt unter „Karten“'); }
+    return d.session.head.id;
   }
 
   /* ---------- Auswertung ---------- */
@@ -64,7 +84,7 @@
     }
     box.appendChild(h('p', { class: 'muted' }, tag(last.head.start) + ', ' + uhr(last.head.start) + ' bis ' + uhr(last.head.end) + ' Uhr'));
     box.appendChild(h('div', { id: 'sesTabs' }, A.seg([{ v: 'gruppe', l: 'Gruppe' }, { v: 'spieler', l: 'Spieler' }, { v: 'titel', l: 'Titel' }, { v: 'verlauf', l: 'Verlauf' }], tab, function (v) { tab = v; draw(); }))); box.appendChild(body); draw();
-    A.modal(last.head.name, box, [{ label: 'Schließen' }, { label: 'Zeitraffer abspielen', kind: 'primary', icon: 'play', onclick: function () { startFilm(id); } }], { wide: true, focus: false });
+    A.modal(last.head.name, box, [{ label: 'Endstand als Karte', icon: 'map', close: false, onclick: function () { keepEnd(); } }, { label: 'Als Datei sichern', icon: 'download', close: false, onclick: function () { saveFile(); } }, { label: 'Zeitraffer abspielen', kind: 'primary', icon: 'play', onclick: function () { startFilm(id); } }], { wide: true, focus: false });
   }
 
   /* ---------- Zeitraffer: spielt auf einer Kopie, die echte Karte bleibt unberührt ---------- */
@@ -87,10 +107,7 @@
   function cap(t) { var c = document.getElementById('filmCap'); if (c) { c.textContent = t || ''; c.classList.toggle('on', !!t); } }
   function base(e) { if (!F.doc || F.doc.id !== e.doc.id) F.cam = null; F.doc = JSON.parse(JSON.stringify(e.doc)); F.lv = e.lv | 0; F.dirty = true; }
   /* Ebene zeigen, auf der die meisten Spieler stehen */
-  function level() {
-    if (!F.doc.levels) return 0; var n = {}, best = F.lv, id; for (id in F.doc.tokens) { var t = F.doc.tokens[id]; if (t.kind === 'player' && !t.dead) n[t.lv | 0] = (n[t.lv | 0] || 0) + 1; }
-    Object.keys(n).forEach(function (k) { if (n[k] > (n[best] || 0)) best = +k; }); return best;
-  }
+  function level() { return K.crowd(F.doc, F.lv); }
   function apply() { var lv = level(); if (lv !== F.lv) F.cam = null; F.lv = lv;
     var s = M.deserialize(K.unpack(F.doc, lv)), old = A.scene();
     /* unveränderte Bodenfelder weiterverwenden, sonst rechnet die App die Übergänge der ganzen Karte jedes Mal neu */
@@ -157,5 +174,5 @@
   }
   async function endFilm(back) { if (!F) return; cancelAnimationFrame(F.raf); var id = F.id; F = null; document.getElementById('film').remove(); A.rate(1); await A.leaveFilm(); if (back) openResult(id); }
 
-  root.RFSitzung = { init: function (a) { A = a; }, open: openSession, result: openResult, film: startFilm, end: endFilm, seek: function (t) { if (F) seek(t); }, toggle: function () { if (F) document.getElementById('filmPlay').click(); }, get state() { return F; } };
+  root.RFSitzung = { init: function (a) { A = a; }, open: openSession, take: take, result: openResult, film: startFilm, end: endFilm, seek: function (t) { if (F) seek(t); }, toggle: function () { if (F) document.getElementById('filmPlay').click(); }, get state() { return F; } };
 })(window);

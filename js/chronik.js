@@ -19,6 +19,12 @@
     return O().unflatten(d, lv);
   }
 
+  function images(ser) { var o = {}; [ser].concat(ser.levels ? Object.keys(ser.levels).map(function (k) { return (ser.levels[k] || {}).data; }) : []).forEach(function (l) { if (l && l.bg && l.bg.imgId) o[l.bg.imgId] = 1; }); return Object.keys(o); }
+  /* Endstand einer Karte als normaler Spielstand; die Zähler für neue Figurennamen kommen aus den vorhandenen Namen */
+  function final(e) {
+    var d = unpack(e.doc, e.lv); (d.tokens || []).forEach(function (t) { var m = /(\d+)$/.exec(t.name || ''); d.counters[t.kind] = Math.max(d.counters[t.kind] | 0, m ? Math.min(999, +m[1]) : 0); }); return d;
+  }
+
   /* ---------- Aufnahme ---------- */
   var rec = null, app = null;
   function clock() { return rec.head.ms + (rec.head.paused ? 0 : Date.now() - rec.since); }
@@ -37,7 +43,7 @@
     if (!rec) return; clearTimeout(rec.soon); rec.soon = 0;
     if (rec.head.paused || !rec.dirty) return;
     var s = app.scene(); if (!s) return; rec.dirty = false;
-    var d = pack(app.serialize(s));
+    var ser = app.serialize(s), d = pack(ser); rec.head.imgs = rec.head.imgs || []; images(ser).forEach(function (q) { if (rec.head.imgs.indexOf(q) < 0) rec.head.imgs.push(q); });
     if (!rec.doc || rec.doc.id !== d.id) {
       put({ k: 'base', doc: d, lv: s.lv | 0, pause: rec.skip ? 1 : 0 }); rec.skip = false; rec.doc = d; rec.head.last = d.id;
       if (rec.head.maps.indexOf(d.name) < 0) rec.head.maps.push(d.name); return;
@@ -76,6 +82,13 @@
     var parts = await Promise.all(Array.from({ length: h.n }, function (_, i) { return Store().getMeta('sess:' + id + ':' + i); }));
     return { head: h, events: [].concat.apply([], parts.filter(Boolean)) };
   }
+  /* Sitzung aus einer Datei übernehmen: vorher prüfen, ob sie sich wirklich auswerten lässt */
+  async function add(ses) {
+    var h = ses && ses.head, ev = ses && ses.events; if (!h || !/^[a-z0-9]{6,24}$/.test(h.id) || !Array.isArray(ev) || !ev.length || ev[0].k !== 'base') throw new Error('format');
+    var head = { id: h.id, name: String(h.name || 'Sitzung').slice(0, 40), start: +h.start || 0, end: +h.end || 0, ms: +h.ms || 0, n: 1, count: ev.length, maps: (h.maps || []).map(String), imgs: (h.imgs || []).map(String), paused: false };
+    analyse({ head: head, events: ev }, null); var l = await list(); if (l.indexOf(h.id) >= 0) return false;
+    await Store().setMeta('sess:' + h.id + ':0', ev); await Store().setMeta('sess:' + h.id, head); await Store().setMeta('sessions', [h.id].concat(l)); return true;
+  }
   async function remove(id) {
     var h = await Store().getMeta('sess:' + id), l = await list(), i; await Store().setMeta('sessions', l.filter(function (k) { return k !== id; }));
     var j = []; for (i = 0; i < (h ? h.n : 0); i++) j.push(Store().delMeta('sess:' + id + ':' + i)); await Promise.all(j); await Store().delMeta('sess:' + id);
@@ -90,7 +103,7 @@
     return n;
   }
   function analyse(sess, names) {
-    var ev = sess.events, doc = null, log = [], who = {}, film = [], keys = [], at = 0, busy = null, patches = 0, lastHit = {}, land = {}, curId = null;
+    var ev = sess.events, doc = null, log = [], who = {}, film = [], keys = [], at = 0, busy = null, patches = 0, lastHit = {}, land = {}, curId = null, ends = {}, endLv = {};
     var g = { ms: sess.head.ms, fights: 0, rounds: 0, fightMs: 0, doors: 0, secrets: 0, area: 0, meters: 0, ride: 0, maps: 0, down: 0, kills: 0 }, fightAt = {}, foes = {};
     function man(id) {
       var t = doc && doc.tokens[id]; if (!t) return who[id] || null;
@@ -106,7 +119,7 @@
     ev.forEach(function (e, i) {
       if (e.k === 'base' && doc && doc.id === e.doc.id && !e.pause) e = { k: 'p', t: e.t, w: e.w, o: O().diff(doc, e.doc).filter(function (o) { return !SKIP[o[0][0]]; }) };
       if (e.k === 'base') {
-        survey(); var old = doc && doc.id === e.doc.id ? land[doc.id].to : null; doc = JSON.parse(JSON.stringify(e.doc)); survey(); if (old !== null) land[doc.id].from += land[doc.id].to - old; Object.keys(doc.tokens).forEach(function (id) { if (doc.tokens[id].kind === 'player') man(id); });
+        if (doc) ends[doc.id] = doc; endLv[e.doc.id] = e.lv | 0; survey(); var old = doc && doc.id === e.doc.id ? land[doc.id].to : null; doc = JSON.parse(JSON.stringify(e.doc)); survey(); if (old !== null) land[doc.id].from += land[doc.id].to - old; Object.keys(doc.tokens).forEach(function (id) { if (doc.tokens[id].kind === 'player') man(id); });
         Object.keys(doc.fights || {}).forEach(function (f) { if (!fightAt[f]) { fightAt[f] = e.t; g.fights++; } });
         var fresh = curId !== doc.id; curId = doc.id; if (fresh) g.maps++;
         keys.push({ i: i, at: at, doc: JSON.stringify(doc), lv: e.lv | 0 }); patches = 0; busy = null;
@@ -177,8 +190,11 @@
       ['meters', 'ride', 'atk', 'hit', 'spells', 'kills', 'down', 'taken', 'dodged'].forEach(function (k) { q[k] += p[k]; }); q.best = Math.max(q.best, p.best); q.maps.push(p.map); return out;
     }, []);
     var worst = Object.keys(foes).sort(function (a, b) { return foes[b] - foes[a]; })[0]; if (worst && who[worst]) g.foe = { name: who[worst].name, n: foes[worst] };
-    return { group: g, players: pl, titles: titles(pl), log: log, film: film, keys: keys, total: at };
+    if (doc) ends[doc.id] = doc; /* zuletzt gesehener Stand jeder bespielten Karte, geöffnet auf der Ebene der meisten Spieler */
+    ends = Object.keys(ends).map(function (k) { return { doc: ends[k], lv: crowd(ends[k], endLv[k]) }; });
+    return { ends: ends, group: g, players: pl, titles: titles(pl), log: log, film: film, keys: keys, total: at };
   }
+  function crowd(doc, lv) { if (!doc.levels) return 0; var n = {}; Object.keys(doc.tokens).forEach(function (id) { var t = doc.tokens[id]; if (t.kind === 'player' && !t.dead) n[t.lv | 0] = (n[t.lv | 0] || 0) + 1; }); Object.keys(n).forEach(function (k) { if (n[k] > (n[lv] || 0)) lv = +k; }); return lv; }
   /* Titel: nur wer den Wert wirklich hat, bei Gleichstand teilen sich höchstens drei den Titel */
   function titles(pl) {
     var out = [], one = function (n, a, b) { return n + ' ' + (n === 1 ? a : b); };
@@ -202,7 +218,7 @@
 
   root.RFChronik = {
     init: function (a) { app = a; }, pack: pack, unpack: unpack, start: start, stop: stop, pause: pause, resume: resume, changed: changed, capture: capture, fx: fx, flush: flush,
-    heads: heads, load: load, remove: remove, analyse: analyse, steps: steps, num: num,
+    heads: heads, load: load, remove: remove, add: add, images: images, final: final, crowd: crowd, analyse: analyse, steps: steps, num: num,
     get head() { return rec ? rec.head : null; }, get ms() { return rec ? clock() : 0; }, get count() { return rec ? rec.head.count + rec.buf.length : 0; }
   };
 })(window);

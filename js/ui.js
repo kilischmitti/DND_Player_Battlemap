@@ -1803,8 +1803,11 @@
       var im = new Image(); im.onload = function () { if (S.bgImgId === id) { S.bgImg = im; invalidate(); } }; im.src = d;
     });
   }
+  /* Hintergrundbilder eines Spielstands, auch die der anderen Ebenen */
+  function imgIds(d) { return window.RFChronik.images(d); }
   async function pruneImages() {
-    try { var used = {}; (await Store.allScenes()).forEach(function (d) { if (d.bg) used[d.bg.imgId] = true; }); if (S.scene && S.scene.bg) used[S.scene.bg.imgId] = true; await Store.pruneImages(used); } catch (e) { /* unkritisch */ }
+    try { var used = {}; var mark = function (id) { used[id] = true; }; (await Store.allScenes()).forEach(function (d) { imgIds(d).forEach(mark); });
+      if (S.scene) imgIds(M.serialize(S.film ? S.film.scene : S.scene)).forEach(mark); (await window.RFChronik.heads()).forEach(function (q) { (q.imgs || []).forEach(mark); }); await Store.pruneImages(used); } catch (e) { /* unkritisch */ }
   }
   async function removeBg() {
     if (!(await confirmBox('Hintergrundbild entfernen?', 'Das Bild wird aus dieser Karte gelöscht. Das gemalte Gelände bleibt.', 'Entfernen', true))) return;
@@ -2009,26 +2012,35 @@
     a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
   }
-  async function exportScenes(list, name) {
+  async function packScenes(list) {
     var out = [];
     for (var i = 0; i < list.length; i++) {
       var d = list[i].terrain instanceof Uint8Array ? M.serialize(list[i]) : Object.assign({}, list[i]);
       if (d.bg) d.bgData = await Store.getImage(d.bg.imgId);
+      var ids = imgIds(d).filter(function (id) { return !d.bg || id !== d.bg.imgId; }); if (ids.length) { d.images = {}; for (var j = 0; j < ids.length; j++) d.images[ids[j]] = await Store.getImage(ids[j]); }
       out.push(d);
     }
-    download(name, { app: 'kriegsrat', v: 1, scenes: out });
+    return out;
+  }
+  async function exportScenes(list, name) { download(name, { app: 'kriegsrat', v: 1, scenes: await packScenes(list) }); }
+  async function importScenes(arr) {
+    for (var k = 0; k < arr.length; k++) {
+      var d = arr[k], im = d.images || {}, txt = JSON.stringify(Object.assign({}, d, { images: undefined, bgData: undefined })), ids = Object.keys(im);
+      for (var j = 0; j < ids.length; j++) if (typeof im[ids[j]] === 'string') { var nid = M.uid(); await Store.putImage(nid, im[ids[j]]); txt = txt.split(JSON.stringify(ids[j])).join(JSON.stringify(nid)); }
+      var sc = M.deserialize(JSON.parse(txt)); sc.id = M.uid(); sc.updated = Date.now();
+      if (sc.bg) { if (typeof d.bgData === 'string') { sc.bg.imgId = M.uid(); await Store.putImage(sc.bg.imgId, d.bgData); } else sc.bg = null; }
+      await Store.putScene(M.serialize(sc));
+    }
+    return arr.length;
   }
   async function importFiles(files) {
     var n = 0;
     for (var i = 0; i < files.length; i++) {
       try {
-        var d = JSON.parse(await files[i].text()), arr = d && d.scenes ? d.scenes : (d && d.terrain ? [d] : null);
+        var d = JSON.parse(await files[i].text()); if (d && d.session) { await window.RFSitzung.take(d); continue; }
+        var arr = d && d.scenes ? d.scenes : (d && d.terrain ? [d] : null);
         if (!arr) throw new Error('format');
-        for (var k = 0; k < arr.length; k++) {
-          var sc = M.deserialize(arr[k]); sc.id = M.uid(); sc.updated = Date.now();
-          if (sc.bg) { if (typeof arr[k].bgData === 'string') { sc.bg.imgId = M.uid(); await Store.putImage(sc.bg.imgId, arr[k].bgData); } else sc.bg = null; }
-          await Store.putScene(M.serialize(sc)); n++;
-        }
+        n += await importScenes(arr);
       } catch (e) { toast('Datei nicht lesbar: ' + files[i].name); }
     }
     if (n) toast(n + (n === 1 ? ' Karte importiert' : ' Karten importiert'));
@@ -2226,7 +2238,7 @@
   var FX_NAMES = {}; Object.keys(R.EFFECTS).forEach(function (k) { FX_NAMES[k] = R.EFFECTS[k].name; });
   FX_NAMES.sky = function (time, weather) { return M.timeDef(time)[1] + ', ' + M.weatherDef(weather).name; };
   window.RFSitzung.init({
-    h: h, icon: icon, modal: modal, confirm: confirmBox, field: field, seg: seg, toast: toast, header: function () { renderHeader(); renderFogFab(); }, names: FX_NAMES,
+    h: h, icon: icon, modal: modal, confirm: confirmBox, field: field, seg: seg, toast: toast, slug: slug, download: download, packScenes: packScenes, importScenes: importScenes, uid: M.uid, header: function () { renderHeader(); renderFogFab(); }, names: FX_NAMES,
     fig: function (p, px) { return figCanvas(window.RFFig.keyFor({ name: p.name, fig: p.fig, kind: p.kind }), p.race, px); },
     enterFilm: async function () {
       await saveNow(); cancelAction(); closeMenu();

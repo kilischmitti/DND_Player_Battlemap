@@ -169,7 +169,9 @@ Jede Figur ist eine selbst gezeichnete Spielfigur im Stil der Objekte (12 Klasse
 - Verborgene Gegner heißen im Verlauf „Verborgener Gegner“. Schaden wird nicht erfasst, nur Treffer und Fehlschläge.
 - Besiegte zählen für die Figur, die das Ziel zuletzt getroffen hat.
 - Nach einem Neustart der App läuft eine offene Aufnahme weiter.
-- Sitzungen liegen nur auf dem Gerät des Spielleiters. Der Zeitraffer läuft auf einer Kopie, die Karte bleibt unberührt, und er erscheint nicht auf dem Tischgerät.
+- **Als Datei sichern** (in der Auswertung) legt Verlauf, Zeitraffer und den Endstand jeder bespielten Karte in eine Datei. Laden auf jedem Gerät: Film-Symbol → *Sitzung aus Datei laden* oder *Karten → Importieren*.
+- **Endstand als Karte** legt den Stand vom Ende der Sitzung als neue Karte an, zum Weiterspielen beim nächsten Mal. Er enthält auch alles, was den Spielern verborgen war.
+- Sitzungen liegen im Browser des Geräts, auf dem aufgenommen wurde. Der Zeitraffer läuft auf einer Kopie, die Karte bleibt unberührt, und er erscheint nicht auf dem Tischgerät.
 
 ## Online-Modus (zwei Geräte)
 
