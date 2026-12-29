@@ -373,6 +373,8 @@ input.num { width: 56px; text-align: center; padding: 0 4px; min-height: 40px; f
 #toolbar, #party { scrollbar-width: thin; scrollbar-color: var(--brass-dim) transparent; }
 @media (max-height: 1000px) and (min-width: 1000px) { #app:not(.figs-open):has(#party > *) #palette { right: calc(max(12px, var(--sr)) + 92px); } }
 /* Flache Bildschirme, z. B. Laptops mit vergrößerter Anzeige */
+#toolbar { max-height: calc(100% - 24px); }
+@media (max-height: 960px) { #toolbar { gap: 4px; } .tool { min-height: 54px; } }
 @media (max-height: 760px) and (min-width: 700px) {
   #top { padding-top: calc(var(--st) + 8px); padding-bottom: 6px; }
   #toolbar { max-height: calc(100% - 20px); gap: 3px; padding: 5px; } .tool { min-height: 0; height: 40px; padding: 2px; gap: 1px; font-size: 11.5px; } .tool svg { width: 18px; height: 18px; }
