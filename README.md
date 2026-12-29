@@ -173,6 +173,20 @@ Jede Figur ist eine selbst gezeichnete Spielfigur im Stil der Objekte (12 Klasse
 - **Endstand als Karte** legt den Stand vom Ende der Sitzung als neue Karte an, zum Weiterspielen beim nächsten Mal. Er enthält auch alles, was den Spielern verborgen war.
 - Sitzungen liegen im Browser des Geräts, auf dem aufgenommen wurde. Der Zeitraffer läuft auf einer Kopie, die Karte bleibt unberührt, und er erscheint nicht auf dem Tischgerät.
 
+## Trefferpunkte der Spieler (Heldenschmiede verbinden)
+
+1. Spielleiter: **Online → Spiel öffnen**. Derselbe Code gilt für das Tischgerät und die Handys.
+2. Spieler: in der Heldenschmiede auf das **Ketten-Symbol**, Code eingeben, eigene Figur antippen.
+3. Der Spielleiter sieht die TP rechts unter dem Spielerkürzel und links neben der Figur. Antippen zeigt Rüstungsklasse, passive Werte, Rettungswürfe, Zustände, Konzentration, Todesrettungswürfe und freie Zauberplätze.
+
+- Nur in der Spielleiteransicht. Tischgerät, Spieleransicht, Sicherungen und Zeitraffer enthalten die Werte nicht, die Handys bekommen nur die Namen der Spielerfiguren.
+- Nur ansehen: Bei 0 TP, Heilung und Zuständen erscheint ein Hinweis, der Spielleiter entscheidet.
+- Ist ein Handy gesperrt oder ohne Netz, bleibt der letzte Stand blass mit Zeitangabe stehen (höchstens 12 Stunden).
+
+## Zustände
+
+Jeder der 16 Zustände bewegt sich an der Figur, zum Beispiel Sterne bei Betäubt oder Blasen bei Vergiftet. Bei „Bewegung reduzieren“ im Gerät stehen sie still.
+
 ## Online-Modus (zwei Geräte)
 
 Am Tischgerät gibt es nur, was die Figuren tun: bewegen, Blickrichtung, Erkunden, gezielte Linie, kämpfen und die Umgebung nutzen (Türen, Brücken, Bäume, Wände, Gefährte). Aufdecken, Nebel, Wetter, Kartenwahl und automatische Sicht bleiben beim Spielleiter.

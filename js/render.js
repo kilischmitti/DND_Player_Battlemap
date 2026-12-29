@@ -492,6 +492,7 @@
     if (target) {
       var tp = .5 + .5 * Math.sin(st.time / 180); g.strokeStyle = 'rgba(226,117,107,' + (.55 + tp * .4).toFixed(2) + ')'; g.lineWidth = 5; g.beginPath(); g.arc(0, 0, rad * (1.25 + tp * .12), 0, 7); g.stroke();
     }
+    var Z = root.RFZustand, zp = Z && lay < .5 && !t.dead ? Z.pose(t, st.time || 0) : null; if (zp) Z.before(g, t, rad * sc, st.time || 0);
     g.rotate(lay * Math.PI / 2 * 0.9 + (f.rot || 0)); g.scale(sc, sc);
     g.fillStyle = 'rgba(30,20,8,.3)'; g.beginPath(); g.ellipse(3, rad * .86, rad * 1.04, rad * .5, 0, 0, 7); g.fill();
     var col = lay > .5 ? mixGray(t.color, .65) : t.color, rim = root.RFFig.border[t.kind];
@@ -508,7 +509,8 @@
     shape(1, rad * .18); g.fillStyle = edge; g.fill(); g.fillStyle = 'rgba(0,0,0,.35)'; g.fill(); g.lineWidth = 3; g.strokeStyle = 'rgba(20,10,4,.85)'; g.stroke();
     shape(1); g.fillStyle = edge; g.fill(); g.stroke();
     shape(.74); g.fillStyle = col; g.fill(); g.lineWidth = 1.5; g.stroke();
-    g.save(); g.translate(0, baseY - rad * 2.4 * .36 + rad * .06); if (lay > .5) g.globalAlpha *= .7; root.RFFig.draw(g, root.RFFig.keyFor(t), rad * 2.4, t.race); g.restore();
+    g.save(); g.translate(0, baseY - rad * 2.4 * .36 + rad * .06); if (lay > .5) g.globalAlpha *= .7; if (zp) { g.translate(zp.dx, zp.tilt < -1 ? rad * .42 : 0); g.rotate(zp.tilt); g.scale(1, zp.sy); g.globalAlpha *= zp.alpha; } root.RFFig.draw(g, root.RFFig.keyFor(t), rad * 2.4, t.race); if (zp) Z.skin(g, t, rad, st.time || 0); g.restore();
+    if (zp) Z.after(g, t, rad, st.time || 0);
     if (lay < .5) {
       /* Kürzel als kleines Schild vorne am Sockel */
       var lbl = M.tokenLabel(t), fs = Math.min(22, Math.max(12, rad * .4));

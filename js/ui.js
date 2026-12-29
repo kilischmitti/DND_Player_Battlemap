@@ -180,9 +180,11 @@
     var bar = h('div', { id: 'party' });
     players.forEach(function (t) {
       var here = (t.lv | 0) === (s.lv | 0), lv = s.levels ? s.levels[t.lv | 0].name : '';
-      bar.appendChild(h('button', { class: 'pchip' + (here ? '' : ' away') + (t.dead ? ' dead' : ''), 'data-id': t.id, style: '--c:' + t.color, 'aria-label': 'Zu ' + t.name + (lv ? ', ' + lv : ''),
+      var hp = !S.pres && !S.guest && !S.film ? window.RFHelden.chip(t) : null, pc;
+      bar.appendChild(pc = h('button', { class: 'pchip' + (here ? '' : ' away') + (t.dead ? ' dead' : ''), 'data-id': t.id, style: '--c:' + t.color, 'aria-label': 'Zu ' + t.name + (lv ? ', ' + lv : ''),
         onclick: function () { if (S.busy) return; closeMenu(); focusToken(t, true); S.sel = t.id; renderParty(); invalidate(); } },
         h('b', null, M.tokenLabel(t)), s.levels ? h('small', null, lv) : null));
+      if (hp) { pc.classList.add('hashp'); bar.appendChild(hp); }
     });
     bar.appendChild(h('button', { class: 'pchip gm', id: 'weaponsBtn', onclick: weaponsDialog }, h('small', null, 'Waffen')));
     /* Nur für den Spielleiter: erst Warnhinweis, dann Ebene wählen oder NPC/Gegner bewegen */
@@ -204,6 +206,18 @@
   /* Solange das Startbild die Karte verdeckt, reicht ein einziges Bild dahinter; sonst ruckelt die Startanimation bei großen Karten */
   function covered() { var w = $('welcome'); return !!w && !w.classList.contains('gone'); }
   var behind = false;
+  var slowT = 0;
+  function slowTick() { if (!slowT) slowT = setTimeout(function () { slowT = 0; invalidate(); }, 45); }
+  /* Trefferpunkte der Spieler neben ihren Figuren, nur in der Spielleiteransicht */
+  function heroBars(sc) {
+    if (window.RFOnline.role !== 'host') return; g.save(); g.setTransform(DPR, 0, 0, DPR, 0, 0);
+    sc.tokens.forEach(function (t) {
+      if (t.kind !== 'player' || (t.lv | 0) !== (sc.lv | 0)) return; var f = S.fx[t.id] || {}, x = f.px !== undefined ? f.px : t.x, y = f.py !== undefined ? f.py : t.y;
+      var px = ((x + t.size / 2) * C - S.view.x) * S.view.z, py = ((y + t.size / 2) * C - S.view.y) * S.view.z, w = t.size * C * S.view.z; if (px < -w || py < -w || px > W + w || py > H + w) return;
+      if (S.flip) { g.save(); g.translate(px, py); g.rotate(Math.PI); window.RFHelden.bar(g, t, 0, 0, w); g.restore(); } else window.RFHelden.bar(g, t, px, py, w);
+    });
+    g.restore();
+  }
   function frame() {
     raf = 0;
     if (covered()) { if (behind || !S.scene) return; behind = true; } else behind = false;
@@ -234,7 +248,9 @@
       playerView: S.pres, fogAlpha: !sc.fog.on ? 0 : S.pres ? 1 : S.mode === 'explore' ? .55 : S.mode === 'combat' ? .4 : 0,
       bgImg: S.bgImg, calib: S.calib ? S.calib.pts : null, area: area, showStarts: S.mode === 'build' && !S.pres
     });
+    if (!S.pres && !S.guest && !S.film) heroBars(sc);
     if (window.RFBlend && window.RFBlend.pending) invalidate();
+    if (window.RFZustand.moving(sc, S.pres ? function (t) { return M.tokenVisible(sc, t); } : null) || (!S.pres && window.RFHelden.urgent())) slowTick(); /* Zustände bewegen sich mit rund 20 Bildern, das schont den Akku */
     if (sc.weather !== 'klar' && sc.weather !== 'hitze' && sc.weather !== 'kaelte') invalidate();
     if (M.burning(sc) || S.anims.length || S.reach || zone || rzone || targets || curFight() || S.rectPrev || S.aim) invalidate();
   }
@@ -584,6 +600,7 @@
     v.appendChild(h('button', { class: 'btn icon-only', 'aria-label': 'Raster ein/aus', 'aria-pressed': String(S.scene.grid), onclick: function () { S.scene.grid = !S.scene.grid; touch(); renderViewBtns(); invalidate(); } }, icon('grid')));
   }
   function applyChrome() {
+    heroHints();
     var app = $('app');
     app.className = 'mode-' + S.mode + (S.pres ? ' pres' : '') + (S.guest ? ' guest' : '') + (S.panel && S.mode === 'combat' ? ' panel-open' : '');
     sight(); renderHeader(); renderToolbar(); renderPalette(); renderViewBtns(); renderHud(); renderPanel(); renderFogFab(); renderLvbar(); renderFigList();
@@ -1008,6 +1025,7 @@
       items.push(['skull', 'Tot', function () { setDead(t, true); }]);
     } else items.push(['heart', 'Wiederbeleben', function () { setDead(t, false); }]);
     if (t.kind !== 'player' && !S.guest) items.push([t.hidden ? 'eye' : 'eyeoff', t.hidden ? 'Aufdecken' : 'Verstecken', function () { toggleHidden(t); closeMenu(); }]);
+    if (!S.pres && !S.guest && window.RFHelden.of(t)) items.unshift(['heart', 'Werte vom Handy', function () { closeMenu(); window.RFHelden.details(t.id); }]);
     items.push(['edit', 'Bearbeiten', function () { closeMenu(); tokenEdit(t); }]);
     m.className = 'on';
     m.appendChild(h('div', { class: 'menu-title' }, dname(t)));
@@ -2230,6 +2248,20 @@
       if (onlineDlg) onlineDlg.draw();
     }
   });
+  /* ---------- Werte aus den Charakter-Apps (nur Spielleiter) ---------- */
+  function heroHints() { var b = $('heroHints'); if (!b) return; if (S.pres || S.guest || S.film) b.innerHTML = ''; else window.RFHelden.renderHints(b); }
+  window.RFHelden.init({
+    h: h, icon: icon, modal: modal, scene: function () { return S.film ? S.film.scene : S.guest ? null : S.scene; },
+    changed: function () { if (!S.scene || S.guest) return; if (!S.film) { renderParty(); invalidate(); } heroHints(); if (onlineDlg) onlineDlg.draw(); },
+    has: function (t, k) { return t.conds.some(function (c) { return c.k === k; }); },
+    cond: function (t, k, on) { if (!S.film) { t.conds = t.conds.filter(function (c) { return c.k !== k; }); if (on) t.conds.push({ k: k, r: null }); touch(); renderPanel(); invalidate(); } },
+    setDead: function (t, on) { setDead(t, on).then(heroHints); },
+    /* Schaden oder Heilung steigt als Zahl über der Figur auf */
+    flash: function (t, n) {
+      if (S.pres || S.guest || S.film || document.hidden || (t.lv | 0) !== (S.scene.lv | 0)) return;
+      effect(1500, function (gx, p) { var x = (t.x + t.size / 2) * C, y = (t.y + .1) * C - p * C * .8; gx.save(); if (S.flip) { gx.translate(x, y); gx.rotate(Math.PI); gx.translate(-x, -y); } gx.globalAlpha = p < .7 ? 1 : (1 - p) / .3; gx.font = '800 ' + Math.round(C * .5 * (1 + .35 * Math.max(0, 1 - p * 6))) + 'px "Avenir Next Condensed","Arial Narrow",sans-serif'; gx.textAlign = 'center'; gx.textBaseline = 'middle'; gx.lineWidth = 7; gx.lineJoin = 'round'; gx.strokeStyle = 'rgba(14,10,8,.9)'; gx.fillStyle = n < 0 ? '#ff6a55' : '#7fe08a'; var s = (n < 0 ? '−' : '+') + Math.abs(n); gx.strokeText(s, x, y); gx.fillText(s, x, y); gx.restore(); });
+    }
+  });
   /* ---------- Spielsitzung: Aufnahme, Auswertung, Zeitraffer ---------- */
   window.RFChronik.init({
     scene: function () { return S.film || S.guest ? null : S.scene; }, serialize: M.serialize, token: function (id) { return S.scene ? M.tokenById(S.scene, id) : null; },
@@ -2275,9 +2307,10 @@
     function draw() {
       box.innerHTML = '';
       if (O.role === 'host') {
-        box.appendChild(h('p', null, 'Auf dem iPad in der Mitte auf „Online“ tippen und diesen Code eingeben:'));
+        box.appendChild(h('p', null, 'Dieser Code gilt für das iPad in der Mitte (dort auf „Online“ tippen) und für die Handys der Spieler:'));
         box.appendChild(h('div', { class: 'netcode', id: 'netCode' }, O.code));
         box.appendChild(h('p', { class: 'muted', id: 'netState' }, STATE_TEXT[O.state]));
+        box.appendChild(window.RFHelden.section());
         box.appendChild(h('button', { type: 'button', class: 'btn', id: 'netStop', onclick: function () { O.stop(); draw(); } }, 'Online-Spiel beenden'));
       } else if (O.role === 'guest') {
         box.appendChild(h('p', null, 'Verbunden mit Code ' + O.code + '.'));

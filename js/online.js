@@ -65,7 +65,7 @@
   }
 
   /* ---------- Verbindung ---------- */
-  var app = null, peer = null, role = null, code = '', conns = [], base = null, timer = 0, retry = 0, state = 'aus';
+  var app = null, peer = null, role = null, code = '', conns = [], base = null, timer = 0, watch = 0, retry = 0, state = 'aus';
   function store(box, k, v) { try { if (v === undefined) return box.getItem(k); if (v === null) box.removeItem(k); else box.setItem(k, v); } catch (e) { return null; } }
   function newCode() { var a = new Uint32Array(5); root.crypto.getRandomValues(a); return Array.prototype.map.call(a, function (n) { return ABC[n % ABC.length]; }).join(''); }
   function setState(s) { if (s === state) return; state = s; app.changed(); }
@@ -127,11 +127,15 @@
       if (role === 'host') setState(conns.length ? 'verbunden' : 'wartet');
       else wire(p.connect(PRE + code.toLowerCase(), { reliable: true }));
     });
-    p.on('connection', function (c) { if (role === 'host') wire(c); else c.close(); });
-    p.on('disconnected', function () { if (p !== peer) return; if (!conns.length) { setState('getrennt'); again(); } else if (!p.destroyed) p.reconnect(); });
+    p.on('connection', function (c) {
+      if (role !== 'host') { c.close(); return; }
+      /* Handys mit der Heldenschmiede bekommen nie den Spielstand, nur die Liste der Spielerfiguren (js/helden.js) */
+      if (c.metadata && c.metadata.k === 'held') root.RFHelden.wire(c); else wire(c);
+    });
+    p.on('disconnected', function () { if (p !== peer) return; if (!conns.length && !(role === 'host' && root.RFHelden.count)) { setState('getrennt'); again(); } else if (!p.destroyed) p.reconnect(); });
     p.on('error', function (e) {
       if (p !== peer) return;
-      if (conns.length && role === 'host') return;
+      if (role === 'host' && (conns.length || root.RFHelden.count)) return;
       setState(e && e.type === 'peer-unavailable' ? 'nicht gefunden' : 'getrennt'); again();
     });
   }
@@ -140,11 +144,13 @@
     stop(true); role = r; code = c; state = 'verbindet'; base = null;
     if (r === 'host') { store(root.localStorage, 'kr-host', c); store(root.sessionStorage, 'kr-hosting', '1'); base = current(); }
     else store(root.localStorage, 'kr-join', c);
-    timer = setInterval(flush, 150);
+    timer = setInterval(flush, 150); clearInterval(watch);
+    /* Vermittlungsdienst verloren, während Geräte verbunden sind: neu anmelden, sonst finden getrennte Handys nicht zurück */
+    if (r === 'host') watch = setInterval(function () { if (peer && peer.disconnected && !peer.destroyed) peer.reconnect(); }, 10000);
     open(); app.changed(); return true;
   }
   function stop(silent) {
-    var was = role; role = null; clearTimeout(retry); clearInterval(timer); conns = []; base = null; state = 'aus';
+    var was = role; role = null; clearTimeout(retry); clearInterval(timer); clearInterval(watch); conns = []; base = null; state = 'aus';
     if (peer) { var p = peer; peer = null; p.destroy(); }
     if (was === 'host') store(root.sessionStorage, 'kr-hosting', null);
     if (!silent && app) app.changed(was);
