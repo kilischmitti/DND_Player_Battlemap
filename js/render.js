@@ -905,6 +905,13 @@
         if (free) { g.strokeStyle = 'rgba(60,140,170,.65)'; g.lineWidth = 1.5; g.strokeRect(x * C + 3, y * C + 3, C - 6, C - 6); }
       }
     }
+    if (st.sel) { /* ausgewählter Bereich mit halbdurchsichtigem Abbild am neuen Platz */
+      var se = st.sel, sw = (se.x2 - se.x1 + 1) * C, sh = (se.y2 - se.y1 + 1) * C, off = se.dx || se.dy;
+      g.save(); g.lineWidth = 3 / Math.min(1, z); g.setLineDash([10 / z, 7 / z]);
+      if (off) { g.fillStyle = 'rgba(12,16,28,.4)'; g.fillRect(se.x1 * C, se.y1 * C, sw, sh); g.strokeStyle = 'rgba(255,255,255,.6)'; g.strokeRect(se.x1 * C, se.y1 * C, sw, sh); if (se.img) { g.globalAlpha = .82; g.drawImage(se.img, (se.x1 + se.dx) * C, (se.y1 + se.dy) * C, sw, sh); g.globalAlpha = 1; } }
+      else { g.fillStyle = 'rgba(143,216,242,.16)'; g.fillRect(se.x1 * C, se.y1 * C, sw, sh); }
+      g.strokeStyle = SPARK; g.strokeRect((se.x1 + se.dx) * C, (se.y1 + se.dy) * C, sw, sh); g.restore();
+    }
     if (st.rectPrev) {
       var rp = st.rectPrev, ax = Math.min(rp.x1, rp.x2), ay = Math.min(rp.y1, rp.y2), bx = Math.max(rp.x1, rp.x2), by = Math.max(rp.y1, rp.y2);
       g.fillStyle = 'rgba(143,216,242,.22)'; g.fillRect(ax * C, ay * C, (bx - ax + 1) * C, (by - ay + 1) * C);

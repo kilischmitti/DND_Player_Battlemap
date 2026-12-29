@@ -459,6 +459,73 @@
     if (i < 0) return false;
     s.objects.splice(i, 1); s.dv = (s.dv | 0) + 1; return true;
   }
+  /* ---------- Verschieben ---------- */
+  function overlap(a, b) { var f = fp(a), q = fp(b); return a.x < b.x + q.w && b.x < a.x + f.w && a.y < b.y + q.h && b.y < a.y + f.h; }
+  /* Oberstes Objekt am Feld; Teppiche nur, wenn nichts darauf steht */
+  function topObject(s, x, y) {
+    var hit = null; s.objects.forEach(function (o) { var f = fp(o); if (x >= o.x && x < o.x + f.w && y >= o.y && y < o.y + f.h && (!hit || o.t !== 'teppich' || hit.t === 'teppich')) hit = o; });
+    return hit;
+  }
+  /* Ein Objekt umsetzen. Gibt null zurück oder den Grund, warum es dort nicht geht. */
+  function moveObject(s, o, x, y) {
+    var f = fp(o), t = { t: o.t, r: o.r, z: o.z, w: o.w, x: clamp(x, 0, s.cols - f.w), y: clamp(y, 0, s.rows - f.h) };
+    if (t.x === o.x && t.y === o.y) return null;
+    if (o.t !== 'teppich' && s.objects.some(function (q) { return q !== o && q.t !== 'teppich' && overlap(q, t); })) return 'Dort steht schon etwas';
+    if (o.t === 'geheimtuer' && o.under) {
+      var to = terrainAt(s, t.x, t.y); if (!wallT(to)) return 'Eine Geheimtür braucht eine Wand';
+      s.terrain[idx(s, o.x, o.y)] = o.under; o.under = to; s.terrain[idx(s, t.x, t.y)] = 1;
+    }
+    o.x = t.x; o.y = t.y; if (o.id) seat(s, o); s.dv = (s.dv | 0) + 1; return null;
+  }
+  /* Häufigster Boden rund um den Bereich, damit nach dem Verschieben kein Loch bleibt */
+  function groundAround(s, r) {
+    var n = { 0: 0 }, best = 0, x, y; /* auch leere Felder zählen mit */
+    function see(a, b) { if (!inBounds(s, a, b)) return; var t = terrainAt(s, a, b); if (!wallT(t)) { n[t] = (n[t] || 0) + 1; if (n[t] > n[best]) best = t; } }
+    for (x = r.x1 - 1; x <= r.x2 + 1; x++) { see(x, r.y1 - 1); see(x, r.y2 + 1); } for (y = r.y1; y <= r.y2; y++) { see(r.x1 - 1, y); see(r.x2 + 1, y); }
+    return best;
+  }
+  function within(r, x, y) { return x >= r.x1 && x < r.x2 + 1 && y >= r.y1 && y < r.y2 + 1; }
+  /* Was zum Bereich gehört. what: 'all', 'objects' oder 'terrain'. Geheimtüren sind Teil der Wand. */
+  function areaItems(s, r, what) {
+    return {
+      objects: s.objects.filter(function (o) { var f = fp(o); return within(r, o.x + f.w / 2 - .01, o.y + f.h / 2 - .01) && (o.t === 'geheimtuer' ? what !== 'objects' : what !== 'terrain'); }),
+      tokens: what === 'all' ? s.tokens.filter(function (t) { return (t.lv | 0) === (s.lv | 0) && !t.veh && within(r, t.x + t.size / 2 - .01, t.y + t.size / 2 - .01); }) : []
+    };
+  }
+  /* Verschiebung so begrenzen, dass nichts über den Kartenrand ragt */
+  function clampArea(s, r, dx, dy, what) {
+    var it = areaItems(s, r, what), a = r.x1, b = r.y1, c = r.x2 + 1, d = r.y2 + 1;
+    it.objects.forEach(function (o) { var f = fp(o); a = Math.min(a, o.x); b = Math.min(b, o.y); c = Math.max(c, o.x + f.w); d = Math.max(d, o.y + f.h); });
+    it.tokens.forEach(function (t) { a = Math.min(a, t.x); b = Math.min(b, t.y); c = Math.max(c, t.x + t.size); d = Math.max(d, t.y + t.size); });
+    return { dx: clamp(dx, -a, s.cols - c), dy: clamp(dy, -b, s.rows - d) };
+  }
+  /* fill: Boden für die Lücke (0 = leer). Leere Felder im Bereich überdecken am Ziel nichts. */
+  function moveArea(s, r, dx, dy, what, fill) {
+    var k = clampArea(s, r, dx, dy, what), it = areaItems(s, r, what), x, y, gone = 0; dx = k.dx; dy = k.dy;
+    if (!dx && !dy) return null;
+    var land = what !== 'objects', dest = { x1: r.x1 + dx, y1: r.y1 + dy, x2: r.x2 + dx, y2: r.y2 + dy }, w = r.x2 - r.x1 + 1, hh = r.y2 - r.y1 + 1, T = [], F = [];
+    if (!s.roof) s.roof = new Uint8Array(s.cols * s.rows);
+    var before = s.objects.length;
+    s.objects = s.objects.filter(function (o) {
+      if (it.objects.indexOf(o) >= 0) return true;
+      if (what === 'all') { var f = fp(o), cx = Math.floor(o.x + f.w / 2 - .01), cy = Math.floor(o.y + f.h / 2 - .01); return !(within(dest, cx, cy) && terrainAt(s, cx - dx, cy - dy)); }
+      if (what === 'terrain') return !(o.t === 'geheimtuer' && within(dest, o.x, o.y));
+      return o.t === 'teppich' || !it.objects.some(function (q) { return q.t !== 'teppich' && overlap({ t: q.t, r: q.r, z: q.z, w: q.w, x: q.x + dx, y: q.y + dy }, o); });
+    });
+    gone = before - s.objects.length;
+    if (land) {
+      for (y = r.y1; y <= r.y2; y++) for (x = r.x1; x <= r.x2; x++) { var i = idx(s, x, y); T.push(s.terrain[i]); F.push(s.roof[i]); if (s.terrain[i]) { s.terrain[i] = fill | 0; s.roof[i] = 0; } }
+      var mv = s.marks.filter(function (m) { return within(r, m.x, m.y); });
+      s.marks = s.marks.filter(function (m) { return !within(r, m.x, m.y) && !(within(dest, m.x, m.y) && T[(m.y - dest.y1) * w + m.x - dest.x1]); });
+      mv.forEach(function (m) { m.x += dx; m.y += dy; s.marks.push(m); });
+      for (y = 0; y < hh; y++) for (x = 0; x < w; x++) if (T[y * w + x]) { var j = idx(s, dest.x1 + x, dest.y1 + y); s.terrain[j] = T[y * w + x]; s.roof[j] = F[y * w + x]; }
+      s.objects.forEach(function (o) { if (typeof o.tx === 'number' && within(r, o.tx, o.ty)) { o.tx += dx; o.ty += dy; } }); /* Durchgänge führen weiter an dieselbe Stelle */
+      if (what === 'all') s.starts.forEach(function (p) { if (within(r, p.x, p.y)) { p.x += dx; p.y += dy; } });
+    }
+    it.objects.forEach(function (o) { o.x += dx; o.y += dy; if (o.id) seat(s, o); });
+    it.tokens.forEach(function (t) { t.x += dx; t.y += dy; });
+    roofChanged(s); s.fog.v++; return { objects: it.objects.length, tokens: it.tokens.length, replaced: gone };
+  }
   function setTerrain(s, x, y, t) {
     if (!inBounds(s, x, y)) return false;
     var i = idx(s, x, y);
@@ -1290,7 +1357,7 @@
     CELL: CELL, TERRAIN: TERRAIN, WALL: WALL, CLIFF: CLIFF, OBJECTS: OBJECTS, CONDITIONS: CONDITIONS, TOKEN_COLORS: TOKEN_COLORS,
     uid: uid, clamp: clamp, newScene: newScene, serialize: serialize, deserialize: deserialize,
     switchLevel: switchLevel, addLevel: addLevel, removeLevel: removeLevel, stairsUnder: stairsUnder, takeStairs: takeStairs, teleportUnder: teleportUnder, teleportOnPath: teleportOnPath, teleport: teleport, hasTarget: hasTarget, pitUnder: pitUnder, fallThrough: fallThrough,
-    weatherPower: weatherPower, objFeatures: objFeatures, objSizes: objSizes, appendInit: appendInit, SLOW: SLOW, BRIDGES: BRIDGES, isSquare: isSquare, moveMult: moveMult, bridgeAt: bridgeAt, toggleBridge: toggleBridge, meleeDistance: meleeDistance, RANGED: RANGED, rangedOf: rangedOf, rangedCheck: rangedCheck, rangedZone: rangedZone, setSight: setSight, WEAPONS: WEAPONS, weaponOf: weaponOf, reachOf: reachOf, TIMES: TIMES, WEATHER: WEATHER, timeDef: timeDef, weatherDef: weatherDef, outLight: outLight, isNight: isNight, isIndoor: isIndoor, weatherRange: weatherRange, roofToggle: roofToggle, roofAll: roofAll, douse: douse, flameOut: flameOut, LIGHTS: LIGHTS, lampOf: lampOf, baseT: baseT, TCATS: TCATS, VARIANTS: VARIANTS, lightMap: lightMap, fogCells: fogCells, isSecret: isSecret, secretAt: secretAt, toggleSecret: toggleSecret, trapOnPath: trapOnPath, endZone: endZone, addZone: addZone, pruneZones: pruneZones, provokes: provokes, cover: cover, reachCells: reachCells, inReach: inReach, reachZone: reachZone, isBrittle: isBrittle, isThin: isThin, thinInfo: thinInfo, CATS: CATS, STATUES: STATUES, fellTree: fellTree, updateSight: updateSight, fogArr: fogArr,
+    topObject: topObject, moveObject: moveObject, moveArea: moveArea, clampArea: clampArea, areaItems: areaItems, groundAround: groundAround, weatherPower: weatherPower, objFeatures: objFeatures, objSizes: objSizes, appendInit: appendInit, SLOW: SLOW, BRIDGES: BRIDGES, isSquare: isSquare, moveMult: moveMult, bridgeAt: bridgeAt, toggleBridge: toggleBridge, meleeDistance: meleeDistance, RANGED: RANGED, rangedOf: rangedOf, rangedCheck: rangedCheck, rangedZone: rangedZone, setSight: setSight, WEAPONS: WEAPONS, weaponOf: weaponOf, reachOf: reachOf, TIMES: TIMES, WEATHER: WEATHER, timeDef: timeDef, weatherDef: weatherDef, outLight: outLight, isNight: isNight, isIndoor: isIndoor, weatherRange: weatherRange, roofToggle: roofToggle, roofAll: roofAll, douse: douse, flameOut: flameOut, LIGHTS: LIGHTS, lampOf: lampOf, baseT: baseT, TCATS: TCATS, VARIANTS: VARIANTS, lightMap: lightMap, fogCells: fogCells, isSecret: isSecret, secretAt: secretAt, toggleSecret: toggleSecret, trapOnPath: trapOnPath, endZone: endZone, addZone: addZone, pruneZones: pruneZones, provokes: provokes, cover: cover, reachCells: reachCells, inReach: inReach, reachZone: reachZone, isBrittle: isBrittle, isThin: isThin, thinInfo: thinInfo, CATS: CATS, STATUES: STATUES, fellTree: fellTree, updateSight: updateSight, fogArr: fogArr,
     idx: idx, inBounds: inBounds, terrainAt: terrainAt, isWall: isWall, doorAt: doorAt, diagFloor: diagFloor, isDiag: isDiag, wallT: wallT, fp: fp, windowDir: windowDir, wallLook: wallLook, toggleDoor: toggleDoor, DIAG0: DIAG0,
     setObject: setObject, removeObject: removeObject, objectIndexAt: objectIndexAt, setTerrain: setTerrain,
     floodFill: floodFill, fillRect: fillRect, resize: resize,

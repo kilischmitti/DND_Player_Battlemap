@@ -130,6 +130,7 @@ Feuer brennt auf Holz, Gras, Wald und an brennbaren Objekten, geht nach 3 Kampfr
 ## Figuren
 
 - **Figuren-Inventar:** Feld „Figur“ antippen (beim Bearbeiten, in Bauen → Figuren und beim Hinzufügen im Kampf). Alle Figuren sind mit Bild nach Bereichen geordnet, Reiter springen zum Bereich, dazu gibt es eine Suche. Bei den Klassen zuerst das Volk, dann die Klasse antippen. „Automatisch nach Name“ wählt die Figur passend zum Namen. Die kleine Zahl zeigt, wie oft eine Figur schon auf der Karte steht.
+- **Verschieben (Bauen):** *Einzeln* zieht ein Objekt oder eine Figur auf ein anderes Feld. *Bereich*: Rechteck aufziehen, an den neuen Platz ziehen, „Hier ablegen“. Wahlweise alles, nur Gezeichnetes oder nur Objekte. Die Lücke bekommt den Boden der Umgebung oder bleibt leer. Leere Felder im Bereich überdecken nichts. Durchgänge, deren Ziel im Bereich liegt, führen weiter an dieselbe Stelle. Rückgängig geht wie gewohnt.
 - **Übersicht (Bauen):** Zeigt alle gesetzten Figuren aller Ebenen mit Bild, Anzahl je Art und Suche. Zeile antippen bearbeitet, die Positionstaste fliegt zur Figur.
 - **Breite Türen:** Mehrere Türfelder nebeneinander werden als Falttür gezeichnet.
 

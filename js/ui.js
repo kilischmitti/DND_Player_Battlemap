@@ -6,7 +6,7 @@
   var S = {
     scene: null, mode: 'build', tool: 'brush', terrain: 1, brush: 1, objType: 'tuer', objRot: 0, objSize: 1, objW: 1, eraseMode: 'both', diagRot: 0, objTo: null, brVar: 'haenge', tokWeapon: 'schwert', varSel: {}, tokFig: '', tokRace: '', terrCat: 'boden', rectWall: 6, objCat: 'bau', flip: (function () { try { return localStorage.getItem('kr-flip') === '1'; } catch (e) { return false; } })(), tokKind: 'player', tokColor: null,
     rectBorder: false, sel: null, action: null, reach: null, path: null, pathLabel: '', view: { x: 0, y: 0, z: 1 }, pres: false, panel: false,
-    penSeen: false, undo: [], redo: [], fx: {}, effects: [], anims: [], hover: null, rectPrev: null, atkStyle: 'melee', busy: false, menuTok: null,
+    penSeen: false, undo: [], redo: [], fx: {}, effects: [], anims: [], hover: null, rectPrev: null, selR: null, mvMode: 'one', mvWhat: 'all', mvFill: 'near', atkStyle: 'melee', busy: false, menuTok: null,
     buildTool: 'brush', prevMode: 'build', pvTool: 'reveal', rectFog: 1, spell: { shape: 'single', sizes: { sphere: 6, cone: 4.5, line: 9, cube: 4.5, cylinder: 3, emanation: 4.5 }, width: 1.5, fx: 'fire' },
     aim: null, area: null, pvFog: null, calib: null, bgImg: null, bgImgId: null
   };
@@ -227,7 +227,7 @@
     if (window.RFBlend) window.RFBlend.begin(S.view.z * DPR);
     R.render(g, {
       scene: sc, zone: zone, rzone: rzone, view: S.view, W: W, H: H, dpr: DPR, fx: S.fx, reach: S.reach, path: S.path, pathLabel: S.pathLabel, targets: targets,
-      selId: S.sel, turnId: curFight() ? curFight().turnId : null, picked: S.action && S.action.type === 'pick' ? S.action.ids : null, effects: S.effects, rectPrev: S.rectPrev, hoverCell: hc, showHover: !!S.hover, time: now,
+      selId: S.sel, turnId: curFight() ? curFight().turnId : null, picked: S.action && S.action.type === 'pick' ? S.action.ids : null, effects: S.effects, rectPrev: S.rectPrev, sel: S.mode === 'build' && S.tool === 'move' ? S.selR : null, hoverCell: hc, showHover: !!S.hover, time: now,
       playerView: S.pres, fogAlpha: !sc.fog.on ? 0 : S.pres ? 1 : S.mode === 'explore' ? .55 : S.mode === 'combat' ? .4 : 0,
       bgImg: S.bgImg, calib: S.calib ? S.calib.pts : null, area: area, showStarts: S.mode === 'build' && !S.pres
     });
@@ -237,16 +237,23 @@
   }
 
   /* ---------- Rückgängig ---------- */
+  /* extra: beim Verschieben gehören auch Figuren und Startfelder zum Rückgängig-Schritt */
+  function snapshotMove() {
+    var sn = snapshot(); sn.move = { toks: S.scene.tokens.map(function (t) { return [t.id, t.x, t.y]; }), starts: JSON.parse(JSON.stringify(S.scene.starts)) }; return sn;
+  }
+  function snapLike(sn) { return sn.move ? snapshotMove() : snapshot(); }
   function snapshot() { return { terrain: new Uint8Array(S.scene.terrain), objects: JSON.parse(JSON.stringify(S.scene.objects)), marks: JSON.parse(JSON.stringify(S.scene.marks || [])), zones: JSON.parse(JSON.stringify(S.scene.zones || [])), roof: new Uint8Array(S.scene.roof || S.scene.cols * S.scene.rows), fog: new Uint8Array(S.scene.fog.r), cols: S.scene.cols, rows: S.scene.rows }; }
-  function restore(snap) { if (snap.fog) { S.scene.fog.r = new Uint8Array(snap.fog); S.scene.fog.v++; } S.scene.terrain = new Uint8Array(snap.terrain); S.scene.objects = JSON.parse(JSON.stringify(snap.objects)); S.scene.marks = JSON.parse(JSON.stringify(snap.marks || [])); S.scene.zones = JSON.parse(JSON.stringify(snap.zones || [])); if (snap.roof) { S.scene.roof = new Uint8Array(snap.roof); S.scene.roofv = (S.scene.roofv | 0) + 1; } M.syncRiders(S.scene); }
+  function restore(snap) { if (snap.fog) { S.scene.fog.r = new Uint8Array(snap.fog); S.scene.fog.v++; } S.scene.terrain = new Uint8Array(snap.terrain); S.scene.objects = JSON.parse(JSON.stringify(snap.objects)); S.scene.marks = JSON.parse(JSON.stringify(snap.marks || [])); S.scene.zones = JSON.parse(JSON.stringify(snap.zones || [])); if (snap.roof) { S.scene.roof = new Uint8Array(snap.roof); S.scene.roofv = (S.scene.roofv | 0) + 1; }
+    if (snap.move) { S.scene.starts = JSON.parse(JSON.stringify(snap.move.starts)); snap.move.toks.forEach(function (q) { var t = M.tokenById(S.scene, q[0]); if (t) { t.x = q[1]; t.y = q[2]; } }); }
+    S.scene.dv = (S.scene.dv | 0) + 1; S.selR = null; M.syncRiders(S.scene); }
   function pushUndo(snap) { S.undo.push(snap); if (S.undo.length > 60) S.undo.shift(); S.redo = []; renderHeader(); }
   function undo() {
     var sn = S.undo.pop(); if (!sn || sn.cols !== S.scene.cols || sn.rows !== S.scene.rows) { renderHeader(); return; }
-    S.redo.push(snapshot()); restore(sn); touch(); renderHeader(); invalidate();
+    S.redo.push(snapLike(sn)); restore(sn); sight(); touch(); if (S.tool === 'move') renderPalette(); renderHeader(); invalidate();
   }
   function redo() {
     var sn = S.redo.pop(); if (!sn || sn.cols !== S.scene.cols || sn.rows !== S.scene.rows) { renderHeader(); return; }
-    S.undo.push(snapshot()); restore(sn); touch(); renderHeader(); invalidate();
+    S.undo.push(snapLike(sn)); restore(sn); sight(); touch(); if (S.tool === 'move') renderPalette(); renderHeader(); invalidate();
   }
 
   /* ---------- Modale Fenster ---------- */
@@ -309,7 +316,7 @@
   }
 
   function netLabel() { var o = window.RFOnline; return !o.role || o.state === 'verbunden' ? 'Online' : o.role === 'host' && o.state === 'wartet' ? 'Wartet' : 'Getrennt'; }
-  var TOOLS = [['brush', 'Pinsel'], ['fill', 'Füllen'], ['erase', 'Radierer'], ['rect', 'Rechteck'], ['object', 'Objekte'], ['token', 'Figuren'], ['start', 'Start'], ['bg', 'Bild'], ['hand', 'Hand']];
+  var TOOLS = [['brush', 'Pinsel'], ['fill', 'Füllen'], ['erase', 'Radierer'], ['rect', 'Rechteck'], ['object', 'Objekte'], ['token', 'Figuren'], ['move', 'Verschieben'], ['start', 'Start'], ['bg', 'Bild'], ['hand', 'Hand']];
   var FOG_TOOLS = [['reveal', 'Aufdecken'], ['dim', 'Schemenhaft'], ['known', 'Bekannt'], ['cover', 'Verdecken'], ['rectfog', 'Rechteck'], ['foe', 'Gegner'], ['hand', 'Hand']];
   var TOOL_ICON = { erase: 'eraser', bg: 'image', reveal: 'eye', dim: 'eye', known: 'map', cover: 'eyeoff', rectfog: 'rect', foe: 'skull', start: 'flag' };
   function renderToolbar() {
@@ -426,12 +433,47 @@
       sw.appendChild(h('button', { class: 'sw auto', 'aria-pressed': String(!cur), title: 'Automatisch', onclick: function () { S.tokColor = null; renderPalette(); } }, 'A'));
       cols.forEach(function (c) { sw.appendChild(h('button', { class: 'sw', style: 'background:' + c, 'aria-pressed': String(cur === c), 'aria-label': 'Farbe ' + c, onclick: function () { S.tokColor = c; renderPalette(); } })); });
       p.appendChild(h('div', { class: 'row tokrow' }, h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Figur'), seg([{ v: 'player', l: 'Spieler' }, { v: 'enemy', l: 'Gegner' }, { v: 'npc', l: 'NPC' }], S.tokKind, function (v) { S.tokKind = v; S.tokColor = null; renderPalette(); })), h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Aussehen'), figSlot({ id: 'palFig', fig: S.tokFig, race: S.tokRace, first: function () { return S.tokKind; }, onchange: function (v, rc) { S.tokFig = v; S.tokRace = rc; } })), sw, h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Nahkampfwaffe'), weaponSelect(S.tokWeapon, 'palWeapon', pickNewWeapon)), newReach(), h('span', { class: 'hintline' }, 'Feld antippen setzt eine Figur, Figur antippen bearbeitet sie')));
-    } else if (t === 'bg') p.appendChild(bgRow());
+    } else if (t === 'move') p.appendChild(moveRow());
+    else if (t === 'bg') p.appendChild(bgRow());
     else if (t === 'start') p.appendChild(h('div', { class: 'row' }, h('span', { class: 'hintline' }, 'Feld antippen setzt oder entfernt ein Startfeld. Die Nummer ist die Reihenfolge der Spieler (' + S.scene.starts.length + ' gesetzt).'),
       h('button', { class: 'btn', id: 'startsClear', disabled: !S.scene.starts.length, onclick: function () { S.scene.starts = []; touch(); renderPalette(); invalidate(); } }, icon('trash', 20), 'Alle löschen')));
     else if (S.mode === 'explore' && t === 'foe') p.appendChild(h('div', { class: 'row' }, h('span', { class: 'hintline' }, 'Gegner oder NPC antippen: verstecken oder aufdecken. Versteckte Figuren sehen die Spieler nicht, auch nicht bei aufgedecktem Nebel.')));
     else if (S.mode === 'explore') p.appendChild(fogRow(isFogBrush() ? sizeSeg : null));
     else p.appendChild(h('div', { class: 'row' }, h('span', { class: 'hintline' }, 'Karte verschieben und zoomen. Figur antippen bearbeitet sie.')));
+  }
+  /* ---------- Verschieben ---------- */
+  function moveRow() {
+    var area = S.mvMode === 'area', sel = S.selR, off = sel && (sel.dx || sel.dy), row = h('div', { class: 'row' });
+    row.appendChild(h('div', { class: 'grp', id: 'mvMode' }, h('span', { class: 'lbl' }, 'Verschieben'), seg([{ v: 'one', l: 'Einzeln' }, { v: 'area', l: 'Bereich' }], S.mvMode, function (v) { S.mvMode = v; S.selR = null; renderPalette(); invalidate(); })));
+    if (!area) { row.appendChild(h('span', { class: 'hintline' }, 'Objekt oder Figur auf ein anderes Feld ziehen.')); return row; }
+    row.appendChild(h('div', { class: 'grp', id: 'mvWhat' }, h('span', { class: 'lbl' }, 'Was'), seg([{ v: 'all', l: 'Alles' }, { v: 'terrain', l: 'Gezeichnetes' }, { v: 'objects', l: 'Objekte' }], S.mvWhat, function (v) { S.mvWhat = v; if (S.selR) { selImage(); var k = M.clampArea(S.scene, S.selR, S.selR.dx, S.selR.dy, v); S.selR.dx = k.dx; S.selR.dy = k.dy; } renderPalette(); invalidate(); })));
+    if (S.mvWhat !== 'objects') row.appendChild(h('div', { class: 'grp', id: 'mvFill' }, h('span', { class: 'lbl' }, 'Lücke füllen'), seg([{ v: 'near', l: 'wie Umgebung' }, { v: 'none', l: 'leer lassen' }], S.mvFill, function (v) { S.mvFill = v; })));
+    if (sel) {
+      row.appendChild(h('button', { class: 'btn primary', id: 'mvDrop', disabled: !off, onclick: dropArea }, icon('check', 20), 'Hier ablegen'));
+      row.appendChild(h('button', { class: 'btn', id: 'mvCancel', onclick: function () { S.selR = null; renderPalette(); invalidate(); } }, icon('close', 20), 'Abbrechen'));
+    }
+    row.appendChild(h('span', { class: 'hintline' }, !sel ? 'Rechteck um den Bereich aufziehen.' : off ? 'Weiterziehen oder ablegen.' : 'Jetzt den Bereich an seinen neuen Platz ziehen.'));
+    return row;
+  }
+  function inSel(c) { var q = S.selR; return !!q && c.x >= q.x1 + q.dx && c.x <= q.x2 + q.dx && c.y >= q.y1 + q.dy && c.y <= q.y2 + q.dy; }
+  /* Abbild des Bereichs: kleine Hilfskarte mit demselben Zeichner; ohne den Speicher für Übergänge anzutasten */
+  function selImage() {
+    var s = S.scene, q = S.selR, w = q.x2 - q.x1 + 1, hh = q.y2 - q.y1 + 1, it = M.areaItems(s, q, S.mvWhat), px = Math.max(8, Math.min(64, Math.floor(1600 / Math.max(w, hh)))), x, y;
+    var m = M.newScene('x', w, hh); m.cols = w; m.rows = hh; m.terrain = new Uint8Array(w * hh); m.roof = new Uint8Array(w * hh); m.fog = { on: false, r: new Uint8Array(w * hh), v: 0 }; m.grid = false; m.sight.on = false;
+    for (y = 0; y < hh; y++) for (x = 0; x < w; x++) m.terrain[y * w + x] = s.terrain[(y + q.y1) * s.cols + x + q.x1];
+    m.objects = it.objects.map(function (o) { var c = JSON.parse(JSON.stringify(o)); c.x -= q.x1; c.y -= q.y1; return c; });
+    m.tokens = it.tokens.map(function (t) { var c = JSON.parse(JSON.stringify(t)); c.x -= q.x1; c.y -= q.y1; c.lv = 0; return c; });
+    var cv2 = document.createElement('canvas'); cv2.width = w * px; cv2.height = hh * px; var gx = cv2.getContext('2d'), B = window.RFBlend; window.RFBlend = null;
+    try { R.render(gx, { scene: m, view: { x: 0, y: 0, z: px / C }, W: w * px, H: hh * px, dpr: 1, fx: {}, effects: [], time: 0, playerView: false, fogAlpha: 0 }); } finally { window.RFBlend = B; }
+    gx.setTransform(1, 0, 0, 1, 0, 0);
+    for (y = 0; y < hh; y++) for (x = 0; x < w; x++) if (S.mvWhat === 'objects' ? !M.topObject(m, x, y) : !m.terrain[y * w + x] && !M.topObject(m, x, y)) gx.clearRect(x * px, y * px, px, px);
+    q.img = cv2;
+  }
+  function dropArea() {
+    var q = S.selR; if (!q) return;
+    var sn = snapshotMove(), done = M.moveArea(S.scene, q, q.dx, q.dy, S.mvWhat, S.mvFill === 'near' ? M.groundAround(S.scene, q) : 0);
+    S.selR = null; if (done) { pushUndo(sn); sight(); touch(); toast('Verschoben' + (done.replaced ? '. Am Ziel ersetzt: ' + done.replaced + (done.replaced === 1 ? ' Objekt' : ' Objekte') : '')); }
+    renderPalette(); invalidate();
   }
   function isFogBrush() { return S.tool === 'reveal' || S.tool === 'cover' || S.tool === 'dim' || S.tool === 'known'; }
   /* Spieleransicht: kleine, blasse Bedienleiste unten links (Kampf, Entdecken, Karten, Nebelwerkzeuge). */
@@ -549,7 +591,7 @@
     S.mode = m; if (m === 'build') S.tool = S.buildTool || 'brush'; else if (m === 'explore') S.tool = 'reveal';
     S.sel = null; S.rectPrev = null; applyChrome(); invalidate();
   }
-  function setTool(t) { S.tool = t; S.rectPrev = null; renderToolbar(); renderPalette(); }
+  function setTool(t) { S.tool = t; S.rectPrev = null; S.selR = null; invalidate(); renderToolbar(); renderPalette(); }
   /* Spieleransicht: Menüs weg, Nebel undurchsichtig, Gegner im Nebel unsichtbar. Läuft immer im Kampfmodus. */
   function setPres(on) {
     cancelAction(); closeMenu(); cancelCalib(); S.gmBack = null;
@@ -1185,7 +1227,7 @@
   }
   /* ---------- Ebenen ---------- */
   function afterLevelSwitch() {
-    S.undo = []; S.redo = []; S.sel = null; S.rectPrev = null; S.reach = null; S.path = null; S.area = null; S.areaHits = null;
+    S.undo = []; S.redo = []; S.sel = null; S.rectPrev = null; S.selR = null; S.reach = null; S.path = null; S.area = null; S.areaHits = null;
     closeMenu(); syncBgImage(); touch(); renderPalette(); renderPanel(); renderLvbar(); renderHud(); invalidate();
   }
   function gotoLevel(i) {
@@ -2268,7 +2310,7 @@
   /* ---------- Eingabe ---------- */
   var ptrs = new Map(), gest = null, drag = null;
   function pos(e) { var r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; return S.flip ? { x: r.width - x, y: r.height - y } : { x: x, y: y }; }
-  function cancelStroke() { if (drag && drag.snap) { restore(drag.snap); invalidate(); } drag = null; S.rectPrev = null; }
+  function cancelStroke() { if (drag && drag.kind === 'objmove') { drag.obj.x = drag.ox; drag.obj.y = drag.oy; } if (drag && drag.kind === 'selmove') { S.selR.dx = drag.from.dx; S.selR.dy = drag.from.dy; } if (drag && drag.snap) { restore(drag.snap); invalidate(); } drag = null; S.rectPrev = null; }
 
   function onDown(e) {
     e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (x) { /* ok */ }
@@ -2304,6 +2346,19 @@
       if (S.tool === 'object' && (S.objType === 'treppe' || S.objType === 'bruecke')) { drag.kind = 'tap'; return; } /* lange Objekte: ein Antippen = ein Objekt */
       drag.kind = 'paint'; drag.snap = snapshot(); drag.last = cell; drag.changed = paintCell(cell.x, cell.y); invalidate(); return;
     }
+    if (S.mode === 'build' && S.tool === 'move') {
+      if (fingerPan) return;
+      if (S.mvMode === 'area') {
+        if (inSel(cell)) { drag.kind = 'selmove'; drag.from = { dx: S.selR.dx, dy: S.selR.dy }; return; }
+        if (S.selR && (S.selR.dx || S.selR.dy)) return; /* noch nicht abgelegt: daneben ziehen verschiebt die Karte */
+        if (!M.inBounds(S.scene, cell.x, cell.y)) return;
+        S.selR = null; drag.kind = 'selrect'; S.rectPrev = { x1: cell.x, y1: cell.y, x2: cell.x, y2: cell.y }; invalidate(); return;
+      }
+      var mt = M.tokenAt(S.scene, cell.x, cell.y), mo = mt && !mt.veh ? null : M.topObject(S.scene, cell.x, cell.y);
+      if (mt && !mt.veh) { drag.kind = 'tokdrag'; drag.tok = mt; drag.dragging = false; }
+      else if (mo) { drag.kind = 'objmove'; drag.obj = mo; drag.ox = mo.x; drag.oy = mo.y; }
+      return;
+    }
     if (S.tool === 'rect') { if (fingerPan) return; drag.kind = 'rect'; drag.snap = snapshot(); S.rectPrev = { x1: cell.x, y1: cell.y, x2: cell.x, y2: cell.y }; invalidate(); return; }
     if (S.tool === 'token') {
       var tk = M.tokenAt(S.scene, cell.x, cell.y);
@@ -2335,7 +2390,12 @@
     } else if (drag.kind === 'paint') {
       if (cell.x !== drag.last.x || cell.y !== drag.last.y) { line(drag.last, cell, function (x, y) { if (paintCell(x, y)) drag.changed = true; }); drag.last = cell; }
       invalidate();
-    } else if (drag.kind === 'rect') { S.rectPrev.x2 = M.clamp(cell.x, 0, S.scene.cols - 1); S.rectPrev.y2 = M.clamp(cell.y, 0, S.scene.rows - 1); invalidate(); }
+    } else if (drag.kind === 'objmove') {
+      var of = M.fp(drag.obj); drag.to = { x: M.clamp(drag.ox + cell.x - drag.cell.x, 0, S.scene.cols - of.w), y: M.clamp(drag.oy + cell.y - drag.cell.y, 0, S.scene.rows - of.h) };
+      drag.obj.x = drag.to.x; drag.obj.y = drag.to.y; invalidate();
+    } else if (drag.kind === 'selmove') {
+      var mvk = M.clampArea(S.scene, S.selR, drag.from.dx + cell.x - drag.cell.x, drag.from.dy + cell.y - drag.cell.y, S.mvWhat); S.selR.dx = mvk.dx; S.selR.dy = mvk.dy; invalidate();
+    } else if (drag.kind === 'rect' || drag.kind === 'selrect') { S.rectPrev.x2 = M.clamp(cell.x, 0, S.scene.cols - 1); S.rectPrev.y2 = M.clamp(cell.y, 0, S.scene.rows - 1); invalidate(); }
     else if (drag.kind === 'aim') setAimFromScreen(p.x, p.y);
     else if (drag.kind === 'bgmove') { var bgm = S.scene.bg; bgm.x += (p.x - drag.lx) / S.view.z; bgm.y += (p.y - drag.ly) / S.view.z; drag.bgchanged = true; invalidate(); }
     else if (drag.kind === 'tokdrag') {
@@ -2361,7 +2421,16 @@
       if (tg && M.canStandStatic(S.scene, tg.x, tg.y, t.size) && !M.livingOverlap(S.scene, tg.x, tg.y, t.size, t.id)) { if (tg.x !== t.x || tg.y !== t.y) { t.face = Math.round(Math.atan2(tg.y - t.y, tg.x - t.x) * 180 / Math.PI); t.look = 'normal'; } t.x = tg.x; t.y = tg.y; var df = M.fightOf(S.scene, t.id); if (df) delete df.start[t.id]; touch(); }
       else toast('Dort ist kein Platz');
       invalidate();
-    } else if (d.kind === 'bgmove') { if (d.bgchanged) touch(); }
+    } else if (d.kind === 'objmove') {
+      d.obj.x = d.ox; d.obj.y = d.oy;
+      if (d.to && (d.to.x !== d.ox || d.to.y !== d.oy)) { var ms = snapshotMove(), why = M.moveObject(S.scene, d.obj, d.to.x, d.to.y); if (why) toast(why); else { pushUndo(ms); sight(); touch(); } }
+      invalidate();
+    } else if (d.kind === 'selrect') {
+      var sr = S.rectPrev; S.rectPrev = null;
+      if (sr) { S.selR = { x1: Math.min(sr.x1, sr.x2), y1: Math.min(sr.y1, sr.y2), x2: Math.max(sr.x1, sr.x2), y2: Math.max(sr.y1, sr.y2), dx: 0, dy: 0 }; selImage(); }
+      renderPalette(); invalidate();
+    } else if (d.kind === 'selmove') { renderPalette(); invalidate(); }
+    else if (d.kind === 'bgmove') { if (d.bgchanged) touch(); }
     else if (d.kind === 'aim') { /* Ausrichtung bleibt stehen, Wirken per Knopf */ }
     else if (d.kind === 'tap') handleTap(cellAt(p.x, p.y), p);
     else if (d.kind === 'pan' && !d.moved && S.mode === 'combat' && d.type === 'mouse') { /* Maus-Pan ohne Bewegung ignorieren */ }
@@ -2436,7 +2505,7 @@
     if (e.key === 'Escape' && (tag === 'input' || tag === 'textarea' || tag === 'select')) e.target.blur();
     else if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
     if (e.key === ' ') { spaceDown = true; e.preventDefault(); return; }
-    if (e.key === 'Escape') { if (modalStack.length) modalStack[modalStack.length - 1].close(); else if (S.action) cancelAction(); else if (S.pres) exitPlayerView(); else closeMenu(); return; }
+    if (e.key === 'Escape') { if (modalStack.length) modalStack[modalStack.length - 1].close(); else if (S.action) cancelAction(); else if (S.selR) { S.selR = null; renderPalette(); invalidate(); } else if (S.pres) exitPlayerView(); else closeMenu(); return; }
     if (modalStack.length) return;
     var k = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
@@ -2444,7 +2513,7 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (k === 'enter' && S.action && S.action.type === 'move') confirmMove();
     else if (k === '+' || k === '=') zoomAt(W / 2, H / 2, 1.2); else if (k === '-') zoomAt(W / 2, H / 2, 1 / 1.2); else if (k === '0') fit();
-    else if (S.mode === 'build') { var m = { b: 'brush', f: 'fill', e: 'erase', r: 'rect', o: 'object', t: 'token', h: 'hand' }[k]; if (m) setTool(m); }
+    else if (S.mode === 'build') { var m = { b: 'brush', f: 'fill', e: 'erase', r: 'rect', o: 'object', t: 'token', v: 'move', h: 'hand' }[k]; if (m) setTool(m); }
   }
 
   /* ---------- Start ---------- */
