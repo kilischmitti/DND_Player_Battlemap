@@ -73,6 +73,10 @@
       mem.meta[k] = v;
       return run('meta', 'readwrite', function (st) { return st.put(v, k); });
     },
+    delMeta: function (k) {
+      delete mem.meta[k];
+      return run('meta', 'readwrite', function (st) { return st.delete(k); });
+    },
     getMeta: function (k) {
       return run('meta', 'readonly', function (st) { return st.get(k); }).then(function (r) { return memOnly ? mem.meta[k] : r; });
     }

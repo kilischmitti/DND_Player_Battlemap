@@ -158,6 +158,19 @@ Jede Figur ist eine selbst gezeichnete Spielfigur im Stil der Objekte (12 Klasse
 
 - Entdecken: Figur antippen, Zielfeld antippen, bestätigen. Ohne Bewegungsgrenze; Wände und geschlossene Türen halten weiter auf.
 
+## Spielsitzung: Verlauf, Statistik, Zeitraffer
+
+1. Oben das **Film-Symbol → Aufnahme starten**. Ein roter Punkt zeigt die laufende Aufnahme.
+2. **Pause** für Vorbereitungen zwischendurch: Was in der Pause geschieht, zählt nicht.
+3. **Beenden und auswerten** zeigt vier Bereiche: *Gruppe*, *Spieler*, *Titel* und *Verlauf* (Liste mit Uhrzeit).
+4. **Zeitraffer abspielen** zeigt die Sitzung aus Sicht der Spieler: Anhalten, Stelle wählen, 1× bis 16×.
+
+- Aufgezeichnet werden Wege, Fahrten, Angriffe, Zauber, Türen, Entdeckungen, Aufgedecktes, Zustände, Besiegte, Kämpfe und Runden, Wetter und Tageszeit, Ebenen- und Kartenwechsel, auch vom verbundenen Tischgerät.
+- Verborgene Gegner heißen im Verlauf „Verborgener Gegner“. Schaden wird nicht erfasst, nur Treffer und Fehlschläge.
+- Besiegte zählen für die Figur, die das Ziel zuletzt getroffen hat.
+- Nach einem Neustart der App läuft eine offene Aufnahme weiter.
+- Sitzungen liegen nur auf dem Gerät des Spielleiters. Der Zeitraffer läuft auf einer Kopie, die Karte bleibt unberührt, und er erscheint nicht auf dem Tischgerät.
+
 ## Online-Modus (zwei Geräte)
 
 Am Tischgerät gibt es nur, was die Figuren tun: bewegen, Blickrichtung, Erkunden, gezielte Linie, kämpfen und die Umgebung nutzen (Türen, Brücken, Bäume, Wände, Gefährte). Aufdecken, Nebel, Wetter, Kartenwahl und automatische Sicht bleiben beim Spielleiter.

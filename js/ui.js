@@ -27,6 +27,9 @@
     return e;
   }
   var ICONS = {
+    play: 'M8 5l11 7-11 7z',
+    pause: 'M9 5v14 M15 5v14',
+    film: 'M4 5h16v14H4z M8 5v14 M16 5v14 M4 9.5h4 M4 14.5h4 M16 9.5h4 M16 14.5h4',
     spiegel: 'M3 12.5h18M8 8v8a4 4 0 0 0 8 0V4M12.5 7.5 16 4l3.5 3.5',
     target: 'M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
     brush: 'M4 20l1-4L16.5 4.5a2.1 2.1 0 013 3L8 19z M14.5 6.5l3 3', fill: 'M6 10l6-6 7 7-6 6a2 2 0 01-2.8 0L6 12.8a2 2 0 010-2.8z M5 20h5 M19 14c1 1.4 1.6 2.4 1.6 3.4a1.6 1.6 0 01-3.2 0c0-1 .6-2 1.6-3.4z',
@@ -82,7 +85,7 @@
     toast(sn ? 'Automatische Sicht an: Spieler decken in Blickrichtung auf' : 'Automatische Sicht aus: Nebel nur von Hand');
   }
   function touch() {
-    sight();
+    sight(); if (S.film) return; window.RFChronik.changed();
     S.scene.updated = Date.now();
     if (S.figList) { clearTimeout(figListTimer); figListTimer = setTimeout(renderFigList, 120); }
     clearTimeout(saveTimer);
@@ -90,7 +93,7 @@
   }
   function saveNow() {
     clearTimeout(saveTimer); saveTimer = 0;
-    if (!S.scene || S.guest) return Promise.resolve();
+    if (!S.scene || S.guest || S.film) return Promise.resolve();
     return Store.putScene(M.serialize(S.scene)).then(function () { return Store.setMeta('current', S.scene.id); }).catch(function () { toast('Speichern fehlgeschlagen'); });
   }
 
@@ -191,7 +194,7 @@
   /* ---------- Zeichenschleife und Animationen ---------- */
   function invalidate() { if (!raf) raf = requestAnimationFrame(frame); }
   function anim(dur, fn) {
-    return new Promise(function (resolve) { S.anims.push({ t0: performance.now(), dur: Math.max(1, dur), fn: fn, resolve: resolve }); invalidate(); });
+    return new Promise(function (resolve) { S.anims.push({ t0: performance.now(), dur: Math.max(1, dur / (S.rate || 1)), fn: fn, resolve: resolve }); invalidate(); });
   }
   function effect(dur, drawFn) {
     var e = { p: 0, draw: function (gx) { drawFn(gx, e.p); } };
@@ -311,6 +314,7 @@
       top.appendChild(h('button', { class: 'btn icon-only', id: 'redoBtn', 'aria-label': 'Wiederholen', disabled: !S.redo.length, onclick: redo }, icon('redo')));
     }
     top.appendChild(h('button', { class: 'btn icon-only', 'aria-label': 'Einstellungen der Karte', onclick: openSettings }, icon('gear')));
+    if (!S.guest) top.appendChild(h('button', { class: 'btn icon-only' + (window.RFChronik.head ? window.RFChronik.head.paused ? ' rec-off' : ' rec-on' : ''), id: 'sesBtn', title: 'Spielsitzung aufzeichnen', 'aria-label': 'Spielsitzung' + (window.RFChronik.head ? window.RFChronik.head.paused ? ', Aufnahme pausiert' : ', Aufnahme läuft' : ''), onclick: function () { window.RFSitzung.open(); } }, icon('film', 22)));
     top.appendChild(h('button', { class: 'btn' + (window.RFOnline.state === 'verbunden' ? ' online-on' : ''), id: 'onlineBtn', 'aria-label': 'Online-Modus', onclick: openOnline }, icon('link', 20), h('span', { class: 'plabel' }, netLabel())));
     top.appendChild(h('button', { class: 'btn', id: 'presBtn', 'aria-label': 'Spieleransicht: Menüs und Nebel für die Spieler ausblenden', onclick: function () { setPres(true); } }, icon('pres', 20), h('span', { class: 'plabel' }, 'Spieleransicht')));
   }
@@ -2035,6 +2039,7 @@
     S.scene = M.deserialize(d); sceneChanged(); await Store.setMeta('current', id);
   }
   function sceneChanged() {
+    if (!S.film) window.RFChronik.changed();
     S.undo = []; S.redo = []; S.sel = null; S.fx = {}; S.effects = []; S.anims = []; S.busy = false; S.calib = null; cancelAction(); closeMenu(); syncBgImage();
     applyChrome(); fit(); invalidate();
   }
@@ -2134,7 +2139,7 @@
     hud.appendChild(card); hud.className = '';
   }
   function lightningTick() {
-    var s = S.scene; if (s.weather !== 'gewitter' || document.hidden || Math.random() > Math.min(.42, .13 * M.weatherPower(s) / 20)) return;
+    var s = S.scene; if (S.film || s.weather !== 'gewitter' || document.hidden || Math.random() > Math.min(.42, .13 * M.weatherPower(s) / 20)) return;
     strike(Math.floor(Math.random() * s.cols), Math.floor(Math.random() * s.rows));
   }
   function boltFx(x, y, seed) { var s = S.scene; effect(700, function (gx, p) { window.RFWetter.bolt(gx, (x + .5) * C, (y + .5) * C, p, seed, s.cols * C, s.rows * C); }); }
@@ -2153,6 +2158,7 @@
   var STATE_TEXT = { aus: 'Aus', verbindet: 'Verbindung wird aufgebaut …', wartet: 'Bereit. Warte auf das Gerät in der Mitte.', verbunden: 'Verbunden.', getrennt: 'Keine Verbindung. Neuer Versuch läuft …', 'nicht gefunden': 'Kein Spiel mit diesem Code gefunden. Neuer Versuch läuft …' };
   /* Beim Gast: Spielstand des Spielleiters übernehmen. Vorhandene Figuren und Objekte bleiben dieselben, damit offene Menüs gültig bleiben. */
   function adopt(doc, lvHint) {
+    if (S.film) { S.film.scene = M.deserialize(O.unflatten(doc, S.film.scene.lv)); return; } /* während des Zeitraffers nur den echten Stand nachführen */
     var s = S.scene, n = M.deserialize(O.unflatten(doc, s && s.id === doc.id ? s.lv : lvHint));
     if (S.guest && !S.pres) setPres(true);
     if (!s || s.id !== n.id) { S.scene = n; sceneChanged(); return; }
@@ -2168,7 +2174,7 @@
     if (bg !== (s.bg && s.bg.imgId)) S.bgImgId = null;
     sight(); syncBgImage(); renderHeader(); renderViewBtns(); renderPanel(); renderFogFab(); renderLvbar(); if (!S.busy) renderHud();
     invalidate();
-    if (!S.guest) { S.scene.updated = Date.now(); clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 450); }
+    if (!S.guest) { window.RFChronik.changed(); S.scene.updated = Date.now(); clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 450); }
   }
   /* Figur entlang eines Wegs gleiten lassen; danach am Ziel halten, bis der neue Stand angekommen ist */
   async function glide(key, pts, extra) {
@@ -2188,7 +2194,8 @@
     invalidate();
   }
   /* Animation vom anderen Gerät nachspielen (ändert den Spielstand nicht) */
-  function replay(e) {
+  function replay(e, film) {
+    if (S.film && !film) return; if (!film && !S.guest) window.RFChronik.fx(e); /* Aktionen vom Tischgerät gehören zum Verlauf */
     var s = S.scene; if (!s || !e || document.hidden) return;
     var tok = function (id) { var t = M.tokenById(s, id); return t && (t.lv | 0) === (s.lv | 0) ? t : null; };
     if (e.k === 'bolt') boltFx(e.x, e.y, e.seed);
@@ -2200,8 +2207,8 @@
   }
   function bgIds() { var s = S.scene, ids = []; if (!s) return ids; if (s.bg) ids.push(s.bg.imgId); (s.levels || []).forEach(function (l) { if (l.data && l.data.bg) ids.push(l.data.bg.imgId); }); return ids; }
   O.init({
-    doc: function () { if (!S.scene) return null; if (!S.busy) syncSight(S.scene); return M.serialize(S.scene); },
-    adopt: adopt, replay: replay, level: function () { return S.scene ? S.scene.lv | 0 : 0; },
+    doc: function () { if (!S.scene) return null; if (S.film) return M.serialize(S.film.scene); if (!S.busy) syncSight(S.scene); return M.serialize(S.scene); },
+    adopt: adopt, replay: function (e) { replay(e); }, level: function () { return S.scene ? S.scene.lv | 0 : 0; },
     image: function (id) { return Store.getImage(id); },
     missingImages: function () { return Promise.all(bgIds().map(function (id) { return Store.getImage(id).then(function (d) { return d ? null : id; }); })).then(function (a) { return a.filter(Boolean); }); },
     putImage: function (id, data) { Store.putImage(id, data).then(function () { S.bgImgId = null; syncBgImage(); }); },
@@ -2210,6 +2217,29 @@
       if (S.scene) { renderHeader(); renderFogFab(); renderParty(); }
       if (onlineDlg) onlineDlg.draw();
     }
+  });
+  /* ---------- Spielsitzung: Aufnahme, Auswertung, Zeitraffer ---------- */
+  window.RFChronik.init({
+    scene: function () { return S.film || S.guest ? null : S.scene; }, serialize: M.serialize, token: function (id) { return S.scene ? M.tokenById(S.scene, id) : null; },
+    visible: function (t) { return M.tokenVisible(S.scene, t); }, moving: function () { return S.busy || S.anims.length > 0; }, failed: function () { toast('Verlauf konnte nicht gespeichert werden'); }
+  });
+  var FX_NAMES = {}; Object.keys(R.EFFECTS).forEach(function (k) { FX_NAMES[k] = R.EFFECTS[k].name; });
+  FX_NAMES.sky = function (time, weather) { return M.timeDef(time)[1] + ', ' + M.weatherDef(weather).name; };
+  window.RFSitzung.init({
+    h: h, icon: icon, modal: modal, confirm: confirmBox, field: field, seg: seg, toast: toast, header: function () { renderHeader(); renderFogFab(); }, names: FX_NAMES,
+    fig: function (p, px) { return figCanvas(window.RFFig.keyFor({ name: p.name, fig: p.fig, kind: p.kind }), p.race, px); },
+    enterFilm: async function () {
+      await saveNow(); cancelAction(); closeMenu();
+      S.film = { scene: S.scene, view: Object.assign({}, S.view), pres: S.pres, mode: S.mode, tool: S.tool, flip: S.flip, roof: S.roofMode };
+      S.pres = true; S.mode = 'combat'; S.tool = 'hand'; S.flip = false; S.sel = null; S.roofMode = null; $('app').classList.add('film'); keepAwake(true); resize();
+    },
+    leaveFilm: async function () {
+      var f = S.film; S.anims = []; S.effects = []; S.fx = {}; S.scene = f.scene; S.film = null; S.view = f.view; S.pres = f.pres; S.mode = f.mode; S.tool = f.tool; S.flip = f.flip; S.roofMode = f.roof; S.sightSig = null;
+      $('app').classList.remove('film'); if (!S.guest) keepAwake(false); syncBgImage(); applyChrome(); resize();
+    },
+    show: function (scene) { S.scene = scene; S.sightSig = null; S.fightId = null; syncBgImage(); }, clear: function () { S.anims = []; S.effects = []; S.fx = {}; },
+    scene: function () { return S.scene; }, fx: function (id, v) { if (v) S.fx[id] = Object.assign(S.fx[id] || {}, v); else delete S.fx[id]; }, fxOf: function (id) { return S.fx[id]; }, play: function (e) { replay(e, true); },
+    rate: function (r) { S.rate = r === 1 && !S.film ? 1 : r * 1.4; }, view: function () { return { W: W, H: H }; }, look: function (x, y, z) { S.view.x = x; S.view.y = y; S.view.z = z; }, draw: invalidate
   });
   /* Gerät in der Mitte: Bildschirm nach Möglichkeit wach halten */
   var lock = null, awake = false;
@@ -2313,7 +2343,7 @@
   function cancelStroke() { if (drag && drag.kind === 'objmove') { drag.obj.x = drag.ox; drag.obj.y = drag.oy; } if (drag && drag.kind === 'selmove') { S.selR.dx = drag.from.dx; S.selR.dy = drag.from.dy; } if (drag && drag.snap) { restore(drag.snap); invalidate(); } drag = null; S.rectPrev = null; }
 
   function onDown(e) {
-    e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (x) { /* ok */ }
+    e.preventDefault(); if (S.film) return; try { cv.setPointerCapture(e.pointerId); } catch (x) { /* ok */ }
     if (e.pointerType === 'pen') S.penSeen = true;
     S.fly = (S.fly || 0) + 1; if (window.RFBlend.quick) { window.RFBlend.quick = false; invalidate(); }
     var p = pos(e); ptrs.set(e.pointerId, { x: p.x, y: p.y, type: e.pointerType });
@@ -2504,9 +2534,10 @@
     var tag = (e.target.tagName || '').toLowerCase();
     if (e.key === 'Escape' && (tag === 'input' || tag === 'textarea' || tag === 'select')) e.target.blur();
     else if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    if (S.film && (e.key === ' ' || e.key === 'Escape')) { e.preventDefault(); if (e.key === ' ') window.RFSitzung.toggle(); else window.RFSitzung.end(true); return; }
     if (e.key === ' ') { spaceDown = true; e.preventDefault(); return; }
     if (e.key === 'Escape') { if (modalStack.length) modalStack[modalStack.length - 1].close(); else if (S.action) cancelAction(); else if (S.selR) { S.selR = null; renderPalette(); invalidate(); } else if (S.pres) exitPlayerView(); else closeMenu(); return; }
-    if (modalStack.length) return;
+    if (modalStack.length || S.film) return;
     var k = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
     if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); return; }
@@ -2522,14 +2553,14 @@
     cv.addEventListener('pointerdown', onDown); cv.addEventListener('pointermove', onMove); cv.addEventListener('pointerup', onUp); cv.addEventListener('pointercancel', onCancel);
     cv.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse' && !ptrs.size) { S.hover = null; invalidate(); } });
     cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-    cv.addEventListener('wheel', function (e) { e.preventDefault(); var p = pos(e); zoomAt(p.x, p.y, Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0016))); }, { passive: false });
+    cv.addEventListener('wheel', function (e) { e.preventDefault(); if (S.film) return; var p = pos(e); zoomAt(p.x, p.y, Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0016))); }, { passive: false });
     document.addEventListener('keydown', onKey); document.addEventListener('keyup', function (e) { if (e.key === ' ') spaceDown = false; });
     document.addEventListener('pointerdown', function (e) { if (S.menuTok && !e.target.closest('#menu') && e.target.id !== 'cv') closeMenu(); });
     $('presExit').addEventListener('click', exitPlayerView);
     window.addEventListener('resize', function () { resize(); });
     window.addEventListener('kr-start', invalidate);
-    window.addEventListener('pagehide', saveNow);
-    document.addEventListener('visibilitychange', function () { if (document.hidden) saveNow(); });
+    window.addEventListener('pagehide', function () { saveNow(); window.RFChronik.capture(); window.RFChronik.flush(); });
+    document.addEventListener('visibilitychange', function () { if (document.hidden) { saveNow(); window.RFChronik.capture(); window.RFChronik.flush(); } });
     if (window.ResizeObserver) new ResizeObserver(function () { resize(); }).observe(stage);
     resize();
     var id = await Store.getMeta('current'), d = id ? await Store.getScene(id) : null;
@@ -2538,6 +2569,7 @@
     S.scene = d ? M.deserialize(d) : M.newScene('Neue Karte', 30, 30);
     if (M.fightList(S.scene).length) S.mode = 'combat';
     syncBgImage(); applyChrome(); fit(); invalidate();
+    window.RFChronik.resume().then(function (on) { if (on) { renderHeader(); renderFogFab(); if (!window.RFChronik.head.paused) toast('Aufnahme der Sitzung läuft weiter'); } });
     setInterval(tickWorld, 1000);
     O.resume();
     if (fresh) { await saveNow(); toast('Willkommen bei Kriegsrat: Pinsel wählen und loslegen'); }

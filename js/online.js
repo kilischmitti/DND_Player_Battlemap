@@ -158,7 +158,7 @@
     resume: function () { if (store(root.sessionStorage, 'kr-hosting')) this.host(); },
     stop: function () { stop(false); },
     flush: flush,
-    fx: function (e) { if (role && conns.length) all({ t: 'fx', e: e }); },
+    fx: function (e) { if (root.RFChronik && role !== 'guest') root.RFChronik.fx(e); if (role && conns.length) all({ t: 'fx', e: e }); },
     lastCode: function () { return store(root.localStorage, 'kr-join') || ''; },
     get role() { return role; }, get code() { return code; }, get state() { return state; }, get guests() { return conns.length; }
   };
