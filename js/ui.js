@@ -1693,7 +1693,7 @@
   }
   async function endCombat() {
     var f = curFight(); if (!f) return;
-    if (!(await confirmBox(fightName(f) + ' beenden?', 'Runde und Zugmarke dieses Kampfes werden gelöscht. Initiativewerte bleiben erhalten.', 'Kampf beenden', true))) return;
+    if (!(await confirmBox(fightName(f) + ' beenden?', 'Runde, Zugmarke und Initiative der Teilnehmer werden gelöscht, auch auf den Handys der Spieler. Im nächsten Kampf wird neu gewürfelt.', 'Kampf beenden', true))) return;
     if (!S.scene.fights[f.id]) return;
     M.endCombat(S.scene, S.scene.fights[f.id]); cancelAction(); touch(); renderPanel(); renderHud(); invalidate();
   }

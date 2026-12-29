@@ -180,7 +180,7 @@ Jede Figur ist eine selbst gezeichnete Spielfigur im Stil der Objekte (12 Klasse
 3. Der Spielleiter sieht die TP rechts unter dem Spielerkürzel und links neben der Figur. Antippen zeigt Rüstungsklasse, passive Werte, Rettungswürfe, Zustände, Konzentration, Todesrettungswürfe und freie Zauberplätze.
 
 - Nur in der Spielleiteransicht. Tischgerät, Spieleransicht, Sicherungen und Zeitraffer enthalten die Werte nicht, die Handys bekommen nur die Namen der Spielerfiguren.
-- **Initiative geht in beide Richtungen:** Würfelt der Spieler am Handy, steht der Wert auf der Karte und der Kampf übernimmt ihn. Würfelt oder ändert der Spielleiter, bekommt das Handy den Wert. Die Karte würfelt dabei mit dem Initiativebonus vom Handy, aber ohne Vorteil.
+- **Initiative geht in beide Richtungen:** Würfelt der Spieler am Handy, steht der Wert auf der Karte und der Kampf übernimmt ihn. Würfelt oder ändert der Spielleiter, bekommt das Handy den Wert. Die Karte würfelt dabei mit dem Initiativebonus vom Handy, aber ohne Vorteil. Endet der Kampf, wird die Initiative aller Teilnehmer auf Karte und Handys gelöscht.
 - Alles andere nur ansehen: Bei 0 TP, Heilung und Zuständen erscheint ein Hinweis, der Spielleiter entscheidet.
 - Ist ein Handy gesperrt oder ohne Netz, bleibt der letzte Stand blass mit Zeitangabe stehen (höchstens 12 Stunden).
 

@@ -838,9 +838,10 @@
     f.ids.filter(function (id) { return ids.indexOf(id) < 0; }).forEach(function (id) { leaveFight(s, id); });
   }
 
+  /* Kampf beenden: Initiative der Teilnehmer wird gelöscht, der nächste Kampf würfelt neu */
   function endCombat(s, f) {
     (f ? [f] : fightList(s)).forEach(function (k) {
-      k.ids.forEach(function (id) { var t = tokenById(s, id); if (t) t.moveLeft = null; });
+      k.ids.forEach(function (id) { var t = tokenById(s, id); if (t) { t.moveLeft = null; t.init = null; } });
       delete s.fights[k.id];
     });
   }
