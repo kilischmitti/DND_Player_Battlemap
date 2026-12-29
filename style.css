@@ -366,3 +366,21 @@ input.num { width: 56px; text-align: center; padding: 0 4px; min-height: 40px; f
 .wxpower { display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-hi); } .wxpower p { margin: 0; font-size: 14px; }
 .wxp-head { display: flex; justify-content: space-between; align-items: center; } .wxpower input { width: 100%; height: 44px; margin: 0; accent-color: var(--brass); touch-action: none; }
 .backdrop.peek { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; } .backdrop.peek .card { background: transparent; border-color: transparent; box-shadow: none; } .backdrop.peek .card * { visibility: hidden; } .backdrop.peek .wxpower, .backdrop.peek .wxpower * { visibility: visible; }
+/* Bedienleiste unten: alles bricht um statt nach rechts hinauszulaufen, Listen scrollen senkrecht (Mausrad oder Finger) */
+#palette { overflow-x: hidden; overflow-y: auto; max-height: calc(100% - 150px); }
+#palette .row { flex-wrap: wrap; min-width: 0; row-gap: 8px; } #palette .row > *, #palette .hintline { min-width: 0; } #palette .grp { max-width: 100%; }
+#palette .chips { display: flex; flex-wrap: wrap; flex: 1 1 100%; max-height: 206px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 2px; scrollbar-width: thin; scrollbar-color: var(--brass-dim) transparent; }
+#toolbar, #party { scrollbar-width: thin; scrollbar-color: var(--brass-dim) transparent; }
+@media (max-height: 1000px) and (min-width: 1000px) { #app:not(.figs-open):has(#party > *) #palette { right: calc(max(12px, var(--sr)) + 92px); } }
+/* Flache Bildschirme, z. B. Laptops mit vergrößerter Anzeige */
+@media (max-height: 760px) and (min-width: 700px) {
+  #top { padding-top: calc(var(--st) + 8px); padding-bottom: 6px; }
+  #toolbar { max-height: calc(100% - 20px); gap: 3px; padding: 5px; } .tool { min-height: 0; height: 45px; padding: 2px; gap: 1px; font-size: 11.5px; } .tool svg { width: 20px; height: 20px; }
+  #palette { padding: 8px 12px; } #palette .row { gap: 6px 12px; } #palette .lbl { font-size: 11.5px; } #palette .grp { gap: 2px; }
+  #palette .seg button { min-height: 32px; padding: 0 11px; font-size: 15px; } #palette .btn { min-height: 38px; font-size: 15px; }
+  #palette .chips { max-height: 164px; gap: 6px; } .chipcv { width: 38px; height: 38px; } .chip { width: 72px; font-size: 12px; padding: 4px 2px 3px; gap: 2px; } .chip[data-obj] { width: 84px; }
+  .fbadge { width: 17px; height: 17px; } .fbadge svg { width: 12px; height: 12px; } .objinfo { font-size: 13.5px; min-height: 0; flex: 1 1 260px; }
+  #party { top: 74px; transform: none; max-height: calc(100% - 84px); gap: 5px; }
+}
+.seg.mode { flex-wrap: nowrap; }
+@media (max-width: 1240px) { .brand .title { display: none; } }
