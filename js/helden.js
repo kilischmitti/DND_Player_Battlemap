@@ -11,14 +11,14 @@
   /* Alles, was vom Handy kommt, wird auf das Erwartete zurechtgestutzt */
   function clean(d) {
     d = d && typeof d === 'object' ? d : {}; var o = { n: txt(d.n, 40) || 'Unbenannt', kl: txt(d.kl, 60), hp: num(d.hp, 0, 999), max: num(d.max, 1, 999), tmp: num(d.tmp, 0, 999), ds: [num((d.ds || [])[0], 0, 3), num((d.ds || [])[1], 0, 3)],
-      ac: opt(d.ac, 0, 99), pw: opt(d.pw, 0, 99), pi: opt(d.pi, 0, 99), pf: opt(d.pf, 0, 99), init: opt(d.init, -20, 99), spd: txt(d.spd, 20), dark: txt(d.dark, 20), dc: opt(d.dc, 0, 99), conc: txt(d.conc, 60), ex: num(d.ex, 0, 6), insp: !!d.insp, obs: !!d.obs, sv: {}, co: [], sl: [] };
+      ac: opt(d.ac, 0, 99), pw: opt(d.pw, 0, 99), init: opt(d.init, -20, 99), ini: opt(d.ini, -30, 99), spd: txt(d.spd, 20), dark: txt(d.dark, 20), dc: opt(d.dc, 0, 99), conc: txt(d.conc, 60), ex: num(d.ex, 0, 6), insp: !!d.insp, obs: !!d.obs, sv: {}, co: [], sl: [] };
     AB.forEach(function (a) { if (d.sv && d.sv[a[0]] !== undefined) o.sv[a[0]] = num(d.sv[a[0]], -20, 40); });
     if (Array.isArray(d.co)) o.co = d.co.slice(0, 20).map(function (c) { return txt(c, 24); }).filter(Boolean);
     if (Array.isArray(d.sl)) o.sl = d.sl.slice(0, 9).map(function (q) { return [num(q && q[0], 1, 9), num(q && q[1], 0, 99), num(q && q[2], 0, 99)]; });
     return o;
   }
   function store() { clearTimeout(saveT); saveT = setTimeout(function () { try { root.localStorage.setItem('kr-helden', JSON.stringify(list)); } catch (e) { /* egal */ } }, 400); }
-  function restore() { try { var l = JSON.parse(root.localStorage.getItem('kr-helden') || '{}'); Object.keys(l).slice(0, 12).forEach(function (k) { var q = l[k]; if (q && Date.now() - q.at < KEEP) list[k] = { fig: q.fig && { id: txt(q.fig.id, 40), name: txt(q.fig.name, 40) }, at: +q.at, d: clean(q.d), took: Array.isArray(q.took) ? q.took.map(String) : [], skip: {} }; }); } catch (e) { /* nichts gemerkt */ } }
+  function restore() { try { var l = JSON.parse(root.localStorage.getItem('kr-helden') || '{}'); Object.keys(l).slice(0, 12).forEach(function (k) { var q = l[k]; if (q && Date.now() - q.at < KEEP) list[k] = { fig: q.fig && { id: txt(q.fig.id, 40), name: txt(q.fig.name, 40) }, at: +q.at, d: clean(q.d), took: Array.isArray(q.took) ? q.took.map(String) : [], skip: {}, tid: txt(q.tid, 40), ph: opt(q.ph, -30, 99), hv: opt(q.hv, -30, 99), im: opt(q.im, -20, 99), want: q.want === undefined ? undefined : opt(q.want, -30, 99) }; }); } catch (e) { /* nichts gemerkt */ } }
   /* Figur: erst über die Kennung, auf einer anderen Karte über den Namen */
   function tokenOf(e) { var s = A.scene(); if (!s || !e.fig) return null; var p = s.tokens.filter(function (t) { return t.kind === 'player'; }); return p.filter(function (t) { return t.id === e.fig.id; })[0] || p.filter(function (t) { return t.name === e.fig.name; })[0] || null; }
   function online(k) { return !!conns[k] && Date.now() - list[k].at < STALE; }
@@ -33,18 +33,31 @@
   }
   function got(k, m) {
     var old = list[k], d = clean(m.d), fig = m.fig && typeof m.fig === 'object' ? { id: txt(m.fig.id, 40), name: txt(m.fig.name, 40) } : null; if (!old && Object.keys(list).length >= 12) return;
-    var e = list[k] = { fig: fig, d: d, at: Date.now(), took: old ? old.took : [], skip: old ? old.skip : {} }, t = tokenOf(e);
+    var e = list[k] = { fig: fig, d: d, at: Date.now(), took: old ? old.took : [], skip: old ? old.skip : {}, tid: old ? old.tid : '', ph: old ? old.ph : null, hv: old ? old.hv : null, im: old ? old.im : null, want: old ? old.want : undefined, sent: old ? old.sent : 0 }, t = tokenOf(e);
     if (m.pick && t) Object.keys(list).forEach(function (o) { if (o !== k) { var q = tokenOf(list[o]); if (q && q.id === t.id) list[o].fig = null; } }); /* neu gewählt: Figur wechselt zu diesem Handy */
     if (!t && old && old.fig && !fig) e.took = [];
+    sync(k);
     if (old && old.d.n === d.n && t) { var df = d.hp + d.tmp - old.d.hp - old.d.tmp; if (df) A.flash(t, df); }
     if (old) { if (d.hp > 0 || (d.ds[1] >= 3 && old.d.ds[1] < 3)) delete e.skip.down; if (d.hp === 0 || !(t && t.dead)) delete e.skip.up; if (d.co.join() !== old.d.co.join() || d.ex !== old.d.ex) delete e.skip.cond; }
     store(); tell(!old || !!m.pick || JSON.stringify(old.fig) !== JSON.stringify(fig)); A.changed(); if (dlg) dlg();
+  }
+  /* Initiative in beide Richtungen: Es gilt, wer zuletzt geändert hat. ph = letzter Stand vom Handy, hv = letzter gemeldeter Stand der Karte */
+  function sync(k) {
+    var e = list[k], t = e && tokenOf(e), v = e && e.d.ini; if (!t || of(t).k !== k || e.d.obs) return;
+    if (e.d.init !== null && e.im !== e.d.init) { e.im = e.d.init; A.initMod(t, e.im); } /* würfelt die Karte, dann mit dem Bonus vom Handy */
+    /* neu verbunden: Der Wert der Karte geht vor, sonst gilt der vom Handy */
+    if (e.tid !== t.id) { e.tid = t.id; e.want = undefined; e.ph = t.init === null ? null : v; e.hv = null; }
+    if (e.want !== undefined && v === e.want) { e.ph = v; e.want = undefined; store(); } /* Handy hat den Wert der Karte bestätigt */
+    if (v !== e.ph) { e.ph = v; e.want = undefined; if (v !== t.init && (v !== null || !A.fighting(t))) { A.init(t, v); if (v !== null) A.toast(e.d.n + ': Initiative ' + v); } e.hv = t.init; store(); }
+    if (t.init !== e.hv) { e.hv = t.init; e.want = t.init === e.ph ? undefined : t.init; e.sent = 0; store(); }
+    /* so lange wiederholen, bis die Bestätigung da ist: Die Verbindung kann genau jetzt abgerissen sein */
+    if (e.want !== undefined && conns[k] && Date.now() - (e.sent || 0) > 2000) { e.sent = Date.now(); send(conns[k], { t: 'ini', v: e.want }); }
   }
   function wire(c) {
     var k = null;
     c.on('data', function (m) {
       if (!m || typeof m !== 'object') return;
-      if (m.t === 'held') { var id = txt(m.dev, 40); if (!/^[a-z0-9]{6,40}$/.test(id)) return; var neu = k !== id; if (neu) { if (conns[id] && conns[id] !== c) { var o = conns[id]; conns[id] = null; o.close(); } k = id; conns[k] = c; } got(k, m); tell(neu); /* neue Verbindung braucht die Liste immer */ }
+      if (m.t === 'held') { var id = txt(m.dev, 40); if (!/^[a-z0-9]{6,40}$/.test(id)) return; var neu = k !== id; if (neu) { if (list[id]) list[id].sent = 0; if (conns[id] && conns[id] !== c) { var o = conns[id]; conns[id] = null; o.close(); } k = id; conns[k] = c; } got(k, m); tell(neu); /* neue Verbindung braucht die Liste immer */ }
       else if (m.t === 'ping' && k && list[k]) { var was = online(k); list[k].at = Date.now(); send(c, { t: 'pong' }); if (!was) A.changed(); }
       else if (m.t === 'weg' && k) { delete list[k]; delete conns[k]; k = null; store(); tell(true); A.changed(); if (dlg) dlg(); }
     });
@@ -108,7 +121,7 @@
       box.appendChild(h('div', { class: 'hbig t-' + tone(d) }, h('div', null, h('b', null, String(d.hp)), ' / ' + d.max + ' TP', d.tmp ? h('span', { class: 'tmp' }, '+' + d.tmp + ' temporär') : null), h('span', { class: 'hpbar' }, h('i', { style: 'width:' + Math.min(100, d.hp / d.max * 100) + '%' }))));
       if (d.hp === 0) box.appendChild(h('p', { class: 'hdeath' }, 'Todesrettungswürfe: ', h('b', { class: 'good' }, d.ds[0] + ' geschafft'), ' · ', h('b', { class: 'bad' }, d.ds[1] + ' misslungen')));
       var co = d.co.concat(d.ex ? ['Erschöpfung ' + d.ex] : []); if (co.length || d.conc) box.appendChild(h('div', { class: 'hco' }, co.map(function (c) { return h('span', null, c); }), d.conc ? h('span', { class: 'kz' }, 'Konzentration: ' + d.conc) : null));
-      box.appendChild(h('div', { class: 'stiles' }, st('Rüstungsklasse', d.ac), st('Passive Wahrnehmung', d.pw), st('Passiv Motiv erkennen', d.pi), st('Passive Nachforschungen', d.pf), st('Initiative', d.init === null ? null : sg(d.init)), st('Bewegungsrate', d.spd), st('Dunkelsicht', d.dark), st('Zauber-SG', d.dc)));
+      box.appendChild(h('div', { class: 'stiles' }, st('Rüstungsklasse', d.ac), st('Passive Wahrnehmung', d.pw), st('Initiative' + (t.init === null ? ', noch nicht gewürfelt' : '') + (d.init === null ? '' : ' (Bonus ' + sg(d.init) + ')'), t.init === null ? '–' : t.init), st('Bewegungsrate', d.spd), st('Dunkelsicht', d.dark), st('Zauber-SG', d.dc)));
       box.appendChild(h('h3', null, 'Rettungswürfe')); box.appendChild(h('div', { class: 'hsv' }, AB.map(function (a) { return h('div', null, h('span', null, a[1]), h('b', null, sg(d.sv[a[0]]))); })));
       if (d.sl.length) { box.appendChild(h('h3', null, 'Freie Zauberplätze')); box.appendChild(h('div', { class: 'hsv' }, d.sl.map(function (l) { return h('div', null, h('span', null, 'Grad ' + l[0]), h('b', null, l[1] + '/' + l[2])); }))); }
       if (d.insp) box.appendChild(h('p', null, 'Hat Inspiration.'));
@@ -125,7 +138,7 @@
   }
   function init(a) {
     A = a; restore(); var was = '';
-    setInterval(function () { if (!host()) return; tell(); var s = Object.keys(list).map(function (k) { return k + online(k) + ago(list[k].at); }).join(); if (s !== was) { was = s; A.changed(); if (dlg) dlg(); } }, 1000);
+    setInterval(function () { if (!host() || !A.scene()) return; tell(); Object.keys(list).forEach(sync); var s = Object.keys(list).map(function (k) { return k + online(k) + ago(list[k].at); }).join(); if (s !== was) { was = s; A.changed(); if (dlg) dlg(); } }, 1000);
   }
   root.RFHelden = { init: init, wire: wire, of: of, chip: chip, bar: bar, details: details, section: section, renderHints: renderHints, hints: hints, urgent: urgent, get count() { return Object.keys(conns).length; }, get list() { return list; } };
 })(window);

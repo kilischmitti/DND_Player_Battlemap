@@ -2255,7 +2255,9 @@
     changed: function () { if (!S.scene || S.guest) return; if (!S.film) { renderParty(); invalidate(); } heroHints(); if (onlineDlg) onlineDlg.draw(); },
     has: function (t, k) { return t.conds.some(function (c) { return c.k === k; }); },
     cond: function (t, k, on) { if (!S.film) { t.conds = t.conds.filter(function (c) { return c.k !== k; }); if (on) t.conds.push({ k: k, r: null }); touch(); renderPanel(); invalidate(); } },
-    setDead: function (t, on) { setDead(t, on).then(heroHints); },
+    setDead: function (t, on) { setDead(t, on).then(heroHints); }, toast: toast, fighting: function (t) { return !!M.fightOf(S.film ? S.film.scene : S.scene, t.id); },
+    init: function (t, v) { t.init = v; if (S.film) return; if (v !== null && M.fightOf(S.scene, t.id) && t.moveLeft === null) t.moveLeft = t.speed; touch(); renderPanel(); renderHud(); },
+    initMod: function (t, v) { if (t.initMod !== v) { t.initMod = v; if (!S.film) { touch(); renderPanel(); } } },
     /* Schaden oder Heilung steigt als Zahl über der Figur auf */
     flash: function (t, n) {
       if (S.pres || S.guest || S.film || document.hidden || (t.lv | 0) !== (S.scene.lv | 0)) return;
