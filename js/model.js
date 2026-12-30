@@ -111,12 +111,14 @@
     feuer: vs([['lager', 'Lagerfeuer'], ['becken', 'Feuerbecken'], ['kalt', 'Erloschen']]),
     zelt: vs([['spitz', 'Spitzzelt'], ['jurte', 'Jurte'], ['plane', 'Plane']]),
     teppich: vs([['rot', 'Rot'], ['blau', 'Blau'], ['rund', 'Rund'], ['fell', 'Fell']]),
+    gemaelde: vs([['landschaft', 'Landschaft'], ['see', 'Schiff auf See'], ['drache', 'Drache'], ['burg', 'Burg bei Nacht'], ['portraet', 'Porträt']]),
     banner: vs([['rot', 'Rot'], ['blau', 'Blau'], ['gruen', 'Grün']]) };
   var BRIDGES = [{ key: 'haenge', name: 'Hängebrücke' }, { key: 'magie', name: 'Magische Brücke' }, { key: 'baum', name: 'Baumstamm' }];
   function isSquare(t) { return ['tisch', 'teppich', 'schneehaufen', 'holzstapel', 'heuballen', 'kaefig', 'baum', 'fels', 'truhe', 'statue', 'kutsche', 'karren', 'schlitten', 'boot', 'zelt', 'marktstand', 'ruine', 'tanne', 'kristall'].indexOf(t) >= 0; }
   function variantOf(t, v) { var list = t === 'bruecke' ? BRIDGES : VARIANTS[t]; if (!list) return undefined; return list.some(function (b) { return b.key === v; }) ? v : list[0].key; }
+  function isWide(t) { return t === 'gemaelde'; } /* z Felder breit, ein Feld tief */
   function isLong(t) { return t === 'treppe' || t === 'bruecke'; }
-  function sizeFor(t, z) { return t === 'boot' ? clamp(z | 0 || 1, 1, 6) : isSquare(t) ? clamp(z | 0 || 1, 1, 4) : t === 'treppe' ? clamp(z | 0 || 1, 1, 4) : t === 'bruecke' ? clamp(z | 0 || 1, 1, 8) : 1; }
+  function sizeFor(t, z) { return t === 'boot' ? clamp(z | 0 || 1, 1, 6) : isSquare(t) || isWide(t) ? clamp(z | 0 || 1, 1, 4) : t === 'treppe' ? clamp(z | 0 || 1, 1, 4) : t === 'bruecke' ? clamp(z | 0 || 1, 1, 8) : 1; }
 
   /* Die 15 Zustände (Namen wie im deutschen Regelwerk), dazu freie Eingabe. */
   var CONDITIONS = ['Blind', 'Bezaubert', 'Taub', 'Verängstigt', 'Gepackt', 'Kampfunfähig', 'Unsichtbar', 'Gelähmt',
@@ -477,7 +479,7 @@
   /* Fußabdruck eines Objekts in Feldern: Baum/Fels z x z; Treppe: Länge z in Blickrichtung, Breite w. */
   function fp(o) {
     var z = o.z || 1;
-    if (isSquare(o.t)) return { w: z, h: z };
+    if (isSquare(o.t)) return { w: z, h: z }; if (isWide(o.t)) return (o.r & 1) ? { w: 1, h: z } : { w: z, h: 1 };
     if (isLong(o.t)) { var w = o.w || 1; return (o.r & 1) ? { w: z, h: w } : { w: w, h: z }; }
     return { w: 1, h: 1 };
   }
@@ -1383,7 +1385,7 @@
     return out;
   }
   /* Einstellbare Größe: Text oder null */
-  function objSizes(t) { return t === 'boot' ? 'Größe 1 bis 6' : isSquare(t) ? 'Größe 1 bis 4' : t === 'treppe' ? 'Länge 1 bis 4, Breite 1 bis 2' : t === 'bruecke' ? 'Länge 1 bis 8, Breite 1 bis 2' : null; }
+  function objSizes(t) { return t === 'boot' ? 'Größe 1 bis 6' : isSquare(t) ? 'Größe 1 bis 4' : isWide(t) ? 'Breite 1 bis 4' : t === 'treppe' ? 'Länge 1 bis 4, Breite 1 bis 2' : t === 'bruecke' ? 'Länge 1 bis 8, Breite 1 bis 2' : null; }
   function cover(s, a, b) {
     function inside(t, x, y) { return x >= t.x && y >= t.y && x < t.x + t.size && y < t.y + t.size; }
     function blocked(x0, y0, x1, y1) {
@@ -1505,7 +1507,7 @@
     CELL: CELL, TERRAIN: TERRAIN, WALL: WALL, CLIFF: CLIFF, OBJECTS: OBJECTS, CONDITIONS: CONDITIONS, TOKEN_COLORS: TOKEN_COLORS,
     uid: uid, clamp: clamp, newScene: newScene, serialize: serialize, deserialize: deserialize,
     switchLevel: switchLevel, addLevel: addLevel, removeLevel: removeLevel, stairsUnder: stairsUnder, takeStairs: takeStairs, teleportUnder: teleportUnder, teleportOnPath: teleportOnPath, teleport: teleport, hasTarget: hasTarget, pitUnder: pitUnder, fallThrough: fallThrough,
-    tokensNear: tokensNear, holder: holder, swallowed: swallowed, swallow: swallow, release: release, syncInside: syncInside, topObject: topObject, moveObject: moveObject, moveArea: moveArea, clampArea: clampArea, areaItems: areaItems, groundAround: groundAround, weatherPower: weatherPower, objFeatures: objFeatures, objSizes: objSizes, appendInit: appendInit, SLOW: SLOW, BRIDGES: BRIDGES, isSquare: isSquare, moveMult: moveMult, bridgeAt: bridgeAt, toggleBridge: toggleBridge, meleeDistance: meleeDistance, RANGED: RANGED, rangedOf: rangedOf, rangedCheck: rangedCheck, rangedZone: rangedZone, setSight: setSight, WEAPONS: WEAPONS, weaponOf: weaponOf, reachOf: reachOf, TIMES: TIMES, WEATHER: WEATHER, timeDef: timeDef, weatherDef: weatherDef, outLight: outLight, isNight: isNight, isIndoor: isIndoor, weatherRange: weatherRange, roofToggle: roofToggle, roofAll: roofAll, douse: douse, flameOut: flameOut, LIGHTS: LIGHTS, lampOf: lampOf, baseT: baseT, TCATS: TCATS, VARIANTS: VARIANTS, lightMap: lightMap, fogCells: fogCells, isSecret: isSecret, secretAt: secretAt, toggleSecret: toggleSecret, trapOnPath: trapOnPath, endZone: endZone, addZone: addZone, pruneZones: pruneZones, provokes: provokes, cover: cover, reachCells: reachCells, inReach: inReach, reachZone: reachZone, isBrittle: isBrittle, isThin: isThin, thinInfo: thinInfo, CATS: CATS, STATUES: STATUES, fellTree: fellTree, updateSight: updateSight, fogArr: fogArr,
+    tokensNear: tokensNear, holder: holder, swallowed: swallowed, swallow: swallow, release: release, syncInside: syncInside, topObject: topObject, moveObject: moveObject, moveArea: moveArea, clampArea: clampArea, areaItems: areaItems, groundAround: groundAround, weatherPower: weatherPower, objFeatures: objFeatures, objSizes: objSizes, appendInit: appendInit, SLOW: SLOW, BRIDGES: BRIDGES, isSquare: isSquare, isWide: isWide, moveMult: moveMult, bridgeAt: bridgeAt, toggleBridge: toggleBridge, meleeDistance: meleeDistance, RANGED: RANGED, rangedOf: rangedOf, rangedCheck: rangedCheck, rangedZone: rangedZone, setSight: setSight, WEAPONS: WEAPONS, weaponOf: weaponOf, reachOf: reachOf, TIMES: TIMES, WEATHER: WEATHER, timeDef: timeDef, weatherDef: weatherDef, outLight: outLight, isNight: isNight, isIndoor: isIndoor, weatherRange: weatherRange, roofToggle: roofToggle, roofAll: roofAll, douse: douse, flameOut: flameOut, LIGHTS: LIGHTS, lampOf: lampOf, baseT: baseT, TCATS: TCATS, VARIANTS: VARIANTS, lightMap: lightMap, fogCells: fogCells, isSecret: isSecret, secretAt: secretAt, toggleSecret: toggleSecret, trapOnPath: trapOnPath, endZone: endZone, addZone: addZone, pruneZones: pruneZones, provokes: provokes, cover: cover, reachCells: reachCells, inReach: inReach, reachZone: reachZone, isBrittle: isBrittle, isThin: isThin, thinInfo: thinInfo, CATS: CATS, STATUES: STATUES, fellTree: fellTree, updateSight: updateSight, fogArr: fogArr,
     idx: idx, inBounds: inBounds, terrainAt: terrainAt, isWall: isWall, doorAt: doorAt, diagFloor: diagFloor, isDiag: isDiag, wallT: wallT, fp: fp, windowDir: windowDir, wallLook: wallLook, toggleDoor: toggleDoor, DIAG0: DIAG0,
     setObject: setObject, removeObject: removeObject, objectIndexAt: objectIndexAt, setTerrain: setTerrain,
     floodFill: floodFill, fillRect: fillRect, resize: resize,

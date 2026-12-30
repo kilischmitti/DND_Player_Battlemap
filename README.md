@@ -211,6 +211,14 @@ Der Spielleiter schaltet unter **Online** (oder in den Einstellungen) „Jeder S
 
 **Bauen → Verschieben → Figuren:** Spieler, Gegner und NPC einzeln ziehen oder mit einem Rechteck als Gruppe versetzen. Gelände und Objekte bleiben liegen.
 
+## Begleiter
+
+Greift ein Begleiter aus der Heldenschmiede an, zielt seine eigene Figur. Dafür muss auf der Karte ein NPC (oder eine weitere Spielerfigur) mit seinem Namen stehen, zum Beispiel „Fred“ oder „Wolf Fred“. Gezielt wird auf dem Gerät des Spielers.
+
+## Gemälde
+
+**Bauen → Objekte → Einrichtung → Gemälde:** fünf Motive, 1 bis 4 Felder breit. Die Oberkante liegt an der Wand; „Drehen“ hängt es an die anderen Wände.
+
 ## Fährten
 
 **Bauen → Fährte:** Spurart wählen (Stiefel, Pfoten, Hufe, Klauen, Riesenfüße, Wagenspur, Schleifspur, Blutspur) und den Weg in Laufrichtung ziehen. Alte Spuren sind blasser. Antippen bearbeitet oder löscht eine Fährte.

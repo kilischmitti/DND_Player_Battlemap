@@ -15,8 +15,9 @@
   }
 
   /* ---------- Gerät des Spielleiters: weiterreichen ---------- */
-  function ask(k, m, tok, who, reply) {
-    var o = tok && clean(m, tok.id, who); if (!m || !m.id) return;
+  /* own = Figur des Spielers, wenn sein Begleiter angreift: Gezielt wird auf dem Gerät des Spielers */
+  function ask(k, m, tok, who, reply, own) {
+    var o = tok && clean(m, tok.id, who); if (!m || !m.id) return; if (o && own) o.own = own;
     if (!o || !root.RFOnline.guests || tok.dead) { reply({ t: 'erg', id: txt(m.id, 30), res: 'kein' }); return; }
     Object.keys(open).forEach(function (id) { if (open[id].k === k) { delete open[id]; root.RFOnline.guestsTell({ t: 'zielWeg', id: id }); } }); /* ein Angriff je Handy */
     open[o.id] = { k: k, reply: reply, o: o, dmg: m.dmg && +m.dmg.v > 0 ? { v: Math.round(num(m.dmg.v, 0, 999)), ty: txt(m.dmg.ty, 40) } : null, half: !!m.half }; root.RFOnline.aim(o); A.toast(o.who + ': ' + o.n + (o.roll !== null ? ', Wurf ' + o.roll : ''));

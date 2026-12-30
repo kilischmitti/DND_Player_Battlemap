@@ -294,7 +294,7 @@
     if (S.hover && (S.mode === 'build' || S.mode === 'explore')) {
       if (S.tool === 'brush' || S.tool === 'erase' || isFogBrush()) { var n = S.brush, o = Math.floor((n - 1) / 2); hc = { x: S.hover.x - o, y: S.hover.y - o, s: n }; }
       else if (S.tool === 'object' && M.isSquare(S.objType)) { var oz = S.objSize || 1; hc = { x: Math.min(S.hover.x, S.scene.cols - oz), y: Math.min(S.hover.y, S.scene.rows - oz), s: oz }; }
-      else if (S.tool === 'object' && (S.objType === 'treppe' || S.objType === 'bruecke')) { var sf = M.fp({ t: S.objType, r: S.objRot, z: S.objSize, w: S.objW }); hc = { x: Math.min(S.hover.x, S.scene.cols - sf.w), y: Math.min(S.hover.y, S.scene.rows - sf.h), s: 1, w: sf.w, h: sf.h }; }
+      else if (S.tool === 'object' && (S.objType === 'treppe' || S.objType === 'bruecke' || M.isWide(S.objType))) { var sf = M.fp({ t: S.objType, r: S.objRot, z: S.objSize, w: S.objW }); hc = { x: Math.min(S.hover.x, S.scene.cols - sf.w), y: Math.min(S.hover.y, S.scene.rows - sf.h), s: 1, w: sf.w, h: sf.h }; }
       else if (S.tool === 'object' || S.tool === 'fill' || S.tool === 'token') hc = { x: S.hover.x, y: S.hover.y, s: 1 };
     }
     window.RFWetter.showRoof = !!S.roofMode;
@@ -507,6 +507,7 @@
         S.objType === 'bruecke' ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Art'), seg(M.BRIDGES.map(function (b) { return { v: b.key, l: b.name }; }), S.brVar, function (v) { S.brVar = v; renderPalette(); })) : null,
         S.objType === 'bruecke' ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Länge'), seg([1, 2, 3, 4, 5, 6, 8].map(function (n) { return { v: n, l: String(n) }; }), S.objSize, function (v) { S.objSize = v; renderPalette(); })) : null,
         S.objType === 'bruecke' ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Breite'), seg([{ v: 1, l: '1' }, { v: 2, l: '2' }], S.objW, function (v) { S.objW = v; renderPalette(); })) : null,
+        M.isWide(S.objType) ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Breite in Feldern'), seg([1, 2, 3, 4].map(function (n) { return { v: n, l: String(n) }; }), Math.min(4, S.objSize), function (v) { S.objSize = v; renderPalette(); })) : null,
         M.isSquare(S.objType) ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Größe in Feldern'), seg((S.objType === 'boot' ? [1, 2, 3, 4, 5, 6] : [1, 2, 3, 4]).map(function (n) { return { v: n, l: String(n) }; }), S.objSize, function (v) { S.objSize = v; renderPalette(); })) : null, objInfo(S.objType), box));
     } else if (t === 'token') {
       var cols = M.TOKEN_COLORS[S.tokKind], sw = h('div', { class: 'swatches' });
