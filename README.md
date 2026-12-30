@@ -185,6 +185,7 @@ Spielergeräte (über **Online** verbunden) haben unten den Knopf **Koppeln**. D
 
 - Nur in der Spielleiteransicht. Tischgerät, Spieleransicht, Sicherungen und Zeitraffer enthalten die Werte nicht, die Handys bekommen nur die Namen der Spielerfiguren.
 - **Initiative geht in beide Richtungen:** Würfelt der Spieler am Handy, steht der Wert auf der Karte und der Kampf übernimmt ihn. Würfelt oder ändert der Spielleiter, bekommt das Handy den Wert. Die Karte würfelt dabei mit dem Initiativebonus vom Handy, aber ohne Vorteil. Endet der Kampf, wird die Initiative aller Teilnehmer auf Karte und Handys gelöscht.
+- **Angreifen vom Handy:** Greift ein Spieler in der Heldenschmiede an oder wirkt einen Angriffszauber, ist auf dem Spielergerät seine Figur mit Waffe, Reichweite, Zauberform und Effekt schon eingestellt. Dort Ziel antippen (oder Fläche ausrichten) und Ergebnis wählen. Das Handy zeigt seine Animation erst, wenn die Karte fertig ist. Mehrere Angriffe warten als Liste oben; bei mehreren Spielergeräten zählt das erste. Ohne Spielergerät fragt das Handy selbst.
 - Alles andere nur ansehen: Bei 0 TP, Heilung und Zuständen erscheint ein Hinweis, der Spielleiter entscheidet.
 - Ist ein Handy gesperrt oder ohne Netz, bleibt der letzte Stand blass mit Zeitangabe stehen (höchstens 12 Stunden).
 

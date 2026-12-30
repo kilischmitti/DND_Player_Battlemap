@@ -28,8 +28,8 @@
   function tell(force) {
     if (!host()) return; var s = A.scene(); if (!s) return; var by = {};
     var figs = s.tokens.filter(function (t) { return t.kind === 'player'; }).map(function (t) { var q = of(t); if (q) by[t.id] = q.k; return { id: t.id, name: t.name, color: t.color, by: q ? q.e.d.n : '' }; });
-    var sig = JSON.stringify([figs, by, Object.keys(conns)]); if (sig === lastList && !force) return; lastList = sig;
-    Object.keys(conns).forEach(function (k) { var t = list[k] && tokenOf(list[k]), mine = t && by[t.id] === k; send(conns[k], { t: 'liste', figs: figs, you: mine ? { id: t.id, name: t.name } : null }); });
+    var tisch = root.RFOnline.guests, sig = JSON.stringify([figs, by, Object.keys(conns), tisch]); if (sig === lastList && !force) return; lastList = sig;
+    Object.keys(conns).forEach(function (k) { var t = list[k] && tokenOf(list[k]), mine = t && by[t.id] === k; send(conns[k], { t: 'liste', tisch: tisch, figs: figs, you: mine ? { id: t.id, name: t.name } : null }); });
   }
   function got(k, m) {
     var old = list[k], d = clean(m.d), fig = m.fig && typeof m.fig === 'object' ? { id: txt(m.fig.id, 40), name: txt(m.fig.name, 40) } : null; if (!old && Object.keys(list).length >= 12) return;
@@ -59,6 +59,8 @@
       if (!m || typeof m !== 'object') return;
       if (m.t === 'held') { var id = txt(m.dev, 40); if (!/^[a-z0-9]{6,40}$/.test(id)) return; var neu = k !== id; if (neu) { if (list[id]) list[id].sent = 0; if (conns[id] && conns[id] !== c) { var o = conns[id]; conns[id] = null; o.close(); } k = id; conns[k] = c; } got(k, m); tell(neu); /* neue Verbindung braucht die Liste immer */ }
       else if (m.t === 'ping' && k && list[k]) { var was = online(k); list[k].at = Date.now(); send(c, { t: 'pong' }); if (!was) A.changed(); }
+      else if (m.t === 'ang' && k && list[k]) { var at = tokenOf(list[k]); root.RFZiel.ask(k, m, at && of(at).k === k ? at : null, list[k].d.n, function (q) { if (conns[k]) send(conns[k], q); }); }
+      else if (m.t === 'angWeg' && k) root.RFZiel.drop(k, txt(m.id, 30));
       else if (m.t === 'weg' && k) { delete list[k]; delete conns[k]; k = null; store(); tell(true); A.changed(); if (dlg) dlg(); }
     });
     var gone = function () { if (k && conns[k] === c) { delete conns[k]; A.changed(); if (dlg) dlg(); } };

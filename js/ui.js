@@ -140,11 +140,11 @@
     closeMenu(); resize(); if (!S.kopp) fit(); /* gekoppelt: nur dieses Gerät dreht sich, der Ausschnitt bleibt */ renderViewBtns(); renderFogFab(); invalidate();
   }
   /* Zur Figur springen, bei Bedarf samt Ebene. center: immer mittig setzen und nah genug heranzoomen. */
-  function focusToken(t, center) {
+  function focusToken(t, center, zoom) {
     if (S.scene.levels && (t.lv | 0) !== (S.scene.lv | 0)) { gotoLevel(t.lv | 0); center = true; }
     var p = toScreen((t.x + t.size / 2) * C, (t.y + t.size / 2) * C);
     if (!center && p.x > 60 && p.x < W - 60 && p.y > 80 && p.y < H - 140) return;
-    var sx = S.view.x, sy = S.view.y, sz = S.view.z, z = center ? Math.max(sz, .8) : sz, tx = (t.x + t.size / 2) * C - W / 2 / z, ty = (t.y + t.size / 2) * C - H / 2 / z;
+    var sx = S.view.x, sy = S.view.y, sz = S.view.z, z = center ? Math.max(sz, zoom || .8) : sz, tx = (t.x + t.size / 2) * C - W / 2 / z, ty = (t.y + t.size / 2) * C - H / 2 / z;
     anim(380, function (p2) { var e = ease(p2); S.view.z = sz + (z - sz) * e; S.view.x = sx + (tx - sx) * e; S.view.y = sy + (ty - sy) * e; });
   }
   async function gmPickLevel() {
@@ -1389,17 +1389,20 @@
     if (tgt && S.pres && !M.tokenVisible(s, tgt)) tgt = null;
     if (!tgt || tgt.dead || tgt.id === att.id) { toast('Ziel antippen: eine andere, lebende Figur'); return; }
     var style = S.atkStyle, d = style === 'melee' ? M.meleeDistance(att, tgt) : M.distance(s, att, tgt);
+    var od = S.action.order || null;
+    if (od && od.thrown && style === 'melee' && !M.inReach(s, att, tgt) && M.rangedCheck(s, att, tgt) !== 'weit') style = S.atkStyle = 'ranged'; /* Wurfwaffe: zu weit für den Nahkampf, also werfen */
     if (style === 'melee' && !M.inReach(s, att, tgt)) { toast('Außer Reichweite: ' + M.weaponOf(att).name + ' reicht ' + fmtM(M.reachOf(att)) + ' m'); return; }
     var shot = style === 'ranged' ? M.rangedCheck(s, att, tgt) : null;
     if (shot === 'weit') { var rw = M.rangedOf(att); toast('Außer Reichweite: ' + rw.name + ' reicht höchstens ' + fmtM(rw.max) + ' m'); return; }
     if (shot === 'wand') { toast('Keine Sichtlinie: Eine Wand ist im Weg'); return; }
     S.busy = true;
     var cov = style === 'melee' ? 0 : M.cover(s, att, tgt);
-    var body = h('div', { class: 'ask' }, h('p', { class: 'big' }, 'Wurf geschafft?'), cov ? h('p', { class: 'warnline', id: 'coverHint' }, cov === 1 ? 'Halbe Deckung: Ziel +2 auf RK' : cov === 2 ? 'Dreivierteldeckung: Ziel +5 auf RK' : 'Vollständige Deckung: nicht direkt angreifbar') : null, h('p', { class: 'muted' }, 'Entfernung: ' + fmtDist(d)),
+    var body = h('div', { class: 'ask' }, h('p', { class: 'big', id: 'askLine' }, od ? orderLine(od) : 'Wurf geschafft?'), cov && !(od && od.dc && od.ab !== 'Ges' && cov < 3) ? h('p', { class: 'warnline', id: 'coverHint' }, od && od.dc && cov < 3 ? (cov === 1 ? 'Halbe Deckung: +2' : 'Dreivierteldeckung: +5') + ' auf den Rettungswurf, außer der Zauber ignoriert Deckung' : cov === 1 ? 'Halbe Deckung: Ziel +2 auf RK' : cov === 2 ? 'Dreivierteldeckung: Ziel +5 auf RK' : 'Vollständige Deckung: nicht direkt angreifbar') : null, h('p', { class: 'muted' }, 'Entfernung: ' + fmtDist(d)),
       style === 'ranged' && M.weatherDef(s.weather).wind ? h('p', { class: 'warnline', id: 'windHint' }, 'Starker Wind: Fernkampfangriff mit Waffen im Nachteil.') : null,
       shot === 'nachteil' ? h('p', { class: 'muted', id: 'farHint' }, 'Über der Grundreichweite: Angriff mit Nachteil.') : null,
       style === 'melee' && att.weapon === 'lanze' && d <= 1 ? h('p', { class: 'muted', id: 'lanceHint' }, 'Lanze innerhalb von 1,5 m: nach 5e 2014 (SRD 5.1) Angriff mit Nachteil.') : null);
     var chosen = false;
+    if (od) window.RFZiel.lock();
     function go(result) {
       chosen = true; S.action = null;
       if (att.hidden) { att.hidden = false; var tf = M.fightOf(S.scene, tgt.id); if (tf && !M.fightOf(S.scene, att.id)) { if (att.init === null) M.appendInit(S.scene, [att]); tf.ids.push(att.id); tf.start[att.id] = [att.x, att.y]; att.moveLeft = att.speed; } else if (att.init === null) M.appendInit(S.scene, [att]); touch(); renderPanel(); } /* greift aus dem Versteck an: wird sichtbar, behält seinen Platz */
@@ -1408,13 +1411,15 @@
       playAttack(att, tgt, style, result !== 'miss').then(function () {
         var kill = result === 'kill';
         return (kill ? setDead(tgt, true) : Promise.resolve());
-      }).then(function () { S.busy = false; S.sel = att.id; invalidate(); if (S.mode === 'combat') openMenu(att); });
+      }).then(function () { S.busy = false; S.sel = att.id; invalidate(); if (od) window.RFZiel.end(od, result, { n: result === 'miss' ? 0 : 1, kd: result === 'kill' ? 1 : 0 }); else if (S.mode === 'combat') openMenu(att); });
     }
-    modal(dname(att) + ' greift ' + dname(tgt) + ' an', body, [
-      { label: 'Verfehlt', icon: 'close', onclick: function () { go('miss'); } },
-      { label: 'Treffer', icon: 'check', kind: 'primary', onclick: function () { go('hit'); } },
-      { label: 'Treffer, besiegt', icon: 'skull', kind: 'danger', onclick: function () { go('kill'); } }
-    ], { sticky: true, onClose: function () { if (!chosen) { S.busy = false; invalidate(); } } });
+    if (od && od.auto === 'miss') { go('miss'); return; } /* natürliche 1 */
+    var sv = od && od.dc;
+    modal(od ? od.who + ': ' + od.n + ' auf ' + dname(tgt) : dname(att) + ' greift ' + dname(tgt) + ' an', body, [
+      { label: sv ? 'Rettung geschafft' : 'Verfehlt', icon: 'close', onclick: function () { go('miss'); } },
+      { label: sv ? 'Rettung misslungen' : 'Treffer', icon: 'check', kind: 'primary', onclick: function () { go('hit'); } },
+      { label: sv ? 'Misslungen, besiegt' : 'Treffer, besiegt', icon: 'skull', kind: 'danger', onclick: function () { go('kill'); } }
+    ].filter(function (b, i) { return !(od && ((i === 0 && od.noMiss) || (i === 2 && od.noKill))); }), { sticky: true, onClose: function () { if (!chosen) { S.busy = false; if (od) window.RFZiel.unlock(); invalidate(); } } });
   }
 
   function floatText(x, y, text, color, dur) {
@@ -1780,13 +1785,15 @@
     if (!aimActive() || !S.aim || S.busy) return;
     var s = S.scene, att = M.tokenById(s, S.action.tokId), spec = S.area.spec, kind = S.area.kind, sp = S.spell;
     var hits = M.areaHits(s, spec, selfShape(sp.shape) ? att.id : null), cells = M.areaCells(s, spec, att);
+    var od = S.action.order || null, kd = 0; if (od) window.RFZiel.lock();
     S.busy = true; S.aim = null; S.area = null; S.areaHits = null; S.action = null; renderHud();
     window.RFOnline.fx({ k: 'area', a: att.id, spec: spec, fx: kind, hits: hits.map(function (q) { return q.id; }) });
     await areaVisual(att, spec, kind, hits);
     if (sp.keep) { M.addZone(s, att, sp.keep, kind, cells); worldChanged(); }
     if (sp.keep !== 'nebel') leaveTraces(kind, cells, att);
     S.busy = false; invalidate();
-    if (sp.keep !== 'nebel') await hitDialog(att, hits);
+    if (sp.keep !== 'nebel') kd = await hitDialog(att, hits);
+    if (od) { S.sel = att.id; window.RFZiel.end(od, kd ? 'kill' : hits.length ? 'hit' : 'miss', { n: hits.length, kd: kd }); return; }
     S.sel = att.id; if (S.mode === 'combat') openMenu(att);
   }
   async function areaVisual(att, spec, kind, hits) {
@@ -1807,15 +1814,15 @@
   }
   function hitDialog(att, hits) {
     return new Promise(function (resolve) {
-      var dead = {}, list = h('div', { class: 'hitlist' });
+      var dead = {}, kills = 0, list = h('div', { class: 'hitlist' });
       if (!hits.length) list.appendChild(h('p', { class: 'muted' }, 'Keine Figur in der Fläche.'));
       hits.forEach(function (k) {
         var b = h('button', { type: 'button', class: 'cchip', 'aria-pressed': 'false', 'data-id': k.id, onclick: function () { dead[k.id] = !dead[k.id]; b.setAttribute('aria-pressed', String(!!dead[k.id])); } }, icon('skull', 18), 'Besiegt');
         list.appendChild(h('div', { class: 'hitrow' }, h('span', { class: 'mini' + (k.kind === 'enemy' ? ' sq' : ''), style: 'background:' + k.color }, M.tokenLabel(k)), h('b', null, dname(k)), b));
       });
       modal('Getroffene Figuren', h('div', null, h('p', { class: 'muted' }, hits.length ? 'Alle Figuren in der Fläche sind markiert. Wer besiegt wurde, hier antippen.' : ''), list), [{ label: 'Fertig', kind: 'primary', icon: 'check', onclick: function () {
-        hits.forEach(function (k) { if (dead[k.id]) setDead(k, true); else concCheck(k); });
-      } }], { sticky: true, onClose: resolve });
+        hits.forEach(function (k) { if (dead[k.id]) { kills++; setDead(k, true); } else concCheck(k); });
+      } }], { sticky: true, onClose: function () { resolve(kills); } });
     });
   }
 
@@ -1952,7 +1959,16 @@
           S.mode === 'explore' ? exploreActions(a, t) : null,
           h('div', { class: 'hud-btns' }, h('button', { class: 'btn primary', id: 'moveOk', disabled: !a.target, onclick: confirmMove }, icon('check', 20), 'Bewegen'), h('button', { class: 'btn', id: 'actCancel', onclick: cancelAction }, 'Abbrechen'))));
       } else {
-        var sp = S.spell, area = aimActive(), isSpell = S.atkStyle === 'spell';
+        var sp = S.spell, area = aimActive(), isSpell = S.atkStyle === 'spell', od = a.order;
+        if (od && !od.more) { /* Angriff vom Handy: alles ist schon eingestellt */
+          hud.appendChild(h('div', { class: 'hud-card', id: 'orderCard' },
+            h('div', { class: 'hud-t' }, icon('sword', 22), h('b', null, od.who + ': ' + od.n), area ? ' – Fläche ausrichten' : ' – Ziel antippen'),
+            h('div', { class: 'hud-sub' }, orderLine(od) + (area ? '' : S.atkStyle === 'melee' ? ' · ' + M.weaponOf(t).name + ', ' + fmtM(M.reachOf(t)) + ' m' + (od.thrown ? ', weiter weg wird geworfen' : '') : S.atkStyle === 'ranged' ? ' · ' + fmtM(M.rangedOf(t).n) + '/' + fmtM(M.rangedOf(t).max) + ' m' : '')),
+            area ? h('div', { class: 'hud-sub', id: 'areaHint' }, sp.shape === 'emanation' ? 'Geht von der Figur aus. Die Figur selbst zählt nicht als getroffen.' : 'Karte antippen oder ziehen, um die Fläche auszurichten.') : null,
+            h('div', { class: 'hud-btns' }, area ? h('button', { class: 'btn primary', id: 'castBtn', disabled: !S.aim, onclick: castArea }, icon('check', 20), 'Wirken') : null,
+              h('button', { class: 'btn', id: 'orderMore', onclick: function () { od.more = true; renderHud(); } }, 'Anpassen'), h('button', { class: 'btn', id: 'actCancel', onclick: cancelAction }, 'Abbrechen'))));
+          return;
+        }
         var card = h('div', { class: 'hud-card' },
           h('div', { class: 'hud-t' }, icon('sword', 22), h('b', null, dname(t)), area ? ' wirkt eine Fläche' : ' greift an: Ziel antippen'),
           seg([{ v: 'melee', l: 'Nahkampf' }, { v: 'ranged', l: 'Fernkampf' }, { v: 'spell', l: 'Zauber' }], S.atkStyle, function (v) { S.atkStyle = v; S.aim = null; S.area = null; S.areaHits = null; renderHud(); autoAim(); invalidate(); }));
@@ -2276,13 +2292,41 @@
     view: kGet, coupled: function (v) { S.kopp = true; kGet(v); renderFogFab(); toast('Ansichten gekoppelt. Zum Lösen auf „Gekoppelt“ tippen'); },
     coupledWith: function (n) { toast(n ? 'Ansichten gekoppelt mit ' + n + (n === 1 ? ' Gerät' : ' Geräten') : 'Gekoppelt. Es ist noch kein anderes Spielergerät dabei'); },
     changed: function (ended) {
-      if (ended === 'guest') { S.guest = false; S.kopp = false; kv = null; keepAwake(false); if (beforeGuest) { var id = beforeGuest; beforeGuest = null; setPres(false); S.scene = null; Store.getScene(id).then(function (d) { S.scene = d ? M.deserialize(d) : M.newScene('Neue Karte', 30, 30); sceneChanged(); }); return; } }
+      if (ended === 'guest') { window.RFZiel.reset(); S.guest = false; S.kopp = false; kv = null; keepAwake(false); if (beforeGuest) { var id = beforeGuest; beforeGuest = null; setPres(false); S.scene = null; Store.getScene(id).then(function (d) { S.scene = d ? M.deserialize(d) : M.newScene('Neue Karte', 30, 30); sceneChanged(); }); return; } }
       if (S.scene) { renderHeader(); renderFogFab(); renderParty(); }
       if (onlineDlg) onlineDlg.draw();
     }
   });
   /* ---------- Werte aus den Charakter-Apps (nur Spielleiter) ---------- */
-  function heroHints() { var b = $('heroHints'); if (!b) return; if (S.pres || S.guest || S.film) b.innerHTML = ''; else window.RFHelden.renderHints(b); }
+  function orderLine(o) { return o.auto === 'miss' ? 'Natürliche 1' : o.dc ? 'Rettungswurf gegen SG ' + o.dc + (o.ab ? ' (' + o.ab + ')' : '') : o.roll !== null ? (o.crit ? 'Kritisch! ' : '') + 'Wurf ' + o.roll + ' gegen die Rüstungsklasse' : 'Trifft ohne Wurf'; }
+  /* Angriffe vom Handy, die auf diesem Spielergerät noch auf ihr Ziel warten */
+  function renderOrders(b) {
+    b.innerHTML = ''; window.RFZiel.waiting.slice(0, 4).forEach(function (o) {
+      b.appendChild(h('div', { class: 'hhint', 'data-order': o.id }, h('span', null, h('b', null, o.who), ': ' + o.n), h('button', { class: 'btn', type: 'button', onclick: function () { if (!S.busy) window.RFZiel.choose(o.id); } }, 'Ziel wählen')));
+    });
+  }
+  window.RFZiel.init({
+    toast: function (s) { if (!S.pres && !S.film) toast(s); }, token: function (id) { return S.scene && M.tokenById(S.scene, id); },
+    /* frei = nichts läuft; mit Absicht gewählt darf eine angefangene Aktion abbrechen */
+    free: function (force) { return !!S.scene && S.guest && !S.busy && !S.film && !modalStack.length && (force || !S.action); },
+    shown: function (id) { var t = M.tokenById(S.scene, id); if (!t || (t.lv | 0) !== (S.scene.lv | 0)) return false; var p = toScreen((t.x + t.size / 2) * C, (t.y + t.size / 2) * C); return p.x > 0 && p.y > 0 && p.x < W && p.y < H; },
+    setup: function (o, t, fx) {
+      var old = { style: S.atkStyle, spell: JSON.stringify(S.spell) };
+      if (o.sp) { S.atkStyle = 'spell'; S.spell.fx = fx; S.spell.keep = ''; S.spell.shape = o.sh ? o.sh.f : 'single'; if (o.sh) { S.spell.sizes[o.sh.f] = o.sh.s; S.spell.width = o.sh.w; } }
+      else {
+        var w = window.RFZiel.weapon(o, M); o.thrown = w.thrown; S.atkStyle = w.ranged ? 'ranged' : 'melee';
+        if (w.melee) { t.weapon = w.melee; t.reach = w.reach || M.weaponOf(t).reach; } else if (!w.ranged && w.reach) t.reach = w.reach;
+        if (w.shot) { t.rweapon = w.shot.key; t.rrange = w.near || w.shot.n; t.rmax = w.far || w.shot.max; }
+        touch();
+      }
+      return old;
+    },
+    restore: function (old) { if (old) { S.atkStyle = old.style; S.spell = JSON.parse(old.spell); } },
+    aim: function (t, o) { if (S.mode !== 'combat') pvSetMode('combat'); cancelAction(); var small = C * S.view.z < 36; focusToken(t, small, S.atkStyle === 'melee' ? .8 : .58); /* zum Antippen nah genug */ startAttack(t); S.action.order = o; renderHud(); invalidate(); },
+    aiming: function (o) { return !!S.action && S.action.order === o; }, stop: function () { if (S.action && S.action.order) cancelAction(); },
+    draw: function () { heroHints(); }
+  });
+  function heroHints() { var b = $('heroHints'); if (!b) return; if (S.guest && !S.film) renderOrders(b); else if (S.pres || S.guest || S.film) b.innerHTML = ''; else window.RFHelden.renderHints(b); }
   window.RFHelden.init({
     h: h, icon: icon, modal: modal, scene: function () { return S.film ? S.film.scene : S.guest ? null : S.scene; },
     changed: function () { if (!S.scene || S.guest) return; if (!S.film) { renderParty(); invalidate(); } heroHints(); if (onlineDlg) onlineDlg.draw(); },
