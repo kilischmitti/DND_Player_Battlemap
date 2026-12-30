@@ -471,6 +471,23 @@
   }
 
   /* ---------- Figuren ---------- */
+  /* Verschlungene Figuren als Blase am Gegner, in der sie zappeln */
+  function bellies(g, s, h, st) {
+    var l = M.swallowed(s, h); if (!l.length) return; var p = tokenPos(h, st.fx), sz = h.size * C, r = Math.max(C * .27, sz * .2), T = st.time || 0;
+    l.slice(0, 4).forEach(function (t, i) {
+      var a = Math.PI * (.12 + i * .23), cx = p.x * C + sz / 2 + Math.cos(a) * sz * .43, cy = p.y * C + sz / 2 + Math.sin(a) * sz * .36, w = 1 + Math.sin(T / 320 + i) * .05;
+      g.save(); g.translate(cx, cy); g.scale(w, 2 - w); g.beginPath(); g.arc(0, 0, r, 0, 7); g.fillStyle = 'rgba(92,24,40,.94)'; g.fill(); g.save(); g.clip();
+      g.save(); g.rotate(Math.sin(T / 260 + i * 2) * .22); g.translate(0, r * .18); if (t.dead) g.globalAlpha *= .5; root.RFFig.draw(g, root.RFFig.keyFor(t), r * 1.75, t.race); g.restore();
+      g.fillStyle = 'rgba(150,40,60,.32)'; g.fillRect(-r, -r, 2 * r, 2 * r); g.fillStyle = 'rgba(190,230,90,.5)'; for (var k = 0; k < 4; k++) { var q = (T / 1700 + k * .25) % 1; g.beginPath(); g.arc(Math.sin(k * 2.3 + q * 5) * r * .6, r * (1 - q * 2), r * .09, 0, 7); g.fill(); }
+      g.restore(); g.beginPath(); g.arc(0, 0, r, 0, 7); g.lineWidth = Math.max(3.5, r * .22); g.strokeStyle = '#1c0a0e'; g.stroke(); g.lineWidth = Math.max(2, r * .1); g.strokeStyle = t.color; g.stroke();
+      var lbl = M.tokenLabel(t); g.font = '700 ' + Math.round(r * .52) + 'px "Avenir Next Condensed","Arial Narrow",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = 'rgba(20,8,10,.95)'; g.lineJoin = 'round'; g.strokeText(lbl, 0, r * .98); g.fillStyle = '#fff'; g.fillText(lbl, 0, r * .98); g.restore();
+    });
+  }
+  /* „angeschlagen“: rote Kratzer am Sockel und Tropfen */
+  function hurt(g, rad, T) {
+    g.save(); g.strokeStyle = '#c3242c'; g.lineCap = 'round'; g.lineWidth = Math.max(2, rad * .09); [[-.62, -.28], [-.44, -.34], [-.26, -.36]].forEach(function (q) { g.beginPath(); g.moveTo(q[0] * rad, q[1] * rad); g.lineTo((q[0] + .12) * rad, (q[1] + .42) * rad); g.stroke(); });
+    var p = (T / 1500) % 1; g.fillStyle = 'rgba(195,36,44,' + (1 - p).toFixed(2) + ')'; g.beginPath(); g.arc(-.3 * rad, (.12 + p * .5) * rad, rad * .075, 0, 7); g.fill(); g.restore();
+  }
   function drawToken(g, t, st) {
     var f = (st.fx && st.fx[t.id]) || {}, p = tokenPos(t, st.fx), sz = t.size * C;
     var lay = f.lay !== undefined ? f.lay : (t.dead ? 1 : 0), sc = (f.scale || 1) * (1 - lay * 0.22), alpha = f.alpha !== undefined ? f.alpha : 1;
@@ -510,6 +527,7 @@
     shape(1); g.fillStyle = edge; g.fill(); g.stroke();
     shape(.74); g.fillStyle = col; g.fill(); g.lineWidth = 1.5; g.stroke();
     g.save(); g.translate(0, baseY - rad * 2.4 * .36 + rad * .06); if (lay > .5) g.globalAlpha *= .7; if (zp) { g.translate(zp.dx, zp.tilt < -1 ? rad * .42 : 0); g.rotate(zp.tilt); g.scale(1, zp.sy); g.globalAlpha *= zp.alpha; } root.RFFig.draw(g, root.RFFig.keyFor(t), rad * 2.4, t.race); if (zp) Z.skin(g, t, rad, st.time || 0); g.restore();
+    if (st.scene && lay < .5 && root.RFTp.wounded(st.scene, t)) hurt(g, rad, st.time || 0);
     if (zp) Z.after(g, t, rad, st.time || 0);
     if (lay < .5) {
       /* Kürzel als kleines Schild vorne am Sockel */
@@ -845,9 +863,11 @@
     g.strokeStyle = INK; g.lineWidth = 5; g.strokeRect(0, 0, MW, MH); g.lineWidth = 1.5; g.strokeRect(-8, -8, MW + 16, MH + 16);
     /* Zauberspuren liegen auf dem Gelände, unter Objekten und Figuren */
     root.RFWelt.marks(g, s);
+    root.RFSpur.draw(g, s, st.playerView, C, st.time, st.track);
     /* Objekte */
-    for (var i = 0; i < s.objects.length; i++) {
-      var o = s.objects[i], of = M.fp(o); if (o.x + of.w <= x0 || o.x > x1 || o.y + of.h <= y0 || o.y > y1) continue;
+    var objs = st.playerView ? s.objects : s.objects.concat((s.stash || []).filter(function (o) { return (o.lv | 0) === (s.lv | 0); }));
+    for (var i = 0; i < objs.length; i++) {
+      g.globalAlpha = i >= s.objects.length ? .45 : 1; var o = objs[i], of = M.fp(o); if (o.x + of.w <= x0 || o.x > x1 || o.y + of.h <= y0 || o.y > y1) continue;
       if (o.t === 'bruecke') {
         var hidden = !o.up && o.v !== 'haenge'; if (hidden && st.playerView) continue;
         g.save(); g.translate((o.x + of.w / 2) * C, (o.y + of.h / 2) * C); g.scale(C, C); g.rotate((o.r || 0) * Math.PI / 2);
@@ -861,6 +881,12 @@
       if (o.t === 'treppe') { g.scale(C, C); g.rotate((o.r || 0) * Math.PI / 2); drawStairs(g, o.z || 1, o.w || 1); }
       else { g.scale(C * oz, C * oz); root.RFDeko.lw = Math.pow(oz, -.55); drawObject(g, o.t, M.isVehicle(o) ? (mv && mv.ang !== undefined ? mv.ang / (Math.PI / 2) : M.heading(o) / 2) : o.r, o.t === 'tuer' ? !o.closed : o.v); root.RFDeko.lw = 1; }
       g.restore();
+    }
+    g.globalAlpha = 1;
+    for (i = s.objects.length; i < objs.length; i++) { /* durchgestrichenes Auge: nur der Spielleiter sieht das Objekt */
+      var hf = M.fp(objs[i]), hx = (objs[i].x + hf.w) * C - 13, hy = objs[i].y * C + 13;
+      g.save(); g.setLineDash([7, 6]); g.lineWidth = 2; g.strokeStyle = 'rgba(170,120,255,.95)'; g.strokeRect(objs[i].x * C + 3, objs[i].y * C + 3, hf.w * C - 6, hf.h * C - 6); g.setLineDash([]);
+      g.fillStyle = 'rgba(23,29,44,.92)'; g.beginPath(); g.arc(hx, hy, 12, 0, 7); g.fill(); g.stroke(); g.strokeStyle = '#f2e6c4'; g.beginPath(); g.ellipse(hx, hy, 6.5, 3.6, 0, 0, 7); g.moveTo(hx - 6, hy + 5); g.lineTo(hx + 6, hy - 5); g.stroke(); g.restore();
     }
     /* Zielebene der Treppen als Plakette unter der Treppe, erst nach allen Objekten, damit nichts sie verdeckt */
     if (s.levels && !st.playerView) s.objects.forEach(function (o) {
@@ -938,7 +964,7 @@
       }
     }
     /* Insassen eines Gefährts stehen auf dem Deck, drehen mit und werden kleiner, wenn der Platz nicht reicht */
-    st.seat = {};
+    st.seat = {}; var cr = M.crowds(s, st.fx); Object.keys(cr).forEach(function (id) { var t = M.tokenById(s, id), q = cr[id]; st.seat[id] = { x: (t.x + q.u) * C, y: (t.y + q.v) * C, k: q.k }; });
     s.objects.forEach(function (o) {
       if (!o.id || !M.isVehicle(o)) return;
       var list = M.ridersOf(s, o), mv = st.fx && st.fx['obj:' + o.id], z2 = (o.z || 1) / 2, a = mv && mv.ang !== undefined ? mv.ang : M.heading(o) * Math.PI / 4, ca = Math.cos(a), sa = Math.sin(a);
@@ -953,10 +979,16 @@
     });
     var fogOn = !!(s.fog && s.fog.on && st.fogAlpha > 0);
     function shown(tk) { return !(st.playerView && !M.tokenVisible(s, tk)); }
-    var toks = s.tokens.filter(function (t) { return (t.lv | 0) === (s.lv | 0); }).sort(function (a, b) { return (b.dead ? 1 : 0) - (a.dead ? 1 : 0) || ((st.seat[a.id] ? st.seat[a.id].y / C : tokenPos(a, st.fx).y) - (st.seat[b.id] ? st.seat[b.id].y / C : tokenPos(b, st.fx).y)); });
+    var toks = s.tokens.filter(function (t) { return (t.lv | 0) === (s.lv | 0) && !t.in; }).sort(function (a, b) { return (b.dead ? 1 : 0) - (a.dead ? 1 : 0) || ((st.seat[a.id] ? st.seat[a.id].y / C : tokenPos(a, st.fx).y) - (st.seat[b.id] ? st.seat[b.id].y / C : tokenPos(b, st.fx).y)); });
     toks.filter(function (tk) { return tk.kind === 'enemy' && shown(tk); }).forEach(function (tk) { drawToken(g, tk, st); });
     if (fogOn) { drawFog(g, s, st.fogAlpha); drawKnown(g, s, st.fogAlpha); }
     toks.filter(function (tk) { return tk.kind !== 'enemy' && shown(tk); }).forEach(function (tk) { drawToken(g, tk, st); });
+    toks.forEach(function (tk) { if (shown(tk)) bellies(g, s, tk, st); });
+    if (st.playerView) M.ghosts(s).forEach(function (t) { /* zuletzt gesehen: blass, mit Fragezeichen */
+      var q = Object.assign({}, t, { x: t.sn.x, y: t.sn.y, lv: t.sn.lv, dead: !!t.sn.d, conds: [], veh: undefined, id: 'sn' + t.id, wund: 0 }), bx = (q.x + q.size) * C - 13, by = q.y * C + 13;
+      var gf = {}; gf[q.id] = { alpha: .5 }; drawToken(g, q, Object.assign({}, st, { fx: gf, turnId: null, selId: null, targets: null }));
+      g.save(); g.fillStyle = 'rgba(23,29,44,.92)'; g.strokeStyle = '#cfd6e6'; g.lineWidth = 2; g.beginPath(); g.arc(bx, by, 12, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.font = '700 17px "Avenir Next Condensed","Arial Narrow",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', bx, by + 1); g.restore();
+    });
     toks.forEach(function (tk) { /* Hinweis für den Spielleiter: versteckte Figuren */
       if (!tk.hidden || st.playerView) return;
       var pp = tokenPos(tk, st.fx), bx = (pp.x + tk.size) * C - 12, by = pp.y * C + 12;

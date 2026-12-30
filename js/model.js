@@ -138,7 +138,7 @@
       m: 1.5, diag: 2, grid: true, slowF: 2, slowOff: [], sight: { ver: 2, on: true, angle: 90, keep: 'open', n: 6, d: 10, r: 15, l: 18 }, lv: 0, levels: null, /* Ebenen: levels = [{ name, data }], data nur für inaktive Ebenen */
       terrain: new Uint8Array(cols * rows), objects: [], tokens: [],
       fights: {},
-      counters: { player: 0, enemy: 0, npc: 0 }, starts: [], places: [], marks: [], zones: [], dark: false, time: 'mittag', moon: 'neu', weather: 'klar', range: {}, wxInt: {}, roof: new Uint8Array(cols * rows), updated: Date.now(),
+      counters: { player: 0, enemy: 0, npc: 0 }, starts: [], places: [], tracks: [], stash: [], marks: [], zones: [], dark: false, time: 'mittag', moon: 'neu', weather: 'klar', range: {}, wxInt: {}, roof: new Uint8Array(cols * rows), updated: Date.now(),
       fog: { on: true, r: new Uint8Array(cols * rows), v: 0 }, /* r: 1 = aufgedeckt, 2 = schemenhaft (Gelände halbtransparent sichtbar, Gegner verborgen), 3 = bekannt (flache Graustufenkarte aus Erzählungen), 0 = verdeckt */
       bg: null /* Hintergrundbild: { imgId, w, h, x, y, s, op, on } */
     };
@@ -161,15 +161,22 @@
     return out;
   }
   /* Benannte Orte: Rechtecke mit Ebene, siehe js/orte.js */
+  function packObj(o) { var q = { x: o.x, y: o.y, t: o.t, r: o.r || 0, z: o.z || 1 }; if (o.id) q.id = o.id; if (o.burn) q.burn = JSON.parse(JSON.stringify(o.burn)); if (o.speed) q.speed = o.speed; if (typeof o.h === 'number') q.h = o.h; if (o.known) q.known = true; if (o.open) q.open = true; if (o.under) q.under = o.under; if (o.closed) q.closed = true; if (o.t === 'treppe' && (o.w || 1) > 1) q.w = o.w; if (hasTarget(o.t) && typeof o.to === 'number' && o.to >= 0) q.to = o.to; if (o.v) q.v = o.v; if (o.t === 'teleport') { if (typeof o.tx === 'number') { q.tx = o.tx; q.ty = o.ty; } if (o.n) q.n = o.n; } if (o.t === 'bruecke') { q.up = !!o.up; if ((o.w || 1) > 1) q.w = o.w; } return q; }
+  function readObjs(list, cols, rows) {
+    return (list || []).filter(function (o) {
+      return o && o.x >= 0 && o.y >= 0 && o.x < cols && o.y < rows && OBJECTS.some(function (k) { return k.key === o.t; });
+    }).map(function (o) { return { x: o.x | 0, y: o.y | 0, t: o.t, r: (o.r | 0) & 3, z: sizeFor(o.t, o.z), w: isLong(o.t) ? clamp(o.w | 0 || 1, 1, 2) : 1, v: variantOf(o.t, o.v), up: o.t === 'bruecke' && !!o.up, to: (hasTarget(o.t) && typeof o.to === 'number' && o.to >= 0) ? o.to | 0 : null, closed: o.t === 'tuer' && !!o.closed, id: typeof o.id === 'string' ? o.id : undefined, burn: o.burn ? { r: o.burn.r === null || o.burn.r === undefined ? null : +o.burn.r, t: +o.burn.t || 0, f: typeof o.burn.f === 'string' ? o.burn.f : undefined } : undefined, speed: o.speed ? clamp(o.speed | 0, 1, 60) : undefined, h: VEHICLES[o.t] && typeof o.h === 'number' ? o.h & 7 : undefined, known: o.known ? true : undefined, open: o.open ? true : undefined, under: o.under > 0 ? o.under | 0 : undefined, tx: o.t === 'teleport' && typeof o.tx === 'number' ? clamp(o.tx | 0, 0, cols - 1) : undefined, ty: o.t === 'teleport' && typeof o.ty === 'number' ? clamp(o.ty | 0, 0, rows - 1) : undefined, n: o.t === 'teleport' && typeof o.n === 'string' ? o.n.slice(0, 40) : undefined }; });
+  }
+  function cleanTracks(list, cols, rows) { var O = root.RFSpur || (typeof require === 'function' ? require('./spur.js') : null); return O ? O.clean(list, cols, rows) : []; }
   function cleanPlaces(list, cols, rows) { var O = root.RFOrte || (typeof require === 'function' ? require('./orte.js') : null); return O ? O.clean(list, cols, rows) : []; }
   function serializeOne(s) {
     return {
       id: s.id, name: s.name, cols: s.cols, rows: s.rows, m: s.m, diag: s.diag, grid: s.grid,
       terrain: Array.prototype.map.call(s.terrain, encT).join(''), /* ein Zeichen je Feld: 0-9, a-z, A-Z */
-      objects: s.objects.map(function (o) { var q = { x: o.x, y: o.y, t: o.t, r: o.r || 0, z: o.z || 1 }; if (o.id) q.id = o.id; if (o.burn) q.burn = JSON.parse(JSON.stringify(o.burn)); if (o.speed) q.speed = o.speed; if (typeof o.h === 'number') q.h = o.h; if (o.known) q.known = true; if (o.open) q.open = true; if (o.under) q.under = o.under; if (o.closed) q.closed = true; if (o.t === 'treppe' && (o.w || 1) > 1) q.w = o.w; if (hasTarget(o.t) && typeof o.to === 'number' && o.to >= 0) q.to = o.to; if (o.v) q.v = o.v; if (o.t === 'teleport') { if (typeof o.tx === 'number') { q.tx = o.tx; q.ty = o.ty; } if (o.n) q.n = o.n; } if (o.t === 'bruecke') { q.up = !!o.up; if ((o.w || 1) > 1) q.w = o.w; } return q; }),
+      objects: s.objects.map(packObj), stash: (s.stash || []).map(function (o) { var q = packObj(o); q.lv = o.lv | 0; return q; }),
       tokens: s.tokens.map(function (t) { return JSON.parse(JSON.stringify(t)); }),
       fights: JSON.parse(JSON.stringify(s.fights || {})),
-      counters: { player: s.counters.player, enemy: s.counters.enemy, npc: s.counters.npc | 0 }, starts: s.starts.map(function (p) { return { x: p.x, y: p.y }; }), places: JSON.parse(JSON.stringify(s.places || [])), updated: s.updated, marks: JSON.parse(JSON.stringify(s.marks || [])), zones: JSON.parse(JSON.stringify(s.zones || [])), dark: !!s.dark, time: s.time || 'mittag', moon: s.moon || 'neu', weather: s.weather || 'klar', range: JSON.parse(JSON.stringify(s.range || {})), wxInt: JSON.parse(JSON.stringify(s.wxInt || {})), roof: s.roof ? Array.prototype.join.call(s.roof, '') : '',
+      counters: { player: s.counters.player, enemy: s.counters.enemy, npc: s.counters.npc | 0 }, starts: s.starts.map(function (p) { return { x: p.x, y: p.y }; }), places: JSON.parse(JSON.stringify(s.places || [])), tracks: JSON.parse(JSON.stringify(s.tracks || [])), wund: !!s.wund, updated: s.updated, marks: JSON.parse(JSON.stringify(s.marks || [])), zones: JSON.parse(JSON.stringify(s.zones || [])), dark: !!s.dark, time: s.time || 'mittag', moon: s.moon || 'neu', weather: s.weather || 'klar', range: JSON.parse(JSON.stringify(s.range || {})), wxInt: JSON.parse(JSON.stringify(s.wxInt || {})), roof: s.roof ? Array.prototype.join.call(s.roof, '') : '',
       fog: { on: !!s.fog.on, r: Array.prototype.join.call(s.fog.r, ''), seen: s.fog.seen ? Array.prototype.join.call(s.fog.seen, '') : '', day: s.fog.day ? Array.prototype.join.call(s.fog.day, '') : '' },
       slowF: s.slowF, slowOff: s.slowOff.slice(), sight: JSON.parse(JSON.stringify(s.sight)),
       bg: s.bg ? { imgId: s.bg.imgId, w: s.bg.w, h: s.bg.h, x: s.bg.x, y: s.bg.y, s: s.bg.s, op: s.bg.op, on: s.bg.on !== false } : null
@@ -197,9 +204,8 @@
       var v = decT(str.charAt(i));
       s.terrain[i] = v >= 0 && v <= MAXT ? v : 0;
     }
-    s.objects = (d.objects || []).filter(function (o) {
-      return o && o.x >= 0 && o.y >= 0 && o.x < cols && o.y < rows && OBJECTS.some(function (k) { return k.key === o.t; });
-    }).map(function (o) { return { x: o.x | 0, y: o.y | 0, t: o.t, r: (o.r | 0) & 3, z: sizeFor(o.t, o.z), w: isLong(o.t) ? clamp(o.w | 0 || 1, 1, 2) : 1, v: variantOf(o.t, o.v), up: o.t === 'bruecke' && !!o.up, to: (hasTarget(o.t) && typeof o.to === 'number' && o.to >= 0) ? o.to | 0 : null, closed: o.t === 'tuer' && !!o.closed, id: typeof o.id === 'string' ? o.id : undefined, burn: o.burn ? { r: o.burn.r === null || o.burn.r === undefined ? null : +o.burn.r, t: +o.burn.t || 0, f: typeof o.burn.f === 'string' ? o.burn.f : undefined } : undefined, speed: o.speed ? clamp(o.speed | 0, 1, 60) : undefined, h: VEHICLES[o.t] && typeof o.h === 'number' ? o.h & 7 : undefined, known: o.known ? true : undefined, open: o.open ? true : undefined, under: o.under > 0 ? o.under | 0 : undefined, tx: o.t === 'teleport' && typeof o.tx === 'number' ? clamp(o.tx | 0, 0, cols - 1) : undefined, ty: o.t === 'teleport' && typeof o.ty === 'number' ? clamp(o.ty | 0, 0, rows - 1) : undefined, n: o.t === 'teleport' && typeof o.n === 'string' ? o.n.slice(0, 40) : undefined }; });
+    s.objects = readObjs(d.objects, cols, rows);
+    s.stash = (Array.isArray(d.stash) ? d.stash : []).slice(0, 300).map(function (o) { var q = readObjs([o], cols, rows)[0]; if (q) q.lv = o.lv | 0; return q; }).filter(Boolean);
     s.tokens = (d.tokens || []).map(function (t) {
       return {
         id: t.id || uid(), lv: t.lv | 0, kind: t.kind === 'enemy' ? 'enemy' : t.kind === 'npc' ? 'npc' : 'player', hidden: !!t.hidden, name: String(t.name || 'Figur'),
@@ -209,7 +215,9 @@
         dead: !!t.dead, conds: (t.conds || []).map(function (c) { return { k: String(c.k), r: c.r === null || c.r === undefined ? null : +c.r }; }),
         moveLeft: t.moveLeft === null || t.moveLeft === undefined ? null : +t.moveLeft,
         face: isFinite(t.face) && t.face !== null ? +t.face : 90, look: t.look === 'around' || t.look === 'line' ? t.look : 'normal',
-        veh: typeof t.veh === 'string' ? t.veh : undefined,
+        veh: typeof t.veh === 'string' ? t.veh : undefined, in: typeof t.in === 'string' ? t.in : undefined, gulp: Array.isArray(t.gulp) ? t.gulp.map(String) : undefined,
+        sn: t.sn && t.sn.x >= 0 && t.sn.y >= 0 && t.sn.x < cols && t.sn.y < rows ? { x: t.sn.x | 0, y: t.sn.y | 0, lv: t.sn.lv | 0, d: t.sn.d ? 1 : 0 } : undefined,
+        hpm: t.hpm > 0 ? Math.min(999, Math.round(t.hpm)) : undefined, hp: t.hpm > 0 ? clamp(Math.round(+t.hp || 0), 0, Math.min(999, Math.round(t.hpm))) : undefined, ac: t.ac > 0 ? Math.min(99, Math.round(t.ac)) : undefined, tp: t.tp ? 1 : undefined, wund: t.wund ? 1 : undefined,
         fig: typeof t.fig === 'string' ? t.fig.slice(0, 20) : '', race: typeof t.race === 'string' ? t.race.slice(0, 20) : '', dv: t.dv > 0 ? +t.dv : 0, torch: !!t.torch, conc: typeof t.conc === 'string' ? t.conc : undefined,
         weapon: WEAPONS.some(function (w) { return w.key === t.weapon; }) ? t.weapon : 'schwert', reach: t.reach > 0 ? +t.reach : 0,
         rweapon: RANGED.some(function (w) { return w.key === t.rweapon; }) ? t.rweapon : 'kurzbogen', rrange: t.rrange > 0 ? +t.rrange : 0, rmax: t.rmax > 0 ? +t.rmax : 0
@@ -232,7 +240,7 @@
     s.time = timeDef(d.time)[0]; s.moon = d.moon === 'voll' ? 'voll' : 'neu'; s.weather = weatherDef(d.weather).key;
     s.range = d.range && typeof d.range === 'object' ? d.range : {};
     s.wxInt = {}; if (d.wxInt && typeof d.wxInt === 'object') WEATHER.forEach(function (w) { var v = +d.wxInt[w.key]; if (v > 0) s.wxInt[w.key] = clamp(v, 10, 100); });
-    s.places = cleanPlaces(d.places, cols, rows);
+    s.places = cleanPlaces(d.places, cols, rows); s.tracks = cleanTracks(d.tracks, cols, rows); s.wund = !!d.wund;
     s.roof = new Uint8Array(cols * rows);
     var rf = String(d.roof || ''); for (i = 0; i < s.roof.length; i++) s.roof[i] = rf.charCodeAt(i) === 49 ? 1 : 0;
     if (d.roof === undefined && d.dark) s.roof.fill(1); /* ältere dunkle Karte: alles Innenraum */
@@ -364,7 +372,7 @@
     if (!f.on || !s.sight.on) { if (had) { f.eff = null; f.v++; } return; }
     var N = s.cols * s.rows, vis = new Uint8Array(N), eff = new Uint8Array(N), i, changed = !had || had.length !== N;
     if (!f.seen || f.seen.length !== N) f.seen = new Uint8Array(N);
-    s.tokens.forEach(function (t) { if (t.kind === 'player' && !t.dead && (t.lv | 0) === (s.lv | 0)) visionOf(s, t, vis); });
+    s.tokens.forEach(function (t) { if (t.kind === 'player' && !t.dead && !t.in && !t.hidden && (t.lv | 0) === (s.lv | 0)) visionOf(s, t, vis); });
     /* day: bei Tageslicht (drinnen: hellem Licht) gesehen. Danach richtet sich, wie gut man es sich gemerkt hat. */
     if (!f.day || f.day.length !== N) { f.day = new Uint8Array(N); for (i = 0; i < N; i++) f.day[i] = f.seen[i] ? 1 : 0; }
     var lm = lightMap(s), night = isNight(s), open = s.sight.keep === 'open';
@@ -457,7 +465,21 @@
     }
     s.objects.push({ x: x, y: y, t: type, r: rot & 3, z: z, w: w, to: tt, v: vr, up: vr === 'haenge', closed: type === 'tuer' }); s.dv = (s.dv | 0) + 1; return true;
   }
+  /* ---------- Versteckte Objekte ----------
+     Sie liegen in s.stash statt in s.objects: Bis der Spielleiter sie zeigt, zählen sie für nichts (Weg, Deckung, Licht) und nur er sieht sie. */
+  function stashAt(s, x, y) { return (s.stash || []).filter(function (o) { var f = fp(o); return (o.lv | 0) === (s.lv | 0) && x >= o.x && x < o.x + f.w && y >= o.y && y < o.y + f.h; })[0] || null; }
+  function objName(o) { return (OBJECTS.filter(function (k) { return k.key === o.t; })[0] || { name: 'Objekt' }).name; }
+  /* null oder der Grund, warum es nicht geht */
+  function hideObject(s, o) {
+    if (o.t === 'tuer') return 'Für versteckte Türen gibt es das Objekt Geheimtür'; if (isSecret(o)) return objName(o) + ': schon von sich aus verborgen, bis du sie aufdeckst'; if (o.t === 'teleport') return 'Teleportfelder haben dafür die Art Verborgen'; if (isVehicle(o)) return 'Gefährte lassen sich nicht verstecken';
+    s.objects = s.objects.filter(function (q) { return q !== o; }); o.lv = s.lv | 0; delete o.burn; s.stash = (s.stash || []).concat([o]); s.dv = (s.dv | 0) + 1; return null;
+  }
+  function showObject(s, o) {
+    if (o.t !== 'teppich' && s.objects.some(function (q) { return q.t !== 'teppich' && overlap(q, o); })) return 'Dort steht inzwischen etwas anderes';
+    s.stash = s.stash.filter(function (q) { return q !== o; }); delete o.lv; s.objects = s.objects.concat([o]); s.dv = (s.dv | 0) + 1; return null;
+  }
   function removeObject(s, x, y) {
+    var st = stashAt(s, x, y); if (st) { s.stash = s.stash.filter(function (q) { return q !== st; }); s.dv = (s.dv | 0) + 1; return true; }
     var i = objectIndexAt(s, x, y);
     if (i < 0) return false;
     s.objects.splice(i, 1); s.dv = (s.dv | 0) + 1; return true;
@@ -491,13 +513,13 @@
   /* Was zum Bereich gehört. what: 'all', 'objects' oder 'terrain'. Geheimtüren sind Teil der Wand. */
   function areaItems(s, r, what) {
     return {
-      objects: s.objects.filter(function (o) { var f = fp(o); return within(r, o.x + f.w / 2 - .01, o.y + f.h / 2 - .01) && (o.t === 'geheimtuer' ? what !== 'objects' : what !== 'terrain'); }),
-      tokens: what === 'all' ? s.tokens.filter(function (t) { return (t.lv | 0) === (s.lv | 0) && !t.veh && within(r, t.x + t.size / 2 - .01, t.y + t.size / 2 - .01); }) : []
+      objects: what === 'tokens' ? [] : s.objects.filter(function (o) { var f = fp(o); return within(r, o.x + f.w / 2 - .01, o.y + f.h / 2 - .01) && (o.t === 'geheimtuer' ? what !== 'objects' : what !== 'terrain'); }),
+      tokens: what === 'all' || what === 'tokens' ? s.tokens.filter(function (t) { return (t.lv | 0) === (s.lv | 0) && !t.veh && !t.in && within(r, t.x + t.size / 2 - .01, t.y + t.size / 2 - .01); }) : []
     };
   }
   /* Verschiebung so begrenzen, dass nichts über den Kartenrand ragt */
   function clampArea(s, r, dx, dy, what) {
-    var it = areaItems(s, r, what), a = r.x1, b = r.y1, c = r.x2 + 1, d = r.y2 + 1;
+    var it = areaItems(s, r, what), a = r.x1, b = r.y1, c = r.x2 + 1, d = r.y2 + 1; if (what === 'tokens') { a = s.cols; b = s.rows; c = d = 0; }
     it.objects.forEach(function (o) { var f = fp(o); a = Math.min(a, o.x); b = Math.min(b, o.y); c = Math.max(c, o.x + f.w); d = Math.max(d, o.y + f.h); });
     it.tokens.forEach(function (t) { a = Math.min(a, t.x); b = Math.min(b, t.y); c = Math.max(c, t.x + t.size); d = Math.max(d, t.y + t.size); });
     return { dx: clamp(dx, -a, s.cols - c), dy: clamp(dy, -b, s.rows - d) };
@@ -506,6 +528,12 @@
   function moveArea(s, r, dx, dy, what, fill) {
     var k = clampArea(s, r, dx, dy, what), it = areaItems(s, r, what), x, y, gone = 0; dx = k.dx; dy = k.dy;
     if (!dx && !dy) return null;
+    if (what === 'tokens') { /* nur Figuren: Wer am Ziel keinen Platz hat, bleibt stehen */
+      var old = it.tokens.map(function (t) { return [t, t.x, t.y]; }), stay = 0, again = true;
+      it.tokens.forEach(function (t) { t.x += dx; t.y += dy; });
+      while (again) { again = false; old.forEach(function (q) { var t = q[0]; if (t.x === q[1] && t.y === q[2]) return; if (!canStandStatic(s, t.x, t.y, t.size) || (!t.dead && blocked(s, t.x, t.y, t))) { t.x = q[1]; t.y = q[2]; stay++; again = true; } }); }
+      return { objects: 0, tokens: it.tokens.length - stay, replaced: 0, stay: stay };
+    }
     var land = what !== 'objects', dest = { x1: r.x1 + dx, y1: r.y1 + dy, x2: r.x2 + dx, y2: r.y2 + dy }, w = r.x2 - r.x1 + 1, hh = r.y2 - r.y1 + 1, T = [], F = [];
     if (!s.roof) s.roof = new Uint8Array(s.cols * s.rows);
     var before = s.objects.length;
@@ -524,9 +552,11 @@
       for (y = 0; y < hh; y++) for (x = 0; x < w; x++) if (T[y * w + x]) { var j = idx(s, dest.x1 + x, dest.y1 + y); s.terrain[j] = T[y * w + x]; s.roof[j] = F[y * w + x]; }
       s.objects.forEach(function (o) { if (typeof o.tx === 'number' && within(r, o.tx, o.ty)) { o.tx += dx; o.ty += dy; } }); /* Durchgänge führen weiter an dieselbe Stelle */
       if (what === 'all') (s.places || []).forEach(function (p) { if (p.lv === (s.lv | 0) && within(r, p.x, p.y) && within(r, p.x + p.w - 1, p.y + p.h - 1)) { p.x += dx; p.y += dy; } }); /* ganz erfasste Orte ziehen mit */
+      if (what === 'all') (s.tracks || []).forEach(function (t) { if (t.lv === (s.lv | 0) && t.p.every(function (q) { return within(r, Math.floor(q[0]), Math.floor(q[1])); })) t.p.forEach(function (q) { q[0] += dx; q[1] += dy; }); });
       if (what === 'all') s.starts.forEach(function (p) { if (within(r, p.x, p.y)) { p.x += dx; p.y += dy; } });
     }
     it.objects.forEach(function (o) { o.x += dx; o.y += dy; if (o.id) seat(s, o); });
+    if (what !== 'terrain') (s.stash || []).forEach(function (o) { var f = fp(o); if ((o.lv | 0) === (s.lv | 0) && within(r, o.x + f.w / 2 - .01, o.y + f.h / 2 - .01)) { o.x = clamp(o.x + dx, 0, s.cols - f.w); o.y = clamp(o.y + dy, 0, s.rows - f.h); } });
     it.tokens.forEach(function (t) { t.x += dx; t.y += dy; });
     roofChanged(s); s.fog.v++; return { objects: it.objects.length, tokens: it.tokens.length, replaced: gone };
   }
@@ -578,10 +608,10 @@
     s.roof = rf;
     s.starts = s.starts.filter(function (p) { return p.x < cols && p.y < rows; });
     s.terrain = t; s.cols = cols; s.rows = rows;
-    s.objects = s.objects.filter(function (o) { var f = fp(o); return o.x + f.w <= cols && o.y + f.h <= rows; });
+    s.objects = s.objects.filter(function (o) { var f = fp(o); return o.x + f.w <= cols && o.y + f.h <= rows; }); s.stash = (s.stash || []).filter(function (o) { var f = fp(o); return o.x + f.w <= cols && o.y + f.h <= rows; });
     s.tokens.forEach(function (k) { k.x = clamp(k.x, 0, cols - k.size); k.y = clamp(k.y, 0, rows - k.size); });
     s.marks = (s.marks || []).filter(function (m) { return m.x < cols && m.y < rows; });
-    s.places = cleanPlaces(s.places, cols, rows);
+    s.places = cleanPlaces(s.places, cols, rows); s.tracks = cleanTracks(s.tracks, cols, rows);
   }
 
   /* ---------- Figuren ---------- */
@@ -641,19 +671,32 @@
 
   /* Figur auf Feld: Lebende zuerst (oben), dann Gefallene. */
   function tokenAt(s, x, y) {
-    var dead = null;
+    var dead = null, pk = s.pick && s.pick.x === x && s.pick.y === y && tokenById(s, s.pick.id); if (pk && !pk.dead && !pk.in && (pk.lv | 0) === (s.lv | 0) && covers(pk, x, y)) return pk; /* auf einem geteilten Feld genau angetippt */
     for (var i = s.tokens.length - 1; i >= 0; i--) {
       var t = s.tokens[i];
-      if ((t.lv | 0) !== (s.lv | 0) || !covers(t, x, y)) continue;
+      if (t.in || (t.lv | 0) !== (s.lv | 0) || !covers(t, x, y)) continue;
       if (!t.dead) return t;
       if (!dead) dead = t;
     }
     return dead;
   }
 
+  /* Bis zu vier Spieler dürfen sich ein Feld teilen, alle anderen brauchen ihr eigenes */
+  function shares(t) { return t && t.kind === 'player' && (t.size || 1) === 1 && !t.dead && !t.in && !t.veh; }
+  function blocked(s, x, y, tok) {
+    if (!shares(tok)) return livingOverlap(s, x, y, tok.size, tok.id);
+    var n = 0; return s.tokens.some(function (t) { return !t.dead && !t.in && (t.lv | 0) === (s.lv | 0) && t.id !== tok.id && covers(t, x, y) && (!shares(t) || ++n > 3); });
+  }
+  /* Plätze auf geteilten Feldern: { id: { u, v Mitte im Feld, k Verkleinerung } }; skip = Figuren, die gerade laufen */
+  var SPOTS = { 2: [[.27, .5], [.73, .5]], 3: [[.27, .3], [.73, .3], [.5, .74]], 4: [[.27, .28], [.73, .28], [.27, .74], [.73, .74]] };
+  function crowds(s, skip) {
+    var by = {}, out = {}; s.tokens.forEach(function (t) { if (shares(t) && !t.hidden && (t.lv | 0) === (s.lv | 0) && !(skip && skip[t.id] && skip[t.id].px !== undefined)) { var k = t.x + ',' + t.y; (by[k] = by[k] || []).push(t); } });
+    Object.keys(by).forEach(function (k) { var l = by[k], n = Math.min(4, l.length); if (n > 1) l.forEach(function (t, i) { var p = SPOTS[n][i % n]; out[t.id] = { u: p[0], v: p[1], k: n === 2 ? .72 : .64 }; }); });
+    return out;
+  }
   function livingOverlap(s, x, y, size, ignoreId) {
     return s.tokens.some(function (t) {
-      return !t.dead && (t.lv | 0) === (s.lv | 0) && t.id !== ignoreId && x < t.x + t.size && x + size > t.x && y < t.y + t.size && y + size > t.y;
+      return !t.dead && !t.in && (t.lv | 0) === (s.lv | 0) && t.id !== ignoreId && x < t.x + t.size && x + size > t.x && y < t.y + t.size && y + size > t.y;
     });
   }
 
@@ -696,10 +739,19 @@
   function canStopAt(s, tok, res, x, y) {
     if (!inBounds(s, x, y)) return false;
     var i = idx(s, x, y);
-    if (tok.veh) return res.cost[i] > 0 && !s.tokens.some(function (t) { return !t.dead && (t.lv | 0) === (s.lv | 0) && (!tok.veh.id || t.veh !== tok.veh.id) && x < t.x + t.size && x + tok.size > t.x && y < t.y + t.size && y + tok.size > t.y; });
-    return res.cost[i] > 0 && !livingOverlap(s, x, y, tok.size, tok.id);
+    if (tok.veh) return res.cost[i] > 0 && !s.tokens.some(function (t) { return !t.dead && !t.in && (t.lv | 0) === (s.lv | 0) && (!tok.veh.id || t.veh !== tok.veh.id) && x < t.x + t.size && x + tok.size > t.x && y < t.y + t.size && y + tok.size > t.y; });
+    return res.cost[i] > 0 && !blocked(s, x, y, tok);
   }
 
+  /* Warum ein Weg mehr zählt, als er Felder hat */
+  function pathWhy(s, tok, res, path) {
+    var out = [], px = res.start % res.cols, py = Math.floor(res.start / res.cols), T = {}, dia = false;
+    path.forEach(function (p) {
+      if (p[0] !== px && p[1] !== py && s.diag > 1) dia = true; px = p[0]; py = p[1]; if (tok.veh || moveMult(s, p[0], p[1], tok.size) < 2) return;
+      for (var j = 0; j < tok.size; j++) for (var i = 0; i < tok.size; i++) { var t = terrainAt(s, p[0] + i, p[1] + j); SLOW.forEach(function (g) { if (g.ids.indexOf(t) >= 0 && s.slowOff.indexOf(g.key) < 0) T[g.name] = 1; }); }
+    });
+    out = Object.keys(T).slice(0, 2); if (dia) out.push('schräg'); return out;
+  }
   function pathTo(res, x, y) {
     var out = [], i = y * res.cols + x;
     if (res.cost[i] < 0) return out;
@@ -859,7 +911,7 @@
       if (f && f.ids.indexOf(t.id) < 0) return;
       if (t.dead) res.revived++;
       res.conds += t.conds.length;
-      t.dead = false; t.conds = []; t.init = null; t.moveLeft = null;
+      t.dead = false; t.conds = []; t.init = null; delete t.sn; t.moveLeft = null; if (t.hpm) t.hp = t.hpm; if (t.in) release(s, t);
       var k = f || fightOf(s, t.id), st = positions && k && k.start[t.id];
       if (st && (st[0] !== t.x || st[1] !== t.y) && canStandStatic(s, st[0], st[1], t.size)) { t.x = st[0]; t.y = st[1]; res.moved++; }
     });
@@ -897,16 +949,31 @@
       for (var x = Math.max(0, Math.min(x1, x2)); x <= Math.min(s.cols - 1, Math.max(x1, x2)); x++) if (fogSet(s, x, y, v)) n++;
     return n;
   }
-  function fogAll(s, v) { s.fog.r.fill(v); if (!v && s.fog.seen) s.fog.seen.fill(0); s.fog.v++; }
+  function fogAll(s, v) { if (!v) s.tokens.forEach(function (t) { if (t.sn && t.sn.lv === (s.lv | 0)) delete t.sn; }); s.fog.r.fill(v); if (!v && s.fog.seen) s.fog.seen.fill(0); s.fog.v++; }
   function fogRevealed(s, x, y) { return inBounds(s, x, y) && fogArr(s)[idx(s, x, y)] === 1; }
   /* Gegner und NPCs im Nebel sind für die Spieler unsichtbar; Spielerfiguren sieht man immer. */
   function tokenVisible(s, t) {
-    if (t.kind === 'player') return true;
+    if (t.in) return true; /* verschlungen: gezeichnet wird nur die Blase am Gegner */
     if (t.hidden) return false;
+    if (t.kind === 'player') return true;
     if ((t.lv | 0) !== (s.lv | 0) || !s.fog.on) return true;
     for (var j = 0; j < t.size; j++) for (var i = 0; i < t.size; i++) if (fogRevealed(s, t.x + i, t.y + j)) return true;
     return false;
   }
+
+  /* Zuletzt gesehen: Verlieren die Spieler einen Gegner aus den Augen (etwa im Dunkeln), bleibt er dort als Schatten stehen,
+     wo sie ihn zuletzt gesehen haben. Wohin er danach geht, verrät das nicht. path = Weg, den er gerade gelaufen ist. */
+  function lastSeen(s, t, path) {
+    if (t.kind === 'player' || !s.fog.on || !s.sight.on || !s.fog.eff || (t.lv | 0) !== (s.lv | 0)) return;
+    if (t.hidden || t.in) { delete t.sn; return; }
+    function see(x, y) { return tokenVisible(s, { kind: 'enemy', size: t.size, lv: t.lv, x: x, y: y }); }
+    function set(x, y) { if (!t.sn || t.sn.x !== x || t.sn.y !== y || t.sn.lv !== (t.lv | 0) || !!t.sn.d !== !!t.dead) t.sn = { x: x, y: y, lv: t.lv | 0, d: t.dead ? 1 : 0 }; }
+    if (see(t.x, t.y)) { set(t.x, t.y); return; }
+    /* vor aller Augen hinausgelaufen: Schatten auf dem ersten Feld, das sie nicht mehr sehen */
+    if (path) for (var i = path.length - 2; i >= 0; i--) if (see(path[i][0], path[i][1])) { set(path[i + 1][0], path[i + 1][1]); return; }
+    if (t.sn && t.sn.lv === (s.lv | 0) && see(t.sn.x, t.sn.y)) delete t.sn; /* die Stelle ist wieder zu sehen und leer */
+  }
+  function ghosts(s) { return !s.fog.on || !s.sight.on ? [] : s.tokens.filter(function (t) { return t.sn && t.sn.lv === (s.lv | 0) && !t.hidden && !t.in && t.kind !== 'player' && ((t.lv | 0) !== (s.lv | 0) || !tokenVisible(s, t)) && fogArr(s)[idx(s, t.sn.x, t.sn.y)] !== 0; }); }
 
   /* ---------- Zauberflächen (Koordinaten in Feldern, Feld (0,0) = [0,1)×[0,1)) ---------- */
   /* shape: sphere | cone | line | cube | cylinder | emanation (Ausströmung: von der Figur aus). Kegel und Linie gehen vom Rand der Figur aus in Richtung Zielpunkt,
@@ -935,7 +1002,7 @@
   /* Figur ist betroffen, wenn der Mittelpunkt eines ihrer Felder in der Fläche liegt. */
   function areaHits(s, a, excludeId) {
     return s.tokens.filter(function (t) {
-      if (t.dead || t.id === excludeId || (t.lv | 0) !== (s.lv | 0)) return false;
+      if (t.dead || t.in || t.id === excludeId || (t.lv | 0) !== (s.lv | 0)) return false;
       for (var j = 0; j < t.size; j++) for (var i = 0; i < t.size; i++) if (pointInArea(a, t.x + i + .5, t.y + j + .5)) return true;
       return false;
     });
@@ -1084,6 +1151,22 @@
     if (!best) return false;
     delete t.veh; t.x = best.x; t.y = best.y; return true;
   }
+  /* ---------- Verschlungen: Die Figur steckt in einer anderen, zieht mit und belegt kein Feld ---------- */
+  function holder(s, t) { return t && t.in ? tokenById(s, t.in) : null; }
+  function swallowed(s, h) { return s.tokens.filter(function (t) { return t.in === h.id; }); }
+  function swallow(s, t, h) { if (!h || h.id === t.id || h.in) return false; swallowed(s, t).forEach(function (q) { q.in = h.id; }); delete t.veh; t.in = h.id; syncInside(s); return true; }
+  function syncInside(s) { s.tokens.forEach(function (t) { if (!t.in) return; var h = tokenById(s, t.in); if (!h) { if (!release(s, t)) delete t.in; return; } var x = h.x + ((h.size - t.size) >> 1), y = h.y + ((h.size - t.size) >> 1); x = clamp(x, 0, s.cols - t.size); y = clamp(y, 0, s.rows - t.size); if (t.x !== x || t.y !== y || (t.lv | 0) !== (h.lv | 0)) { t.x = x; t.y = y; t.lv = h.lv | 0; } }); }
+  /* mögliche Verschlinger: lebende Figuren in höchstens 3 Feldern Abstand, nächste zuerst */
+  function tokensNear(s, t) { return s.tokens.filter(function (q) { return q.id !== t.id && q.kind !== t.kind && !q.dead && !q.in && (q.lv | 0) === (t.lv | 0) && meleeDistance(t, q) <= 3; }).sort(function (a, b) { return meleeDistance(t, a) - meleeDistance(t, b) || b.size - a.size; }); }
+  /* auf das nächste freie Feld neben dem Gegner setzen */
+  function release(s, t) {
+    var h = holder(s, t), z = h ? h.size : 1, hx = h ? h.x : t.x, hy = h ? h.y : t.y, r, x, y, best = null; if ((t.lv | 0) !== (s.lv | 0)) { delete t.in; return true; }
+    for (r = 1; r < 6 && !best; r++) for (y = hy - r - t.size + 1; y < hy + z + r; y++) for (x = hx - r - t.size + 1; x < hx + z + r; x++) {
+      if (x < 0 || y < 0 || !canStandStatic(s, x, y, t.size) || livingOverlap(s, x, y, t.size, t.id)) continue;
+      var d = Math.hypot(x - hx - (z - t.size) / 2, y - hy - (z - t.size) / 2) + (y < hy ? .1 : 0); if (!best || d < best.d) best = { x: x, y: y, d: d };
+    }
+    if (!best) return false; delete t.in; t.x = best.x; t.y = best.y; return true;
+  }
   function syncRiders(s) {
     s.tokens.forEach(function (t) {
       if (!t.veh || (t.lv | 0) !== (s.lv | 0)) return;
@@ -1098,7 +1181,7 @@
     var out = [];
     s.objects.forEach(function (o) { var r = lampOf(o) || (o.burn ? LIGHTS.fackel : null); if (r && !(o.t !== 'laterne' && flameOut(s, o.x, o.y))) { var f = fp(o); out.push([o.x + f.w / 2, o.y + f.h / 2, r[0], r[1]]); } });
     (s.marks || []).forEach(function (m) { if (m.k === 'brand') out.push([m.x + .5, m.y + .5, 6, 6]); });
-    s.tokens.forEach(function (t) { if (t.torch && !t.dead && (t.lv | 0) === (s.lv | 0) && !flameOut(s, t.x, t.y)) out.push([t.x + t.size / 2, t.y + t.size / 2, 6, 6]); });
+    s.tokens.forEach(function (t) { if (t.torch && !t.dead && !t.in && (t.lv | 0) === (s.lv | 0) && !flameOut(s, t.x, t.y)) out.push([t.x + t.size / 2, t.y + t.size / 2, 6, 6]); });
     return out;
   }
   function fogCells(s) { /* Nebelwolken: Feld -> 1 */
@@ -1213,7 +1296,7 @@
   function provokes(s, t, path) {
     var out = [];
     s.tokens.forEach(function (e) {
-      if (e.id === t.id || e.dead || (e.lv | 0) !== (s.lv | 0) || !((t.kind === 'player' && e.kind === 'enemy') || (t.kind === 'enemy' && e.kind === 'player'))) return;
+      if (e.id === t.id || e.dead || e.in || t.in || (e.lv | 0) !== (s.lv | 0) || !((t.kind === 'player' && e.kind === 'enemy') || (t.kind === 'enemy' && e.kind === 'player'))) return;
       if (e.conds.some(function (c) { return c.k === 'Bewusstlos' || c.k === 'Kampfunfähig' || c.k === 'Betäubt' || c.k === 'Gelähmt'; })) return;
       var r = Math.max(1, Math.round(reachOf(e) / s.m));
       function inReach(x, y) { var dx = Math.max(e.x - (x + t.size - 1), x - (e.x + e.size - 1), 0), dy = Math.max(e.y - (y + t.size - 1), y - (e.y + e.size - 1), 0); return Math.max(dx, dy) <= r; }
@@ -1253,7 +1336,7 @@
         if (inside(a, x, y) || inside(b, x, y)) continue;
         if (opaque(s, cx, cy)) return 2;
         var oi = objectIndexAt(s, cx, cy); if (oi >= 0 && COVER_OBJ.indexOf(s.objects[oi].t) >= 0) return 2;
-        if (s.tokens.some(function (t) { return t !== a && t !== b && !t.dead && (t.lv | 0) === (s.lv | 0) && inside(t, x, y); })) soft = true;
+        if (s.tokens.some(function (t) { return t !== a && t !== b && !t.dead && !t.in && (t.lv | 0) === (s.lv | 0) && inside(t, x, y); })) soft = true;
       }
       return soft ? 1 : 0;
     }
@@ -1303,11 +1386,12 @@
     if (i === s.lv) switchLevel(s, i === 0 ? 1 : i - 1);
     var fix = function (objs) { objs.forEach(function (o) { if (hasTarget(o.t) && o.to !== null && o.to !== undefined) o.to = o.to === i ? null : o.to > i ? o.to - 1 : o.to; }); };
     s.levels.forEach(function (l, k) { fix(k === s.lv ? s.objects : l.data.objects); });
+    s.stash = (s.stash || []).filter(function (o) { return o.lv !== i; }); fix(s.stash); s.stash.forEach(function (o) { if (o.lv > i) o.lv--; });
     s.tokens = s.tokens.filter(function (t) { return (t.lv | 0) !== i; });
     s.tokens.forEach(function (t) { if (t.lv > i) t.lv--; });
-    s.places = (s.places || []).filter(function (p) { return p.lv !== i; }); s.places.forEach(function (p) { if (p.lv > i) p.lv--; });
+    s.places = (s.places || []).filter(function (p) { return p.lv !== i; }); s.places.forEach(function (p) { if (p.lv > i) p.lv--; }); s.tracks = (s.tracks || []).filter(function (p) { return p.lv !== i; }); s.tracks.forEach(function (p) { if (p.lv > i) p.lv--; });
     s.levels.splice(i, 1); if (s.lv > i) s.lv--;
-    if (s.levels.length === 1) { s.levels = null; s.lv = 0; s.objects.forEach(function (o) { o.to = null; }); s.tokens.forEach(function (t) { t.lv = 0; }); }
+    if (s.levels.length === 1) { s.levels = null; s.lv = 0; s.objects.concat(s.stash).forEach(function (o) { o.to = null; }); s.tokens.forEach(function (t) { t.lv = 0; }); }
     s.fog.v++; s.dv = (s.dv | 0) + 1;
     return true;
   }
@@ -1364,14 +1448,14 @@
     CELL: CELL, TERRAIN: TERRAIN, WALL: WALL, CLIFF: CLIFF, OBJECTS: OBJECTS, CONDITIONS: CONDITIONS, TOKEN_COLORS: TOKEN_COLORS,
     uid: uid, clamp: clamp, newScene: newScene, serialize: serialize, deserialize: deserialize,
     switchLevel: switchLevel, addLevel: addLevel, removeLevel: removeLevel, stairsUnder: stairsUnder, takeStairs: takeStairs, teleportUnder: teleportUnder, teleportOnPath: teleportOnPath, teleport: teleport, hasTarget: hasTarget, pitUnder: pitUnder, fallThrough: fallThrough,
-    topObject: topObject, moveObject: moveObject, moveArea: moveArea, clampArea: clampArea, areaItems: areaItems, groundAround: groundAround, weatherPower: weatherPower, objFeatures: objFeatures, objSizes: objSizes, appendInit: appendInit, SLOW: SLOW, BRIDGES: BRIDGES, isSquare: isSquare, moveMult: moveMult, bridgeAt: bridgeAt, toggleBridge: toggleBridge, meleeDistance: meleeDistance, RANGED: RANGED, rangedOf: rangedOf, rangedCheck: rangedCheck, rangedZone: rangedZone, setSight: setSight, WEAPONS: WEAPONS, weaponOf: weaponOf, reachOf: reachOf, TIMES: TIMES, WEATHER: WEATHER, timeDef: timeDef, weatherDef: weatherDef, outLight: outLight, isNight: isNight, isIndoor: isIndoor, weatherRange: weatherRange, roofToggle: roofToggle, roofAll: roofAll, douse: douse, flameOut: flameOut, LIGHTS: LIGHTS, lampOf: lampOf, baseT: baseT, TCATS: TCATS, VARIANTS: VARIANTS, lightMap: lightMap, fogCells: fogCells, isSecret: isSecret, secretAt: secretAt, toggleSecret: toggleSecret, trapOnPath: trapOnPath, endZone: endZone, addZone: addZone, pruneZones: pruneZones, provokes: provokes, cover: cover, reachCells: reachCells, inReach: inReach, reachZone: reachZone, isBrittle: isBrittle, isThin: isThin, thinInfo: thinInfo, CATS: CATS, STATUES: STATUES, fellTree: fellTree, updateSight: updateSight, fogArr: fogArr,
+    tokensNear: tokensNear, holder: holder, swallowed: swallowed, swallow: swallow, release: release, syncInside: syncInside, topObject: topObject, moveObject: moveObject, moveArea: moveArea, clampArea: clampArea, areaItems: areaItems, groundAround: groundAround, weatherPower: weatherPower, objFeatures: objFeatures, objSizes: objSizes, appendInit: appendInit, SLOW: SLOW, BRIDGES: BRIDGES, isSquare: isSquare, moveMult: moveMult, bridgeAt: bridgeAt, toggleBridge: toggleBridge, meleeDistance: meleeDistance, RANGED: RANGED, rangedOf: rangedOf, rangedCheck: rangedCheck, rangedZone: rangedZone, setSight: setSight, WEAPONS: WEAPONS, weaponOf: weaponOf, reachOf: reachOf, TIMES: TIMES, WEATHER: WEATHER, timeDef: timeDef, weatherDef: weatherDef, outLight: outLight, isNight: isNight, isIndoor: isIndoor, weatherRange: weatherRange, roofToggle: roofToggle, roofAll: roofAll, douse: douse, flameOut: flameOut, LIGHTS: LIGHTS, lampOf: lampOf, baseT: baseT, TCATS: TCATS, VARIANTS: VARIANTS, lightMap: lightMap, fogCells: fogCells, isSecret: isSecret, secretAt: secretAt, toggleSecret: toggleSecret, trapOnPath: trapOnPath, endZone: endZone, addZone: addZone, pruneZones: pruneZones, provokes: provokes, cover: cover, reachCells: reachCells, inReach: inReach, reachZone: reachZone, isBrittle: isBrittle, isThin: isThin, thinInfo: thinInfo, CATS: CATS, STATUES: STATUES, fellTree: fellTree, updateSight: updateSight, fogArr: fogArr,
     idx: idx, inBounds: inBounds, terrainAt: terrainAt, isWall: isWall, doorAt: doorAt, diagFloor: diagFloor, isDiag: isDiag, wallT: wallT, fp: fp, windowDir: windowDir, wallLook: wallLook, toggleDoor: toggleDoor, DIAG0: DIAG0,
     setObject: setObject, removeObject: removeObject, objectIndexAt: objectIndexAt, setTerrain: setTerrain,
     floodFill: floodFill, fillRect: fillRect, resize: resize,
     newToken: newToken, tokenLabel: tokenLabel, tokenAt: tokenAt, tokenById: tokenById, covers: covers,
-    livingOverlap: livingOverlap, canStandStatic: canStandStatic, reachable: reachable, canStopAt: canStopAt, pathTo: pathTo,
+    livingOverlap: livingOverlap, blocked: blocked, crowds: crowds, canStandStatic: canStandStatic, reachable: reachable, canStopAt: canStopAt, pathTo: pathTo,
     toggleStart: toggleStart, findSpot: findSpot, placeOnStarts: placeOnStarts, carryParty: carryParty,
-    fogSet: fogSet, fogRect: fogRect, fogAll: fogAll, fogRevealed: fogRevealed, tokenVisible: tokenVisible,
+    fogSet: fogSet, fogRect: fogRect, fogAll: fogAll, fogRevealed: fogRevealed, stashAt: stashAt, objName: objName, hideObject: hideObject, showObject: showObject, tokenVisible: tokenVisible, lastSeen: lastSeen, pathWhy: pathWhy, ghosts: ghosts,
     areaSpec: areaSpec, pointInArea: pointInArea, areaHits: areaHits, areaPoints: areaPoints,
     areaCells: areaCells, applySpell: applySpell, fightList: fightList, fightOf: fightOf, joinFight: joinFight, leaveFight: leaveFight, setMembers: setMembers, eligible: eligible, tickMarks: tickMarks, burning: burning, clearMarks: clearMarks, BURN_ROUNDS: BURN_ROUNDS,
     MAXW: MAXW, MAXH: MAXH, VEHICLES: VEHICLES, isVehicle: isVehicle, vehicleById: vehicleById, vehicleToken: vehicleToken, vehicleFits: vehicleFits, vehicleGrid: vehicleGrid, vehicleAt: vehicleAt, nextTo: nextTo, ridersOf: ridersOf, vehiclesNear: vehiclesNear, seat: seat, heading: heading, deckSpots: deckSpots, board: board, leave: leave, syncRiders: syncRiders,

@@ -173,6 +173,46 @@ Jede Figur ist eine selbst gezeichnete Spielfigur im Stil der Objekte (12 Klasse
 - **Endstand als Karte** legt den Stand vom Ende der Sitzung als neue Karte an, zum Weiterspielen beim nächsten Mal. Er enthält auch alles, was den Spielern verborgen war.
 - Sitzungen liegen im Browser des Geräts, auf dem aufgenommen wurde. Der Zeitraffer läuft auf einer Kopie, die Karte bleibt unberührt, und er erscheint nicht auf dem Tischgerät.
 
+## Trefferpunkte der Gegner
+
+- Neu gesetzte Gegner und NPCs bekommen TP und Rüstungsklasse nach Regelwerk, sofern es die Figur dort gibt. Für vorhandene Karten: **Bauen → Übersicht → TP nach Regelwerk eintragen**. Alles lässt sich ändern oder auswürfeln.
+- **Figur antippen → Trefferpunkte** zieht Schaden ab oder heilt. Balken und Zahl stehen neben der Figur und in der Reihenfolge. Bei 0 TP ist der Gegner besiegt.
+- Nach einem Treffer erscheint oben ein Vorschlag: **⅓, ½** (Resistenz, geschaffter Rettungswurf), **Voll, 1,5×, 2×** (Verwundbarkeit) oder ein eigener Faktor wie 0,75 oder 3/4, immer abgerundet; danach neun Sekunden lang *Zurück*. Mit verbundener Heldenschmiede ist der Schaden schon eingetragen.
+- Die Werte verlassen das Gerät des Spielleiters nicht. Auf Wunsch sehen die Spieler, wer angeschlagen ist (höchstens halbe TP).
+
+Regelwerte: Dieses Werk enthält Material aus dem System Reference Document 5.1 („SRD 5.1“) von Wizards of the Coast LLC, verfügbar unter https://dnd.wizards.com/resources/systems-reference-document, lizenziert unter CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
+
+## Verstecken und verschlungen werden
+
+- **Verstecken** geht für alle Figuren, auch für Spieler. Versteckte Spieler decken nichts auf.
+- **Verschlungen von …** steckt eine Figur in einen Gegner in der Nähe: Sie zieht mit, belegt kein Feld, sieht nichts und erscheint als Blase am Gegner. Angreifen kann sie nur ihn. **Befreien** setzt sie daneben ab.
+
+## Zuletzt gesehen
+
+Verlieren die Spieler einen Gegner im Dunkeln aus den Augen, bleibt er in der Spieleransicht blass mit „?“ dort stehen, wo sie ihn zuletzt gesehen haben. Wohin er danach geht, verrät das nicht. Sehen sie die Stelle wieder und sie ist leer, verschwindet der Schatten.
+
+## Zustände und Handys
+
+Setzt oder entfernt der Spielleiter auf der Karte einen Zustand bei einem Spieler, übernimmt ihn dessen verbundene Heldenschmiede. Ändert der Spieler selbst etwas, bekommt der Spielleiter einen Hinweis und entscheidet.
+
+## Objekte verstecken
+
+**Bauen → Objekte → Für Spieler:** „versteckt“ setzt neue Objekte verborgen, „umschalten“ versteckt oder zeigt vorhandene per Antippen. Im Spiel tippt der Spielleiter ein verstecktes Objekt an und zeigt es; mit dem Werkzeug **Entdecken → Gegner** kann er auch sichtbare Objekte verstecken. Solange ein Objekt versteckt ist, sieht es nur der Spielleiter und es zählt nicht als Hindernis, Deckung oder Licht.
+
+## Mehrere Spieler auf einem Feld
+
+Bis zu vier Spielerfiguren teilen sich ein Feld und stehen dann kleiner nebeneinander. Gegner und NPC brauchen ihr eigenes Feld.
+
+## Figuren verschieben
+
+**Bauen → Verschieben → Figuren:** Spieler, Gegner und NPC einzeln ziehen oder mit einem Rechteck als Gruppe versetzen. Gelände und Objekte bleiben liegen.
+
+## Fährten
+
+**Bauen → Fährte:** Spurart wählen (Stiefel, Pfoten, Hufe, Klauen, Riesenfüße, Wagenspur, Schleifspur, Blutspur) und den Weg in Laufrichtung ziehen. Alte Spuren sind blasser. Antippen bearbeitet oder löscht eine Fährte.
+
+Verborgene Fährten sieht nur der Spielleiter (violett gestrichelt), auf Wunsch mit eigenem SG. Im Spiel tippt er sie an und zeigt sie **bis zur angetippten Stelle** oder **ganz**; auf dem Tisch laufen die Abdrücke dann nacheinander ein.
+
 ## Orte benennen
 
 **Bauen → Orte:** Bereich aufziehen, Namen eingeben. Betritt ihn die erste Spielerfigur, erscheint der Name groß oben im Bild und bleibt in der Spieleransicht klein stehen. Sind die Spieler auf mehrere Orte verteilt, gilt der mit den meisten, „+1“ zeigt weitere an. Orte gelten je Ebene, dürfen ineinander liegen (der kleinere zählt) und werden mit der Karte gesichert. Ein Name erscheint erst, wenn jemand dort ist.
