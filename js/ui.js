@@ -900,7 +900,7 @@
         var toks = all ? s.tokens.filter(function (k) { return k.kind === 'player' && !k.dead && (k.lv | 0) === (s.lv | 0); }) : [t];
         if (toks.indexOf(t) < 0) toks.push(t);
         var sn = snapshot(); M.teleport(s, toks, o); pushUndo(sn); M.updateSight(s); s.dv = (s.dv | 0) + 1; s.fog.v++;
-        centerOn(t.x, t.y); window.RFOnline.fx({ k: 'tp', lv: s.lv | 0, x: t.x, y: t.y });
+        centerOn(t.x, t.y); window.RFOnline.fx({ k: 'tp', lv: s.lv | 0, x: t.x, y: t.y, ox: o.x, oy: o.y });
         touch(); renderPanel(); renderHud(); invalidate(); toast(t.name + (all ? ' und die Gruppe' : '') + ' → ' + name); done = true; resolve(true);
       };
       modal('Weiter nach ' + name + '?', h('p', null, dname(t) + ' betritt ein Teleportfeld.'), [
@@ -2238,10 +2238,10 @@
   async function glide(key, pts, extra) {
     var f = S.fx[key] = { px: pts[0][0], py: pts[0][1], hop: 0 }, total = pts.length - 1, end = pts[total];
     var others = extra.map(function (t) { return { t: t, f: S.fx[t.id] = { px: t.x, py: t.y }, dx: t.x - pts[0][0], dy: t.y - pts[0][1] }; });
-    var veh = key.indexOf('obj:') === 0 ? M.vehicleById(S.scene, key.slice(4)) : null, h0 = veh ? M.heading(veh) : 0;
+    var veh = key.indexOf('obj:') === 0 ? M.vehicleById(S.scene, key.slice(4)) : null, h0 = veh ? M.heading(veh) : 0, cam = !!veh && mayFollow(pts[0][0], pts[0][1]);
     await anim(veh ? Math.min(9000, Math.max(260, total * 150)) : Math.max(260, total * 150), function (p) {
       var q = ease(p) * total, i = Math.min(total - 1, Math.floor(q)), u = q - i;
-      if (veh) { f.ang = steer(pts, h0, p, q); follow(f.px, f.py, veh.z || 1); }
+      if (veh) { f.ang = steer(pts, h0, p, q); if (cam) follow(f.px, f.py, veh.z || 1); }
       f.px = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * u; f.py = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u; if (!extra.length) f.hop = Math.abs(Math.sin(q * Math.PI)) * 7;
       others.forEach(function (o) { o.f.px = f.px + o.dx; o.f.py = f.py + o.dy; });
     });
@@ -2252,6 +2252,8 @@
     invalidate();
   }
   /* Animation vom anderen Gerät nachspielen (ändert den Spielstand nicht) */
+  /* Aktionen anderer Geräte verschieben nie die Ansicht des Spielleiters. Ein Spielergerät geht nur mit, wenn es das Geschehen gerade zeigt. */
+  function mayFollow(x, y) { if (!S.guest) return false; if (!isFinite(x) || !isFinite(y)) return true; var p = toScreen((x + .5) * C, (y + .5) * C); return p.x > 0 && p.y > 0 && p.x < W && p.y < H; }
   function replay(e, film) {
     if (S.film && !film) return; if (!film && !S.guest) window.RFChronik.fx(e); /* Aktionen vom Tischgerät gehören zum Verlauf */
     var s = S.scene; if (!s || !e || document.hidden) return;
@@ -2259,7 +2261,7 @@
     if (e.k === 'bolt') boltFx(e.x, e.y, e.seed);
     else if (e.k === 'move' && tok(e.id) && e.pts.length > 1) glide(e.id, e.pts, []);
     else if (e.k === 'veh' && e.lv === (s.lv | 0) && M.vehicleById(s, e.id) && e.pts.length > 1) glide('obj:' + e.id, e.pts, e.riders.map(tok).filter(Boolean));
-    else if (e.k === 'tp' && e.lv === (s.lv | 0)) centerOn(e.x, e.y);
+    else if (e.k === 'tp' && e.lv === (s.lv | 0) && mayFollow(e.ox, e.oy)) centerOn(e.x, e.y);
     else if (e.k === 'atk' && tok(e.a) && tok(e.t)) { var own = S.spell.fx; S.spell.fx = e.fx; playAttack(tok(e.a), tok(e.t), e.style, e.hit, true); S.spell.fx = own; }
     else if (e.k === 'area' && tok(e.a)) areaVisual(tok(e.a), e.spec, e.fx, e.hits.map(tok).filter(Boolean));
   }
