@@ -173,6 +173,10 @@ Jede Figur ist eine selbst gezeichnete Spielfigur im Stil der Objekte (12 Klasse
 - **Endstand als Karte** legt den Stand vom Ende der Sitzung als neue Karte an, zum Weiterspielen beim nächsten Mal. Er enthält auch alles, was den Spielern verborgen war.
 - Sitzungen liegen im Browser des Geräts, auf dem aufgenommen wurde. Der Zeitraffer läuft auf einer Kopie, die Karte bleibt unberührt, und er erscheint nicht auf dem Tischgerät.
 
+## Orte benennen
+
+**Bauen → Orte:** Bereich aufziehen, Namen eingeben. Betritt ihn die erste Spielerfigur, erscheint der Name groß oben im Bild und bleibt in der Spieleransicht klein stehen. Sind die Spieler auf mehrere Orte verteilt, gilt der mit den meisten, „+1“ zeigt weitere an. Orte gelten je Ebene, dürfen ineinander liegen (der kleinere zählt) und werden mit der Karte gesichert. Ein Name erscheint erst, wenn jemand dort ist.
+
 ## Ansichten der Spielergeräte koppeln
 
 Spielergeräte (über **Online** verbunden) haben unten den Knopf **Koppeln**. Damit zeigen alle Spielergeräte denselben Ausschnitt, dieselbe Ebene und denselben Kampf; wer schiebt oder zoomt, nimmt die anderen mit. **Gekoppelt** antippen löst nur das eigene Gerät. Die Ansicht des Spielleiters ist nie beteiligt, die 180°-Drehung bleibt je Gerät. Ein später verbundenes Gerät tippt selbst auf *Koppeln* und übernimmt die gemeinsame Ansicht.

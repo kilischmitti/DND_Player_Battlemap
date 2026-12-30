@@ -27,6 +27,7 @@
     return e;
   }
   var ICONS = {
+    ort: 'M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z M12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
     koppel: 'M3 5h8v10H3z M13 9h8v10h-8z M7 18v2h3 M17 6V4h-3',
     play: 'M8 5l11 7-11 7z',
     pause: 'M9 5v14 M15 5v14',
@@ -276,6 +277,8 @@
       bgImg: S.bgImg, calib: S.calib ? S.calib.pts : null, area: area, showStarts: S.mode === 'build' && !S.pres
     });
     if (!S.pres && !S.guest && !S.film) heroBars(sc);
+    if (S.mode === 'build' && S.tool === 'place' && !S.pres) { g.save(); g.setTransform(DPR, 0, 0, DPR, 0, 0); window.RFOrte.draw(g, sc, function (x, y) { return { x: (x * C - S.view.x) * S.view.z, y: (y * C - S.view.y) * S.view.z }; }); g.restore(); }
+    window.RFOrte.update(S.mode === 'build' && !S.pres ? null : sc, S.pres);
     if (window.RFBlend && window.RFBlend.pending) invalidate();
     if (window.RFZustand.moving(sc, S.pres ? function (t) { return M.tokenVisible(sc, t); } : null) || (!S.pres && window.RFHelden.urgent())) slowTick(); /* Zustände bewegen sich mit rund 20 Bildern, das schont den Akku */
     if (sc.weather !== 'klar' && sc.weather !== 'hitze' && sc.weather !== 'kaelte') invalidate();
@@ -288,8 +291,8 @@
     var sn = snapshot(); sn.move = { toks: S.scene.tokens.map(function (t) { return [t.id, t.x, t.y]; }), starts: JSON.parse(JSON.stringify(S.scene.starts)) }; return sn;
   }
   function snapLike(sn) { return sn.move ? snapshotMove() : snapshot(); }
-  function snapshot() { return { terrain: new Uint8Array(S.scene.terrain), objects: JSON.parse(JSON.stringify(S.scene.objects)), marks: JSON.parse(JSON.stringify(S.scene.marks || [])), zones: JSON.parse(JSON.stringify(S.scene.zones || [])), roof: new Uint8Array(S.scene.roof || S.scene.cols * S.scene.rows), fog: new Uint8Array(S.scene.fog.r), cols: S.scene.cols, rows: S.scene.rows }; }
-  function restore(snap) { if (snap.fog) { S.scene.fog.r = new Uint8Array(snap.fog); S.scene.fog.v++; } S.scene.terrain = new Uint8Array(snap.terrain); S.scene.objects = JSON.parse(JSON.stringify(snap.objects)); S.scene.marks = JSON.parse(JSON.stringify(snap.marks || [])); S.scene.zones = JSON.parse(JSON.stringify(snap.zones || [])); if (snap.roof) { S.scene.roof = new Uint8Array(snap.roof); S.scene.roofv = (S.scene.roofv | 0) + 1; }
+  function snapshot() { return { places: JSON.parse(JSON.stringify(S.scene.places || [])), terrain: new Uint8Array(S.scene.terrain), objects: JSON.parse(JSON.stringify(S.scene.objects)), marks: JSON.parse(JSON.stringify(S.scene.marks || [])), zones: JSON.parse(JSON.stringify(S.scene.zones || [])), roof: new Uint8Array(S.scene.roof || S.scene.cols * S.scene.rows), fog: new Uint8Array(S.scene.fog.r), cols: S.scene.cols, rows: S.scene.rows }; }
+  function restore(snap) { if (snap.places) S.scene.places = JSON.parse(JSON.stringify(snap.places)); if (snap.fog) { S.scene.fog.r = new Uint8Array(snap.fog); S.scene.fog.v++; } S.scene.terrain = new Uint8Array(snap.terrain); S.scene.objects = JSON.parse(JSON.stringify(snap.objects)); S.scene.marks = JSON.parse(JSON.stringify(snap.marks || [])); S.scene.zones = JSON.parse(JSON.stringify(snap.zones || [])); if (snap.roof) { S.scene.roof = new Uint8Array(snap.roof); S.scene.roofv = (S.scene.roofv | 0) + 1; }
     if (snap.move) { S.scene.starts = JSON.parse(JSON.stringify(snap.move.starts)); snap.move.toks.forEach(function (q) { var t = M.tokenById(S.scene, q[0]); if (t) { t.x = q[1]; t.y = q[2]; } }); }
     S.scene.dv = (S.scene.dv | 0) + 1; S.selR = null; M.syncRiders(S.scene); }
   function pushUndo(snap) { S.undo.push(snap); if (S.undo.length > 60) S.undo.shift(); S.redo = []; renderHeader(); }
@@ -363,9 +366,9 @@
   }
 
   function netLabel() { var o = window.RFOnline; return !o.role || o.state === 'verbunden' ? 'Online' : o.role === 'host' && o.state === 'wartet' ? 'Wartet' : 'Getrennt'; }
-  var TOOLS = [['brush', 'Pinsel'], ['fill', 'Füllen'], ['erase', 'Radierer'], ['rect', 'Rechteck'], ['object', 'Objekte'], ['token', 'Figuren'], ['move', 'Verschieben'], ['start', 'Start'], ['bg', 'Bild'], ['hand', 'Hand']];
+  var TOOLS = [['brush', 'Pinsel'], ['fill', 'Füllen'], ['erase', 'Radierer'], ['rect', 'Rechteck'], ['object', 'Objekte'], ['token', 'Figuren'], ['move', 'Verschieben'], ['start', 'Start'], ['place', 'Orte'], ['bg', 'Bild'], ['hand', 'Hand']];
   var FOG_TOOLS = [['reveal', 'Aufdecken'], ['dim', 'Schemenhaft'], ['known', 'Bekannt'], ['cover', 'Verdecken'], ['rectfog', 'Rechteck'], ['foe', 'Gegner'], ['hand', 'Hand']];
-  var TOOL_ICON = { erase: 'eraser', bg: 'image', reveal: 'eye', dim: 'eye', known: 'map', cover: 'eyeoff', rectfog: 'rect', foe: 'skull', start: 'flag' };
+  var TOOL_ICON = { erase: 'eraser', bg: 'image', reveal: 'eye', dim: 'eye', known: 'map', cover: 'eyeoff', rectfog: 'rect', foe: 'skull', start: 'flag', place: 'ort' };
   function renderToolbar() {
     var tb = $('toolbar'); tb.innerHTML = '';
     (S.mode === 'explore' ? FOG_TOOLS : TOOLS).forEach(function (t) {
@@ -482,6 +485,7 @@
       p.appendChild(h('div', { class: 'row tokrow' }, h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Figur'), seg([{ v: 'player', l: 'Spieler' }, { v: 'enemy', l: 'Gegner' }, { v: 'npc', l: 'NPC' }], S.tokKind, function (v) { S.tokKind = v; S.tokColor = null; renderPalette(); })), h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Aussehen'), figSlot({ id: 'palFig', fig: S.tokFig, race: S.tokRace, first: function () { return S.tokKind; }, onchange: function (v, rc) { S.tokFig = v; S.tokRace = rc; } })), sw, h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Nahkampfwaffe'), weaponSelect(S.tokWeapon, 'palWeapon', pickNewWeapon)), newReach(), h('span', { class: 'hintline' }, 'Feld antippen setzt eine Figur, Figur antippen bearbeitet sie')));
     } else if (t === 'move') p.appendChild(moveRow());
     else if (t === 'bg') p.appendChild(bgRow());
+    else if (t === 'place') { p.appendChild(h('div', { class: 'row' }, h('span', { class: 'hintline' }, S.scene.places.length ? 'Bereich aufziehen legt einen Ort an, antippen bearbeitet ihn.' : 'Einen Bereich aufziehen und benennen. Betritt ihn ein Spieler, erscheint der Name oben im Bild.'))); if (S.scene.places.length) p.appendChild(h('div', { class: 'row', id: 'placeList' }, S.scene.places.map(function (q) { return h('button', { type: 'button', class: 'btn', 'data-place': q.id, onclick: function () { if (q.lv !== (S.scene.lv | 0)) gotoLevel(q.lv); placeDialog(q); } }, q.n + (S.scene.levels ? ' (' + S.scene.levels[q.lv].name + ')' : '')); }))); }
     else if (t === 'start') p.appendChild(h('div', { class: 'row' }, h('span', { class: 'hintline' }, 'Feld antippen setzt oder entfernt ein Startfeld. Die Nummer ist die Reihenfolge der Spieler (' + S.scene.starts.length + ' gesetzt).'),
       h('button', { class: 'btn', id: 'startsClear', disabled: !S.scene.starts.length, onclick: function () { S.scene.starts = []; touch(); renderPalette(); invalidate(); } }, icon('trash', 20), 'Alle löschen')));
     else if (S.mode === 'explore' && t === 'foe') p.appendChild(h('div', { class: 'row' }, h('span', { class: 'hintline' }, 'Gegner oder NPC antippen: verstecken oder aufdecken. Versteckte Figuren sehen die Spieler nicht, auch nicht bei aufgedecktem Nebel.')));
@@ -639,6 +643,19 @@
     cancelAction(); closeMenu(); cancelCalib(); if (S.mode === 'build') S.buildTool = S.tool;
     S.mode = m; if (m === 'build') S.tool = S.buildTool || 'brush'; else if (m === 'explore') S.tool = 'reveal';
     S.sel = null; S.rectPrev = null; applyChrome(); invalidate();
+  }
+  /* ---------- Orte ---------- */
+  function placeTap(c) { var q = window.RFOrte.at(S.scene, c.x, c.y, S.scene.lv | 0); if (q) placeDialog(q); else toast('Bereich aufziehen, um einen Ort anzulegen'); }
+  function placeDialog(q) {
+    var s = S.scene, inp = h('input', { type: 'text', id: 'placeName', maxlength: 40, value: q.n || '', placeholder: 'z. B. Hafen, Taverne, Höhle' }), own = q.id && window.RFOrte.byId(s, q.id);
+    function done(fn) { pushUndo(snapshot()); fn(); touch(); renderPalette(); invalidate(); }
+    var save = function () {
+      var n = inp.value.trim(); if (!n) { toast('Bitte einen Namen eingeben'); return false; }
+      done(function () { if (own) own.n = n; else s.places.push({ id: M.uid(), n: n, x: q.x, y: q.y, w: q.w, h: q.h, lv: q.lv }); });
+    };
+    var api = modal(own ? 'Ort bearbeiten' : 'Neuer Ort', h('div', { class: 'form' }, field('Name', inp), h('p', { class: 'muted' }, meters(q.w) + ' × ' + meters(q.h) + ' m. Liegt ein kleiner Ort in einem großen, zählt der kleine.')),
+      [own ? { label: 'Löschen', kind: 'danger', icon: 'trash', onclick: function () { done(function () { s.places = s.places.filter(function (p) { return p.id !== q.id; }); }); } } : { label: 'Abbrechen' }, { label: 'Speichern', kind: 'primary', icon: 'check', onclick: save }]);
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && save() !== false) api.close(); }); setTimeout(function () { inp.focus(); }, 60);
   }
   function setTool(t) { S.tool = t; S.rectPrev = null; S.selR = null; invalidate(); renderToolbar(); renderPalette(); }
   /* Spieleransicht: Menüs weg, Nebel undurchsichtig, Gegner im Nebel unsichtbar. Läuft immer im Kampfmodus. */
@@ -2482,6 +2499,7 @@
     if (aimActive()) { drag.kind = 'aim'; setAimFromScreen(p.x, p.y); return; }
     if (S.mode === 'explore' && ((S.action && /^(move|face|line|around|fell)$/.test(S.action.type)) || exploreMover(cell) || tapsVehicle(M.vehicleAt(S.scene, cell.x, cell.y)))) { drag.kind = 'tap'; return; }
     if (S.mode === 'explore' && S.tool === 'foe') { drag.kind = 'tap'; return; }
+    if (S.mode === 'build' && S.tool === 'place') { if (fingerPan) { drag.kind = 'tap'; return; } drag.kind = 'placerect'; S.rectPrev = { x1: cell.x, y1: cell.y, x2: cell.x, y2: cell.y }; invalidate(); return; }
     if (S.mode === 'build' && S.tool === 'start') { drag.kind = 'tap'; return; }
     if (S.mode === 'explore' && S.tool !== 'hand' && !S.scene.fog.on) { toast('Erst den Nebel aktivieren'); return; }
     if (S.mode === 'explore' && isFogBrush()) {
@@ -2549,7 +2567,7 @@
       drag.obj.x = drag.to.x; drag.obj.y = drag.to.y; invalidate();
     } else if (drag.kind === 'selmove') {
       var mvk = M.clampArea(S.scene, S.selR, drag.from.dx + cell.x - drag.cell.x, drag.from.dy + cell.y - drag.cell.y, S.mvWhat); S.selR.dx = mvk.dx; S.selR.dy = mvk.dy; invalidate();
-    } else if (drag.kind === 'rect' || drag.kind === 'selrect') { S.rectPrev.x2 = M.clamp(cell.x, 0, S.scene.cols - 1); S.rectPrev.y2 = M.clamp(cell.y, 0, S.scene.rows - 1); invalidate(); }
+    } else if (drag.kind === 'rect' || drag.kind === 'selrect' || drag.kind === 'placerect') { S.rectPrev.x2 = M.clamp(cell.x, 0, S.scene.cols - 1); S.rectPrev.y2 = M.clamp(cell.y, 0, S.scene.rows - 1); invalidate(); }
     else if (drag.kind === 'aim') setAimFromScreen(p.x, p.y);
     else if (drag.kind === 'bgmove') { var bgm = S.scene.bg; bgm.x += (p.x - drag.lx) / S.view.z; bgm.y += (p.y - drag.ly) / S.view.z; drag.bgchanged = true; invalidate(); }
     else if (drag.kind === 'tokdrag') {
@@ -2583,6 +2601,10 @@
       var sr = S.rectPrev; S.rectPrev = null;
       if (sr) { S.selR = { x1: Math.min(sr.x1, sr.x2), y1: Math.min(sr.y1, sr.y2), x2: Math.max(sr.x1, sr.x2), y2: Math.max(sr.y1, sr.y2), dx: 0, dy: 0 }; selImage(); }
       renderPalette(); invalidate();
+    } else if (d.kind === 'placerect') {
+      var pr = S.rectPrev, cx = S.scene.cols - 1, cy = S.scene.rows - 1; S.rectPrev = null; invalidate(); if (!pr) return;
+      var x1 = M.clamp(Math.min(pr.x1, pr.x2), 0, cx), y1 = M.clamp(Math.min(pr.y1, pr.y2), 0, cy), x2 = M.clamp(Math.max(pr.x1, pr.x2), 0, cx), y2 = M.clamp(Math.max(pr.y1, pr.y2), 0, cy);
+      if (x1 === x2 && y1 === y2) placeTap({ x: x1, y: y1 }); else placeDialog({ x: x1, y: y1, w: x2 - x1 + 1, h: y2 - y1 + 1, lv: S.scene.lv | 0 });
     } else if (d.kind === 'selmove') { renderPalette(); invalidate(); }
     else if (d.kind === 'bgmove') { if (d.bgchanged) touch(); }
     else if (d.kind === 'aim') { /* Ausrichtung bleibt stehen, Wirken per Knopf */ }
@@ -2631,6 +2653,7 @@
       else if (ft && ft.kind !== 'player') toggleHidden(ft); else toast(S.pres ? 'Unentdecktes deckst du ohne Spieleransicht auf' : 'Gegner, NPC, Falle oder Geheimtür antippen');
       return;
     }
+    if (S.mode === 'build' && S.tool === 'place') { placeTap(cell); return; }
     if (S.mode === 'build' && S.tool === 'start') { var sn0 = snapshotStarts(); M.toggleStart(s, cell.x, cell.y); touch(); renderPalette(); invalidate(); return; }
     if (S.mode === 'combat') {
       if (S.action && S.action.type === 'spawn') { spawnAt(cell); return; }

@@ -414,3 +414,12 @@ input.num { width: 56px; text-align: center; padding: 0 4px; min-height: 40px; f
 .hsv { display: flex; flex-wrap: wrap; gap: 8px; } .hsv div { flex: 1 1 70px; display: flex; flex-direction: column; align-items: center; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-hi); } .hsv span { font-size: 13px; color: var(--muted); } .hsv b { font-size: 19px; font-family: var(--num); }
 .hlist { display: flex; flex-direction: column; gap: 8px; } .hlist h3, .hlist p { margin: 0; } .hlist .libopen { cursor: default; }
 #app.film #heroHints { display: none; }
+/* Orte */
+#ortLabel { position: absolute; top: calc(10px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 12; padding: 5px 18px; border-radius: 999px; background: rgba(20,24,38,.82); border: 1px solid rgba(222,178,92,.55); color: #f3dba6; font-size: 17px; letter-spacing: .04em; pointer-events: none; white-space: nowrap; max-width: 60%; overflow: hidden; text-overflow: ellipsis; } #ortLabel:empty { display: none; }
+#ortTitle { position: absolute; top: 13%; left: 50%; transform: translateX(-50%); z-index: 13; width: min(90%, 900px); text-align: center; font-size: clamp(30px, 5.2vw, 62px); line-height: 1.15; font-weight: 600; letter-spacing: .06em; color: #ffe9b8; text-shadow: 0 0 3px #1a1206, 0 2px 6px #000, 0 0 26px rgba(0,0,0,.85); opacity: 0; pointer-events: none; }
+#ortTitle::after { content: ''; display: block; width: min(320px, 60%); height: 2px; margin: 10px auto 0; background: linear-gradient(90deg, transparent, #e9bd62, transparent); }
+#ortTitle.on { animation: ort 4.2s ease both; } @keyframes ort { 0% { opacity: 0; transform: translate(-50%, 14px); letter-spacing: .16em; } 14%, 76% { opacity: 1; transform: translate(-50%, 0); letter-spacing: .06em; } 100% { opacity: 0; } } @media (prefers-reduced-motion: reduce) { #ortTitle.on { animation: none; opacity: 1; } }
+#app.film #ortLabel { display: none; }
+/* Werkzeugleiste mit zwölf Knöpfen auch auf niedrigen Bildschirmen ganz zeigen */
+@media (min-height: 761px) and (max-height: 819px) { .tool { min-height: 50px; } }
+@media (max-height: 615px) and (min-width: 700px) { .tool { height: 38px; } }
