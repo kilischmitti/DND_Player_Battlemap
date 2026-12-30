@@ -27,6 +27,7 @@
     return e;
   }
   var ICONS = {
+    koppel: 'M3 5h8v10H3z M13 9h8v10h-8z M7 18v2h3 M17 6V4h-3',
     play: 'M8 5l11 7-11 7z',
     pause: 'M9 5v14 M15 5v14',
     film: 'M4 5h16v14H4z M8 5v14 M16 5v14 M4 9.5h4 M4 14.5h4 M16 9.5h4 M16 14.5h4',
@@ -136,7 +137,7 @@
   /* Ansicht um 180° drehen: für Spieler, die am Tisch gegenübersitzen */
   function toggleFlip() {
     S.flip = !S.flip; try { localStorage.setItem('kr-flip', S.flip ? '1' : '0'); } catch (e) { /* egal */ }
-    closeMenu(); resize(); fit(); renderViewBtns(); renderFogFab(); invalidate();
+    closeMenu(); resize(); if (!S.kopp) fit(); /* gekoppelt: nur dieses Gerät dreht sich, der Ausschnitt bleibt */ renderViewBtns(); renderFogFab(); invalidate();
   }
   /* Zur Figur springen, bei Bedarf samt Ebene. center: immer mittig setzen und nah genug heranzoomen. */
   function focusToken(t, center) {
@@ -218,6 +219,32 @@
     });
     g.restore();
   }
+  /* ---------- Gekoppelte Ansichten: Spielergeräte zeigen denselben Ausschnitt, dieselbe Ebene, denselben Kampf ---------- */
+  var kv = null, kSig = '', kT = 0, kLater = 0, kUser = 0;
+  /* Mitte und Größe des Ausschnitts in Feldern, unabhängig von der Bildschirmform */
+  function kView() { var v = S.view, r = function (n) { return Math.round(n * 100) / 100; }; return { m: S.scene.id, lv: S.scene.lv | 0, f: S.fight || null, x: r((v.x + W / 2 / v.z) / C), y: r((v.y + H / 2 / v.z) / C), s: r(Math.sqrt(W * H) / v.z / C) }; }
+  function kLook(x, y, z) { S.view.z = z; S.view.x = x * C - W / 2 / z; S.view.y = y * C - H / 2 / z; }
+  function kGet(v) { if (S.kopp && v && isFinite(v.x) && isFinite(v.y) && v.s > 0) { kv = v; invalidate(); } }
+  function kTick(now) {
+    if (!S.kopp || !S.guest || !S.pres || S.film) { kv = null; return; }
+    var user = now - kUser < 250; if (user && kv && kv.m === S.scene.id && kv.lv === (S.scene.lv | 0)) kv = null; /* wer gerade selbst schiebt, führt */
+    if (kv) {
+      if (kv.m !== S.scene.id) { kv = null; return; }
+      if (kv.lv !== (S.scene.lv | 0)) { if (S.busy || S.action) return; if (!S.scene.levels || !S.scene.levels[kv.lv]) { kv = null; return; } gotoLevel(kv.lv); }
+      if (kv.f && kv.f !== S.fight && S.scene.fights[kv.f] && !S.action) { S.fight = kv.f; renderPanel(); renderHud(); }
+      var c = kView(), z = M.clamp(Math.sqrt(W * H) / kv.s / C, .12, 4), k = .3, near = Math.abs(c.x - kv.x) + Math.abs(c.y - kv.y) < .04 && Math.abs(S.view.z / z - 1) < .004;
+      if (near) { kLook(kv.x, kv.y, z); kv = null; kSig = JSON.stringify(kView()); } else { kLook(c.x + (kv.x - c.x) * k, c.y + (kv.y - c.y) * k, S.view.z * Math.pow(z / S.view.z, k)); invalidate(); }
+      return;
+    }
+    if (S.anims.length && !user) return;
+    var v = kView(), sig = JSON.stringify(v); if (sig === kSig) return;
+    if (now - kT < 80) { if (!kLater) kLater = setTimeout(function () { kLater = 0; invalidate(); }, 90); return; }
+    kT = now; kSig = sig; window.RFOnline.tell({ t: 'view', v: v });
+  }
+  function toggleKopp() {
+    S.kopp = !S.kopp; kv = null; kSig = JSON.stringify(kView()); window.RFOnline.tell({ t: 'kopp', on: S.kopp, v: kView() });
+    if (!S.kopp) toast('Dieses Gerät hat wieder eine eigene Ansicht'); renderFogFab();
+  }
   function frame() {
     raf = 0;
     if (covered()) { if (behind || !S.scene) return; behind = true; } else behind = false;
@@ -229,7 +256,7 @@
     });
     S.anims = keep.concat(S.anims);
     var sc = S.scene; if (!sc) return;
-    syncSight(sc); wxButton(sc);
+    syncSight(sc); wxButton(sc); kTick(now);
     var targets = null, area = null, zone = null, rzone = null;
     if (aimActive()) { if (S.aim && S.area) { area = S.area; targets = new Set(S.areaHits || []); } }
     else if (S.action && S.action.type === 'attack') { var at = M.tokenById(sc, S.action.tokId), mel = S.atkStyle === 'melee' && at; if (mel) zone = M.reachZone(sc, at); if (S.atkStyle === 'ranged' && at) rzone = shotZone(sc, at); targets = new Set(); sc.tokens.forEach(function (t) { if (!t.dead && (t.lv | 0) === (sc.lv | 0) && t.id !== S.action.tokId && !(S.pres && !M.tokenVisible(sc, t)) && !(mel && !M.inReach(sc, at, t)) && !(S.atkStyle === 'ranged' && at && !/ok|nachteil/.test(M.rangedCheck(sc, at, t)))) targets.add(t.id); }); }
@@ -514,6 +541,7 @@
     wx.firstChild.outerHTML = '<span class="wxi">' + window.RFWetter.icon(s.weather === 'klar' ? s.time : s.weather, 30, s.moon) + '</span>';
     if (!S.guest) bar.appendChild(wx);
     if (window.RFOnline.role) bar.appendChild(btn('pvOnline', 'link', 'Online-Verbindung', window.RFOnline.state === 'verbunden', openOnline, netLabel()));
+    if (S.guest) bar.appendChild(btn('pvKopp', 'koppel', S.kopp ? 'Eigene Ansicht: dieses Gerät lösen' : 'Ansichten der Spielergeräte koppeln', S.kopp, toggleKopp, S.kopp ? 'Gekoppelt' : 'Koppeln'));
     if (ex && !S.guest) {
       bar.appendChild(h('i', { class: 'pvsep' }));
       if (!s.fog.on) bar.appendChild(btn('pvFogOn', 'eyeoff', 'Nebel aktivieren', false, function () { s.fog.on = true; s.fog.v++; touch(); renderFogFab(); invalidate(); }, 'Nebel an'));
@@ -2242,8 +2270,11 @@
     image: function (id) { return Store.getImage(id); },
     missingImages: function () { return Promise.all(bgIds().map(function (id) { return Store.getImage(id).then(function (d) { return d ? null : id; }); })).then(function (a) { return a.filter(Boolean); }); },
     putImage: function (id, data) { Store.putImage(id, data).then(function () { S.bgImgId = null; syncBgImage(); }); },
+    joined: function () { if (S.kopp) window.RFOnline.tell({ t: 'kopp', on: true, join: true, v: kView() }); },
+    view: kGet, coupled: function (v) { S.kopp = true; kGet(v); renderFogFab(); toast('Ansichten gekoppelt. Zum Lösen auf „Gekoppelt“ tippen'); },
+    coupledWith: function (n) { toast(n ? 'Ansichten gekoppelt mit ' + n + (n === 1 ? ' Gerät' : ' Geräten') : 'Gekoppelt. Es ist noch kein anderes Spielergerät dabei'); },
     changed: function (ended) {
-      if (ended === 'guest') { S.guest = false; keepAwake(false); if (beforeGuest) { var id = beforeGuest; beforeGuest = null; setPres(false); S.scene = null; Store.getScene(id).then(function (d) { S.scene = d ? M.deserialize(d) : M.newScene('Neue Karte', 30, 30); sceneChanged(); }); return; } }
+      if (ended === 'guest') { S.guest = false; S.kopp = false; kv = null; keepAwake(false); if (beforeGuest) { var id = beforeGuest; beforeGuest = null; setPres(false); S.scene = null; Store.getScene(id).then(function (d) { S.scene = d ? M.deserialize(d) : M.newScene('Neue Karte', 30, 30); sceneChanged(); }); return; } }
       if (S.scene) { renderHeader(); renderFogFab(); renderParty(); }
       if (onlineDlg) onlineDlg.draw();
     }
@@ -2600,7 +2631,8 @@
     cv.addEventListener('pointerdown', onDown); cv.addEventListener('pointermove', onMove); cv.addEventListener('pointerup', onUp); cv.addEventListener('pointercancel', onCancel);
     cv.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse' && !ptrs.size) { S.hover = null; invalidate(); } });
     cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-    cv.addEventListener('wheel', function (e) { e.preventDefault(); if (S.film) return; var p = pos(e); zoomAt(p.x, p.y, Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0016))); }, { passive: false });
+    cv.addEventListener('pointermove', function (e) { if (e.buttons) kUser = performance.now(); });
+    cv.addEventListener('wheel', function (e) { e.preventDefault(); if (S.film) return; kUser = performance.now(); var p = pos(e); zoomAt(p.x, p.y, Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0016))); }, { passive: false });
     document.addEventListener('keydown', onKey); document.addEventListener('keyup', function (e) { if (e.key === ' ') spaceDown = false; });
     document.addEventListener('pointerdown', function (e) { if (S.menuTok && !e.target.closest('#menu') && e.target.id !== 'cv') closeMenu(); });
     $('presExit').addEventListener('click', exitPlayerView);

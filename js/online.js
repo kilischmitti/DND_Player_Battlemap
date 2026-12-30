@@ -65,7 +65,7 @@
   }
 
   /* ---------- Verbindung ---------- */
-  var app = null, peer = null, role = null, code = '', conns = [], base = null, timer = 0, watch = 0, retry = 0, state = 'aus';
+  var app = null, peer = null, role = null, code = '', conns = [], base = null, timer = 0, watch = 0, retry = 0, state = 'aus', lastView = null;
   function store(box, k, v) { try { if (v === undefined) return box.getItem(k); if (v === null) box.removeItem(k); else box.setItem(k, v); } catch (e) { return null; } }
   function newCode() { var a = new Uint32Array(5); root.crypto.getRandomValues(a); return Array.prototype.map.call(a, function (n) { return ABC[n % ABC.length]; }).join(''); }
   function setState(s) { if (s === state) return; state = s; app.changed(); }
@@ -91,11 +91,23 @@
         base = patch(base, m.ops); app.adopt(base);
         all({ t: 'patch', ops: m.ops }); /* an alle zurück: so gilt überall die Reihenfolge des Spielleiters */
       } else if (m.t === 'fx') { app.replay(m.e); conns.forEach(function (o) { if (o !== c) send(o, m); }); }
+      /* Gekoppelte Ansichten der Spielergeräte: der Spielleiter reicht sie nur weiter, seine eigene Ansicht bleibt */
+      else if (m.t === 'kopp') {
+        var others = conns.filter(function (o) { return o !== c; }), group = others.filter(function (o) { return o.kopp; }); c.kopp = !!m.on;
+        if (!m.on) return;
+        if (group.length && lastView) send(c, { t: 'view', v: lastView });
+        else { lastView = m.v; if (!m.join) others.forEach(function (o) { o.kopp = true; send(o, { t: 'kopp', v: m.v }); }); }
+        send(c, { t: 'koppN', n: others.filter(function (o) { return o.kopp; }).length });
+      }
+      else if (m.t === 'view') { if (c.kopp) { lastView = m.v; conns.forEach(function (o) { if (o !== c && o.kopp) send(o, m); }); } }
       else if (m.t === 'img') app.image(m.id).then(function (d) { if (d) send(c, { t: 'imgData', id: m.id, data: d }); });
     } else {
-      if (m.t === 'full') { base = m.doc; app.adopt(base, m.lv); setState('verbunden'); wantImages(c); }
+      if (m.t === 'full') { base = m.doc; app.adopt(base, m.lv); setState('verbunden'); wantImages(c); app.joined(); }
       else if (m.t === 'patch' && base) { flush(); base = patch(base, m.ops); app.adopt(base); wantImages(c); }
       else if (m.t === 'fx') app.replay(m.e);
+      else if (m.t === 'view') app.view(m.v);
+      else if (m.t === 'kopp') app.coupled(m.v);
+      else if (m.t === 'koppN') app.coupledWith(m.n);
       else if (m.t === 'imgData') app.putImage(m.id, m.data);
     }
   }
@@ -166,6 +178,7 @@
     flush: flush,
     fx: function (e) { if (root.RFChronik && role !== 'guest') root.RFChronik.fx(e); if (role && conns.length) all({ t: 'fx', e: e }); },
     lastCode: function () { return store(root.localStorage, 'kr-join') || ''; },
+    tell: function (m) { if (role === 'guest') all(m); },
     get role() { return role; }, get code() { return code; }, get state() { return state; }, get guests() { return conns.length; }
   };
 })(window);
