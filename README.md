@@ -205,7 +205,7 @@ Im Kampf gilt das Regelwerk (SRD 5.2.1): Bis zu vier **winzige** Kreaturen passe
 
 ## Getrennte Sicht
 
-Der Spielleiter schaltet unter **Online** (oder in den Einstellungen) „Jeder Spieler sieht nur, was seine Figur gesehen oder erzählt bekommen hat“ ein. Jedes Spielergerät fragt dann einmal, wer dort spielt. Was bis dahin aufgedeckt war, kennen alle; danach zählt jede Figur für sich. Mit **Berichten** gibt ein Spieler sein Wissen weiter, es erscheint bei den anderen als graue Karte ohne Gegner. Ein Gerät in der Mitte kann „Alle gemeinsam“ wählen. Angriffe aus der Heldenschmiede erscheinen nur auf dem Gerät des jeweiligen Spielers, falls es eines gibt.
+Der Spielleiter schaltet unter **Online** (oder in den Einstellungen) „Jeder Spieler sieht nur, was seine Figur gesehen oder erzählt bekommen hat“ ein. Jedes Spielergerät fragt dann einmal, wer dort spielt. Was bis dahin aufgedeckt war, kennen alle; danach zählt jede Figur für sich. Mit **Berichten** gibt ein Spieler sein Wissen weiter, die Umgebung erscheint bei den anderen so, wie er sie kennt, Gegner blass mit „?“ an der zuletzt gesehenen Stelle. Ein Gerät in der Mitte kann „Alle gemeinsam“ wählen. Angriffe aus der Heldenschmiede erscheinen nur auf dem Gerät des jeweiligen Spielers, falls es eines gibt.
 
 ## Figuren verschieben
 

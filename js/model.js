@@ -370,7 +370,7 @@
   }
   /* Fasst Handnebel (fog.r), aktuelle Sicht und schon Gesehenes zu fog.eff zusammen. */
   /* Getrennte Sicht (s.sight.solo): f.own[Figur] merkt sich je Feld, was dieser Spieler kennt.
-     1 im Dunkeln gesehen, 2 dabei nur schemenhaft, 3 bei Licht gesehen, 4 dabei nur schemenhaft, 5 von anderen erzählt bekommen.
+     1 im Dunkeln gesehen, 2 dabei nur schemenhaft, 3 bei Licht gesehen, 4 dabei nur schemenhaft, 5 erzählt bekommen (nur noch aus Spielständen von v74, zählt wie 4).
      s.eye = Figur dieses Spielergeräts; ohne sie gilt das gemeinsame Wissen aller. */
   function updateSight(s) {
     var f = s.fog, had = f.eff;
@@ -399,7 +399,7 @@
       var r = f.r[i], v, now = eye ? (ev ? ev[i] : 0) : vis[i];
       if (now === 1 || r === 1) v = 1;
       else if (now === 2 || r === 2) v = 2;
-      else if (eye) { var w = mine ? mine[i] : 0; v = w === 5 || r === 3 ? 3 : open ? (w > 2 ? 4 : w ? 5 : 0) : w === 1 || w === 3 ? 3 : 0; if (r === 3 && open && w && w !== 5) v = w > 2 ? 4 : 5; }
+      else if (eye) { var w = mine ? mine[i] : 0; v = open && w ? (w > 2 ? 4 : 5) : r === 3 || w === 1 || w === 3 || w === 5 ? 3 : 0; }
       else if (open && f.seen[i]) v = !f.day[i] ? 5 : ambient(s, i) < 2 ? 4 : f.seen[i]; /* 4 vom Tag bekannt, 5 nur im Dunkeln gesehen */
       else v = (f.seen[i] === 1 || r === 3) ? 3 : 0;
       eff[i] = v;
@@ -414,11 +414,13 @@
     var ps = s.tokens.filter(function (t) { return t.kind === 'player'; });
     eachFog(s, function (f) { if (!on) { f.own = null; f.v++; return; } f.own = {}; f.v++; if (f.seen) ps.forEach(function (t) { var o = f.own[t.id] = new Uint8Array(f.seen.length); for (var i = 0; i < o.length; i++) if (f.seen[i]) o[i] = f.seen[i] === 1 ? (f.day && f.day[i] ? 3 : 1) : f.day && f.day[i] ? 4 : 2; }); });
   }
-  /* Berichten: Was from kennt, kommt bei den anderen als Kartenwissen (graue Karte) an. Gibt die Zahl neuer Felder zurück. */
+  /* Berichten: Die anderen kennen danach alles so, wie from es in Erinnerung hat. Gibt die Zahl neuer oder besser bekannter Felder zurück. */
   function tellSeen(s, from, to) {
     var n = 0; eachFog(s, function (f) {
       var a = f.own && f.own[from]; if (!a) return; f.v++;
-      to.forEach(function (id) { if (id === from) return; var o = f.own[id]; if (!o || o.length !== a.length) o = f.own[id] = new Uint8Array(a.length); for (var i = 0; i < a.length; i++) if (a[i] && !o[i]) { o[i] = 5; n++; } });
+      to.forEach(function (id) { if (id === from) return; var o = f.own[id]; if (!o || o.length !== a.length) o = f.own[id] = new Uint8Array(a.length); for (var i = 0; i < a.length; i++) if (a[i]) {
+        var c = o[i], q = a[i] === 5 ? 4 : a[i], sharp = q === 1 || q === 3 || c === 1 || c === 3, day = q > 2 || c === 3 || c === 4, v = sharp ? (day ? 3 : 1) : day ? 4 : 2; if (v !== c) { o[i] = v; n++; }
+      } });
     });
     return n;
   }
@@ -1000,6 +1002,23 @@
   /* Zuletzt gesehen: Verlieren die Spieler einen Gegner aus den Augen (etwa im Dunkeln), bleibt er dort als Schatten stehen,
      wo sie ihn zuletzt gesehen haben. Wohin er danach geht, verrät das nicht. path = Weg, den er gerade gelaufen ist. */
   function snBox(s, t) { if (!(s.sight.solo && s.eye)) return t; var a = s._sn = s._sn || {}, b = a[s.eye] = a[s.eye] || {}; return b[t.id] = b[t.id] || {}; }
+  /* Gegner, von denen Spieler id berichten kann: wo er sie sieht oder zuletzt sah */
+  function knownFoes(s, id) {
+    var box = s.eye === id && s.sight.solo && s._sn && s._sn[id], p = tokenById(s, id), pv = null;
+    if (!box && p && !p.dead && !p.in && (p.lv | 0) === (s.lv | 0)) { pv = new Uint8Array(s.cols * s.rows); visionOf(s, p, pv); }
+    return s.tokens.map(function (t) {
+      if (t.kind === 'player' || t.hidden || t.in) return null; var q = box ? (box[t.id] || {}).sn : null;
+      if (!box && pv && (t.lv | 0) === (s.lv | 0)) for (var j = 0; j < t.size && !q; j++) for (var i = 0; i < t.size; i++) if (pv[idx(s, t.x + i, t.y + j)] === 1) { q = { x: t.x, y: t.y, lv: t.lv | 0, d: t.dead ? 1 : 0 }; break; }
+      return q ? { id: t.id, x: q.x, y: q.y, lv: q.lv | 0, d: q.d ? 1 : 0 } : null;
+    }).filter(Boolean);
+  }
+  /* Erzählte Gegner als „zuletzt gesehen“ eintragen, außer man sieht sie gerade selbst */
+  function hearFoes(s, list) {
+    if (!(s.sight.solo && s.eye)) return; (Array.isArray(list) ? list : []).slice(0, 200).forEach(function (q) {
+      var t = q && tokenById(s, q.id); if (!t || t.kind === 'player' || t.hidden || !(q.x >= 0 && q.y >= 0 && q.x < s.cols && q.y < s.rows)) return;
+      if ((t.lv | 0) === (s.lv | 0) && tokenVisible(s, t)) return; snBox(s, t).sn = { x: q.x | 0, y: q.y | 0, lv: q.lv | 0, d: q.d ? 1 : 0 };
+    });
+  }
   function lastSeen(s, t, path) {
     if (t.kind === 'player' || !s.fog.on || !s.sight.on || !s.fog.eff || (t.lv | 0) !== (s.lv | 0)) return;
     /* Bei getrennter Sicht merkt sich jedes Gerät selbst, was seine Figur zuletzt sah; der Spielstand bleibt unberührt */
@@ -1493,7 +1512,7 @@
     newToken: newToken, tokenLabel: tokenLabel, tokenAt: tokenAt, tokenById: tokenById, covers: covers,
     livingOverlap: livingOverlap, blocked: blocked, crowds: crowds, canStandStatic: canStandStatic, reachable: reachable, canStopAt: canStopAt, pathTo: pathTo,
     toggleStart: toggleStart, findSpot: findSpot, placeOnStarts: placeOnStarts, carryParty: carryParty,
-    setSolo: setSolo, tellSeen: tellSeen, fogSet: fogSet, fogRect: fogRect, fogAll: fogAll, fogRevealed: fogRevealed, stashAt: stashAt, objName: objName, hideObject: hideObject, showObject: showObject, tokenVisible: tokenVisible, lastSeen: lastSeen, pathWhy: pathWhy, ghosts: ghosts,
+    knownFoes: knownFoes, hearFoes: hearFoes, setSolo: setSolo, tellSeen: tellSeen, fogSet: fogSet, fogRect: fogRect, fogAll: fogAll, fogRevealed: fogRevealed, stashAt: stashAt, objName: objName, hideObject: hideObject, showObject: showObject, tokenVisible: tokenVisible, lastSeen: lastSeen, pathWhy: pathWhy, ghosts: ghosts,
     areaSpec: areaSpec, pointInArea: pointInArea, areaHits: areaHits, areaPoints: areaPoints,
     areaCells: areaCells, applySpell: applySpell, fightList: fightList, fightOf: fightOf, joinFight: joinFight, leaveFight: leaveFight, setMembers: setMembers, eligible: eligible, tickMarks: tickMarks, burning: burning, clearMarks: clearMarks, BURN_ROUNDS: BURN_ROUNDS,
     MAXW: MAXW, MAXH: MAXH, VEHICLES: VEHICLES, isVehicle: isVehicle, vehicleById: vehicleById, vehicleToken: vehicleToken, vehicleFits: vehicleFits, vehicleGrid: vehicleGrid, vehicleAt: vehicleAt, nextTo: nextTo, ridersOf: ridersOf, vehiclesNear: vehiclesNear, seat: seat, heading: heading, deckSpots: deckSpots, board: board, leave: leave, syncRiders: syncRiders,
