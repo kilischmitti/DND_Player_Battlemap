@@ -10,7 +10,7 @@
   function unbox(o) { var a = [], i; for (i = 0; i < o.n; i++) if (o[i]) a.push(o[i]); return a; }
   function layers(d) { return d.levels ? Object.keys(d.levels).map(function (k) { return d.levels[k].data; }).filter(Boolean) : [d]; }
   function pack(ser) {
-    var d = O().flatten(ser); layers(d).forEach(function (l) { l.objects = box(l.objects || []); l.marks = box(l.marks || []); }); delete d.counters; return d;
+    var d = O().flatten(ser); layers(d).forEach(function (l) { l.objects = box(l.objects || []); l.marks = box(l.marks || []); if (l.fog) delete l.fog.own; }); if (d.sight) delete d.sight.solo; delete d.counters; return d;
   }
   function unpack(p, lv) {
     var d = Object.assign({}, p), un = function (l) { return Object.assign({}, l, { objects: unbox(l.objects), marks: unbox(l.marks) }); };

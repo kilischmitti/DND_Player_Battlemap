@@ -9,7 +9,7 @@
   /* Liegen Orte ineinander, zählt der kleinste (der Keller im Schloss) */
   function at(s, x, y, lv) { return (s.places || []).filter(function (p) { return p.lv === lv && x >= p.x && y >= p.y && x < p.x + p.w && y < p.y + p.h; }).sort(function (a, b) { return a.w * a.h - b.w * b.h; })[0] || null; }
   /* Wo sind die Spieler? { Ortskennung: Anzahl }, Mitte der Figur zählt */
-  function busy(s) { var o = {}; s.tokens.forEach(function (t) { if (t.kind !== 'player' || t.dead) return; var p = at(s, Math.floor(t.x + (t.size - 1) / 2), Math.floor(t.y + (t.size - 1) / 2), t.lv | 0); if (p) o[p.id] = (o[p.id] || 0) + 1; }); return o; }
+  function busy(s) { var o = {}; s.tokens.forEach(function (t) { if (t.kind !== 'player' || t.dead || (s.sight && s.sight.solo && s.eye && t.id !== s.eye)) return; var p = at(s, Math.floor(t.x + (t.size - 1) / 2), Math.floor(t.y + (t.size - 1) / 2), t.lv | 0); if (p) o[p.id] = (o[p.id] || 0) + 1; }); return o; }
   function byId(s, id) { return (s.places || []).filter(function (p) { return p.id === id; })[0] || null; }
   function inside(r, p) { return p.x >= r.x1 && p.y >= r.y1 && p.x + p.w - 1 <= r.x2 && p.y + p.h - 1 <= r.y2; }
 

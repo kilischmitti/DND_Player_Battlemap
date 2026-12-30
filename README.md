@@ -199,9 +199,13 @@ Setzt oder entfernt der Spielleiter auf der Karte einen Zustand bei einem Spiele
 
 **Bauen → Objekte → Für Spieler:** „versteckt“ setzt neue Objekte verborgen, „umschalten“ versteckt oder zeigt vorhandene per Antippen. Im Spiel tippt der Spielleiter ein verstecktes Objekt an und zeigt es; mit dem Werkzeug **Entdecken → Gegner** kann er auch sichtbare Objekte verstecken. Solange ein Objekt versteckt ist, sieht es nur der Spielleiter und es zählt nicht als Hindernis, Deckung oder Licht.
 
-## Mehrere Spieler auf einem Feld
+## Mehrere Figuren auf einem Feld
 
-Bis zu vier Spielerfiguren teilen sich ein Feld und stehen dann kleiner nebeneinander. Gegner und NPC brauchen ihr eigenes Feld.
+Im Kampf gilt das Regelwerk (SRD 5.2.1): Bis zu vier **winzige** Kreaturen passen auf ein Feld, alle ab klein brauchen ihr eigenes. Außerhalb des Kampfs dürfen sich bis zu vier Spieler ein Feld teilen. Die Größe „winzig“ steht im Figurenfenster; Ratte, Rabe, Katze und andere Kleintiere bekommen sie beim Setzen von selbst.
+
+## Getrennte Sicht
+
+Der Spielleiter schaltet unter **Online** (oder in den Einstellungen) „Jeder Spieler sieht nur, was seine Figur gesehen oder erzählt bekommen hat“ ein. Jedes Spielergerät fragt dann einmal, wer dort spielt. Was bis dahin aufgedeckt war, kennen alle; danach zählt jede Figur für sich. Mit **Berichten** gibt ein Spieler sein Wissen weiter, es erscheint bei den anderen als graue Karte ohne Gegner. Ein Gerät in der Mitte kann „Alle gemeinsam“ wählen. Angriffe aus der Heldenschmiede erscheinen nur auf dem Gerät des jeweiligen Spielers, falls es eines gibt.
 
 ## Figuren verschieben
 

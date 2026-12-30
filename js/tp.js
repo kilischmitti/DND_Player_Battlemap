@@ -9,7 +9,9 @@
   function rule(t) { var k = root.RFFig.keyFor(t); if (t.kind === 'player') return null; if (/^riesen/i.test(t.name || '') && G[k]) return G[k]; return W[k] || null; }
   function has(t) { return !!t && t.hpm > 0; }
   /* neue Figur: Regelwerte eintragen */
-  function fill(t) { var r = rule(t); if (!r || has(t)) return false; t.hpm = t.hp = r.hp; t.ac = r.ac; return true; }
+  var TINY = ' imp frosch krabbe spinne schlange ratte fledermaus skorpion rabe irrlicht quasit pixie homunkulus blutmuecke katze adler eule ';
+  function fill(t) { if (t.kind !== 'player' && t.size === 1 && !/^riesen/i.test(t.name || '') && TINY.indexOf(' ' + root.RFFig.keyFor(t) + ' ') >= 0) t.tiny = 1; return fillHp(t); }
+  function fillHp(t) { var r = rule(t); if (!r || has(t)) return false; t.hpm = t.hp = r.hp; t.ac = r.ac; return true; }
   function throwDice(f) { var m = /(\d+)d(\d+)([+-]\d+)?/.exec(f), n = +(m[3] || 0), b = new Uint32Array(+m[1]); root.crypto.getRandomValues(b); for (var i = 0; i < b.length; i++) n += b[i] % +m[2] + 1; return Math.max(1, n); }
 
   /* ---------- Geheimhaltung: Spielergeräte erfahren nur, dass jemand Buch führt, und auf Wunsch „angeschlagen“ ---------- */

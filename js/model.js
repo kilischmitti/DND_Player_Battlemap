@@ -177,7 +177,7 @@
       tokens: s.tokens.map(function (t) { return JSON.parse(JSON.stringify(t)); }),
       fights: JSON.parse(JSON.stringify(s.fights || {})),
       counters: { player: s.counters.player, enemy: s.counters.enemy, npc: s.counters.npc | 0 }, starts: s.starts.map(function (p) { return { x: p.x, y: p.y }; }), places: JSON.parse(JSON.stringify(s.places || [])), tracks: JSON.parse(JSON.stringify(s.tracks || [])), wund: !!s.wund, updated: s.updated, marks: JSON.parse(JSON.stringify(s.marks || [])), zones: JSON.parse(JSON.stringify(s.zones || [])), dark: !!s.dark, time: s.time || 'mittag', moon: s.moon || 'neu', weather: s.weather || 'klar', range: JSON.parse(JSON.stringify(s.range || {})), wxInt: JSON.parse(JSON.stringify(s.wxInt || {})), roof: s.roof ? Array.prototype.join.call(s.roof, '') : '',
-      fog: { on: !!s.fog.on, r: Array.prototype.join.call(s.fog.r, ''), seen: s.fog.seen ? Array.prototype.join.call(s.fog.seen, '') : '', day: s.fog.day ? Array.prototype.join.call(s.fog.day, '') : '' },
+      fog: packFog(s.fog),
       slowF: s.slowF, slowOff: s.slowOff.slice(), sight: JSON.parse(JSON.stringify(s.sight)),
       bg: s.bg ? { imgId: s.bg.imgId, w: s.bg.w, h: s.bg.h, x: s.bg.x, y: s.bg.y, s: s.bg.s, op: s.bg.op, on: s.bg.on !== false } : null
     };
@@ -196,7 +196,7 @@
     s.slowF = +d.slowF >= 1 ? Math.min(4, +d.slowF | 0) : 2;
     s.slowOff = Array.isArray(d.slowOff) ? d.slowOff.filter(function (k) { return SLOW.some(function (g) { return g.key === k; }); }) : [];
     if (d.sight) {
-      if (d.sight.ver >= 2) { s.sight.on = !!d.sight.on; if (d.sight.keep === 'known') s.sight.keep = 'known'; }
+      if (d.sight.ver >= 2) { s.sight.on = !!d.sight.on; if (d.sight.keep === 'known') s.sight.keep = 'known'; if (d.sight.solo) s.sight.solo = true; }
       ['angle', 'n', 'd', 'r', 'l'].forEach(function (k) { if (+d.sight[k] > 0) s.sight[k] = +d.sight[k]; });
     }
     var str = String(d.terrain || '');
@@ -217,6 +217,7 @@
         face: isFinite(t.face) && t.face !== null ? +t.face : 90, look: t.look === 'around' || t.look === 'line' ? t.look : 'normal',
         veh: typeof t.veh === 'string' ? t.veh : undefined, in: typeof t.in === 'string' ? t.in : undefined, gulp: Array.isArray(t.gulp) ? t.gulp.map(String) : undefined,
         sn: t.sn && t.sn.x >= 0 && t.sn.y >= 0 && t.sn.x < cols && t.sn.y < rows ? { x: t.sn.x | 0, y: t.sn.y | 0, lv: t.sn.lv | 0, d: t.sn.d ? 1 : 0 } : undefined,
+        tiny: t.tiny && (t.size | 0 || 1) === 1 ? 1 : undefined,
         hpm: t.hpm > 0 ? Math.min(999, Math.round(t.hpm)) : undefined, hp: t.hpm > 0 ? clamp(Math.round(+t.hp || 0), 0, Math.min(999, Math.round(t.hpm))) : undefined, ac: t.ac > 0 ? Math.min(99, Math.round(t.ac)) : undefined, tp: t.tp ? 1 : undefined, wund: t.wund ? 1 : undefined,
         fig: typeof t.fig === 'string' ? t.fig.slice(0, 20) : '', race: typeof t.race === 'string' ? t.race.slice(0, 20) : '', dv: t.dv > 0 ? +t.dv : 0, torch: !!t.torch, conc: typeof t.conc === 'string' ? t.conc : undefined,
         weapon: WEAPONS.some(function (w) { return w.key === t.weapon; }) ? t.weapon : 'schwert', reach: t.reach > 0 ? +t.reach : 0,
@@ -252,6 +253,7 @@
       for (i = 0; i < s.fog.r.length; i++) s.fog.r[i] = fs.charCodeAt(i) === 49 ? 1 : fs.charCodeAt(i) === 50 ? 2 : fs.charCodeAt(i) === 51 ? 3 : 0;
       var sn = String(d.fog.seen || '');
       if (sn) { s.fog.seen = new Uint8Array(s.fog.r.length); for (i = 0; i < s.fog.seen.length; i++) s.fog.seen[i] = sn.charCodeAt(i) === 49 ? 1 : sn.charCodeAt(i) === 50 ? 2 : 0; }
+      if (d.fog.own && typeof d.fog.own === 'object') { s.fog.own = {}; Object.keys(d.fog.own).slice(0, 24).forEach(function (k) { var q = String(d.fog.own[k] || ''), a = s.fog.own[k] = new Uint8Array(s.fog.r.length); for (i = 0; i < a.length && i < q.length; i++) { var c = q.charCodeAt(i) - 48; a[i] = c > 0 && c < 6 ? c : 0; } }); }
       var dy = String(d.fog.day || '');
       if (dy) { s.fog.day = new Uint8Array(s.fog.r.length); for (i = 0; i < s.fog.day.length; i++) s.fog.day[i] = dy.charCodeAt(i) === 49 ? 1 : 0; }
     }
@@ -367,22 +369,37 @@
     }
   }
   /* Fasst Handnebel (fog.r), aktuelle Sicht und schon Gesehenes zu fog.eff zusammen. */
+  /* Getrennte Sicht (s.sight.solo): f.own[Figur] merkt sich je Feld, was dieser Spieler kennt.
+     1 im Dunkeln gesehen, 2 dabei nur schemenhaft, 3 bei Licht gesehen, 4 dabei nur schemenhaft, 5 von anderen erzählt bekommen.
+     s.eye = Figur dieses Spielergeräts; ohne sie gilt das gemeinsame Wissen aller. */
   function updateSight(s) {
     var f = s.fog, had = f.eff;
     if (!f.on || !s.sight.on) { if (had) { f.eff = null; f.v++; } return; }
-    var N = s.cols * s.rows, vis = new Uint8Array(N), eff = new Uint8Array(N), i, changed = !had || had.length !== N;
+    var N = s.cols * s.rows, vis = new Uint8Array(N), eff = new Uint8Array(N), i, changed = !had || had.length !== N, solo = !!s.sight.solo, eye = solo && s.eye || null, ev = null;
     if (!f.seen || f.seen.length !== N) f.seen = new Uint8Array(N);
-    s.tokens.forEach(function (t) { if (t.kind === 'player' && !t.dead && !t.in && !t.hidden && (t.lv | 0) === (s.lv | 0)) visionOf(s, t, vis); });
-    /* day: bei Tageslicht (drinnen: hellem Licht) gesehen. Danach richtet sich, wie gut man es sich gemerkt hat. */
     if (!f.day || f.day.length !== N) { f.day = new Uint8Array(N); for (i = 0; i < N; i++) f.day[i] = f.seen[i] ? 1 : 0; }
     var lm = lightMap(s), night = isNight(s), open = s.sight.keep === 'open';
+    function bright(k) { return isIndoor(s, k) ? lm[k] === 2 : !night; }
+    if (solo && !f.own) f.own = {};
+    s.tokens.forEach(function (t) {
+      if (t.kind !== 'player' || t.dead || t.in || (t.hidden && t.id !== eye) || (t.lv | 0) !== (s.lv | 0)) return;
+      if (!solo) { visionOf(s, t, vis); return; }
+      var pv = new Uint8Array(N), o = f.own[t.id]; visionOf(s, t, pv); if (!o || o.length !== N) o = f.own[t.id] = new Uint8Array(N); if (t.id === eye) ev = pv;
+      for (var k = 0; k < N; k++) if (pv[k]) {
+        if (!t.hidden && (!vis[k] || pv[k] < vis[k])) vis[k] = pv[k];
+        var c = o[k], day = c === 3 || c === 4 || bright(k); o[k] = pv[k] === 1 || c === 1 || c === 3 ? (day ? 3 : 1) : day ? 4 : 2;
+      }
+    });
+    var mine = eye && f.own[eye]; if (mine && mine.length !== N) mine = null;
+    /* day: bei Tageslicht (drinnen: hellem Licht) gesehen. Danach richtet sich, wie gut man es sich gemerkt hat. */
     for (i = 0; i < N; i++) {
       if (!f.seen[i]) f.day[i] = 0;
-      if (vis[i] && (isIndoor(s, i) ? lm[i] === 2 : !night)) f.day[i] = 1;
+      if (vis[i] && bright(i)) f.day[i] = 1;
       if (vis[i] === 1) f.seen[i] = 1; else if (vis[i] === 2 && !f.seen[i]) f.seen[i] = 2; /* 1 scharf gesehen, 2 nur schemenhaft */
-      var r = f.r[i], v;
-      if (vis[i] === 1 || r === 1) v = 1;
-      else if (vis[i] === 2 || r === 2) v = 2;
+      var r = f.r[i], v, now = eye ? (ev ? ev[i] : 0) : vis[i];
+      if (now === 1 || r === 1) v = 1;
+      else if (now === 2 || r === 2) v = 2;
+      else if (eye) { var w = mine ? mine[i] : 0; v = w === 5 || r === 3 ? 3 : open ? (w > 2 ? 4 : w ? 5 : 0) : w === 1 || w === 3 ? 3 : 0; if (r === 3 && open && w && w !== 5) v = w > 2 ? 4 : 5; }
       else if (open && f.seen[i]) v = !f.day[i] ? 5 : ambient(s, i) < 2 ? 4 : f.seen[i]; /* 4 vom Tag bekannt, 5 nur im Dunkeln gesehen */
       else v = (f.seen[i] === 1 || r === 3) ? 3 : 0;
       eff[i] = v;
@@ -390,6 +407,22 @@
     }
     if (changed) { f.eff = eff; f.v++; }
   }
+  function eachFog(s, fn) { fn(s.fog); (s.levels || []).forEach(function (l) { if (l.data && l.data.fog) fn(l.data.fog); }); }
+  /* Getrennte Sicht schalten: Bis dahin Gesehenes kennen alle, danach zählt jeder für sich */
+  function setSolo(s, on) {
+    if (!!s.sight.solo === !!on) return; s.sight.solo = !!on; if (!on) delete s.sight.solo;
+    var ps = s.tokens.filter(function (t) { return t.kind === 'player'; });
+    eachFog(s, function (f) { if (!on) { f.own = null; f.v++; return; } f.own = {}; f.v++; if (f.seen) ps.forEach(function (t) { var o = f.own[t.id] = new Uint8Array(f.seen.length); for (var i = 0; i < o.length; i++) if (f.seen[i]) o[i] = f.seen[i] === 1 ? (f.day && f.day[i] ? 3 : 1) : f.day && f.day[i] ? 4 : 2; }); });
+  }
+  /* Berichten: Was from kennt, kommt bei den anderen als Kartenwissen (graue Karte) an. Gibt die Zahl neuer Felder zurück. */
+  function tellSeen(s, from, to) {
+    var n = 0; eachFog(s, function (f) {
+      var a = f.own && f.own[from]; if (!a) return; f.v++;
+      to.forEach(function (id) { if (id === from) return; var o = f.own[id]; if (!o || o.length !== a.length) o = f.own[id] = new Uint8Array(a.length); for (var i = 0; i < a.length; i++) if (a[i] && !o[i]) { o[i] = 5; n++; } });
+    });
+    return n;
+  }
+  function packFog(f) { var o = { on: !!f.on, r: Array.prototype.join.call(f.r, ''), seen: f.seen ? Array.prototype.join.call(f.seen, '') : '', day: f.day ? Array.prototype.join.call(f.day, '') : '' }; if (f.own) { o.own = {}; Object.keys(f.own).forEach(function (k) { o.own[k] = Array.prototype.join.call(f.own[k], ''); }); } return o; }
   /* Sicht schalten; der Nebel wird dafür auf allen Ebenen eingeschaltet */
   function setSight(s, on) {
     s.sight.on = !!on; if (!on) return;
@@ -602,7 +635,7 @@
     for (y = 0; y < Math.min(rows, s.rows); y++) for (x = 0; x < Math.min(cols, s.cols); x++) t[y * cols + x] = s.terrain[y * s.cols + x];
     var fr = new Uint8Array(cols * rows);
     for (y = 0; y < Math.min(rows, s.rows); y++) for (x = 0; x < Math.min(cols, s.cols); x++) fr[y * cols + x] = s.fog.r[y * s.cols + x];
-    s.fog.r = fr; s.fog.eff = null; s.fog.seen = null; s.fog.day = null; s.fog.v++;
+    s.fog.r = fr; s.fog.eff = null; s.fog.seen = null; s.fog.day = null; if (s.fog.own) s.fog.own = {}; s.fog.v++;
     var rf = new Uint8Array(cols * rows);
     for (y = 0; y < Math.min(rows, s.rows); y++) for (x = 0; x < Math.min(cols, s.cols); x++) rf[y * cols + x] = s.roof ? s.roof[y * s.cols + x] : 0;
     s.roof = rf;
@@ -681,17 +714,20 @@
     return dead;
   }
 
-  /* Bis zu vier Spieler dürfen sich ein Feld teilen, alle anderen brauchen ihr eigenes */
-  function shares(t) { return t && t.kind === 'player' && (t.size || 1) === 1 && !t.dead && !t.in && !t.veh; }
+  /* Wer darf dazu? Regelwerk (SRD 5.2.1): Winzige (0,75 m) passen zu viert auf ein Feld, alle ab klein brauchen ihr eigenes, und kein Zug
+     endet freiwillig auf einem besetzten Feld. Das gilt im Kampf; außerhalb dürfen bis zu vier Spieler zusammenstehen. */
+  function single(t) { return !!t && (t.size || 1) === 1 && !t.dead && !t.in && !t.veh; }
   function blocked(s, x, y, tok) {
-    if (!shares(tok)) return livingOverlap(s, x, y, tok.size, tok.id);
-    var n = 0; return s.tokens.some(function (t) { return !t.dead && !t.in && (t.lv | 0) === (s.lv | 0) && t.id !== tok.id && covers(t, x, y) && (!shares(t) || ++n > 3); });
+    var on = s.tokens.filter(function (t) { return !t.dead && !t.in && (t.lv | 0) === (s.lv | 0) && t.id !== tok.id && x < t.x + t.size && x + tok.size > t.x && y < t.y + t.size && y + tok.size > t.y; });
+    if (!on.length) return false; if (!single(tok) || on.length > 3) return true;
+    if (tok.tiny) { if (on.every(function (t) { return single(t) && t.tiny; })) return false; }
+    return !(tok.kind === 'player' && !fightOf(s, tok.id) && on.every(function (t) { return single(t) && t.kind === 'player'; }));
   }
   /* Plätze auf geteilten Feldern: { id: { u, v Mitte im Feld, k Verkleinerung } }; skip = Figuren, die gerade laufen */
   var SPOTS = { 2: [[.27, .5], [.73, .5]], 3: [[.27, .3], [.73, .3], [.5, .74]], 4: [[.27, .28], [.73, .28], [.27, .74], [.73, .74]] };
   function crowds(s, skip) {
-    var by = {}, out = {}; s.tokens.forEach(function (t) { if (shares(t) && !t.hidden && (t.lv | 0) === (s.lv | 0) && !(skip && skip[t.id] && skip[t.id].px !== undefined)) { var k = t.x + ',' + t.y; (by[k] = by[k] || []).push(t); } });
-    Object.keys(by).forEach(function (k) { var l = by[k], n = Math.min(4, l.length); if (n > 1) l.forEach(function (t, i) { var p = SPOTS[n][i % n]; out[t.id] = { u: p[0], v: p[1], k: n === 2 ? .72 : .64 }; }); });
+    var by = {}, out = {}; s.tokens.forEach(function (t) { if (single(t) && !t.hidden && (t.lv | 0) === (s.lv | 0) && !(skip && skip[t.id] && skip[t.id].px !== undefined)) { var k = t.x + ',' + t.y; (by[k] = by[k] || []).push(t); } });
+    Object.keys(by).forEach(function (k) { var l = by[k], n = Math.min(4, l.length); if (n === 1) { if (l[0].tiny) out[l[0].id] = { u: .5, v: .5, k: .62, one: 1 }; } else l.forEach(function (t, i) { var p = SPOTS[n][i % n]; out[t.id] = { u: p[0], v: p[1], k: n === 2 ? .72 : .64 }; }); });
     return out;
   }
   function livingOverlap(s, x, y, size, ignoreId) {
@@ -938,7 +974,7 @@
   /* ---------- Nebel des Krieges ---------- */
   function fogSet(s, x, y, v) {
     if (!inBounds(s, x, y)) return false;
-    var i = idx(s, x, y);
+    var i = idx(s, x, y); if (v === 0 && s.fog.own) Object.keys(s.fog.own).forEach(function (k) { s.fog.own[k][i] = 0; });
     if (v === 0 && s.fog.seen && s.fog.seen[i]) { s.fog.seen[i] = 0; if (s.fog.r[i] === 0) { s.fog.v++; return true; } }
     if (s.fog.r[i] === v) return false;
     s.fog.r[i] = v; s.fog.v++; return true;
@@ -949,7 +985,7 @@
       for (var x = Math.max(0, Math.min(x1, x2)); x <= Math.min(s.cols - 1, Math.max(x1, x2)); x++) if (fogSet(s, x, y, v)) n++;
     return n;
   }
-  function fogAll(s, v) { if (!v) s.tokens.forEach(function (t) { if (t.sn && t.sn.lv === (s.lv | 0)) delete t.sn; }); s.fog.r.fill(v); if (!v && s.fog.seen) s.fog.seen.fill(0); s.fog.v++; }
+  function fogAll(s, v) { if (!v) s.tokens.forEach(function (t) { if (t.sn && t.sn.lv === (s.lv | 0)) delete t.sn; }); s.fog.r.fill(v); if (!v && s.fog.seen) s.fog.seen.fill(0); if (!v && s.fog.own) s.fog.own = {}; s.fog.v++; }
   function fogRevealed(s, x, y) { return inBounds(s, x, y) && fogArr(s)[idx(s, x, y)] === 1; }
   /* Gegner und NPCs im Nebel sind für die Spieler unsichtbar; Spielerfiguren sieht man immer. */
   function tokenVisible(s, t) {
@@ -963,17 +999,19 @@
 
   /* Zuletzt gesehen: Verlieren die Spieler einen Gegner aus den Augen (etwa im Dunkeln), bleibt er dort als Schatten stehen,
      wo sie ihn zuletzt gesehen haben. Wohin er danach geht, verrät das nicht. path = Weg, den er gerade gelaufen ist. */
+  function snBox(s, t) { if (!(s.sight.solo && s.eye)) return t; var a = s._sn = s._sn || {}, b = a[s.eye] = a[s.eye] || {}; return b[t.id] = b[t.id] || {}; }
   function lastSeen(s, t, path) {
     if (t.kind === 'player' || !s.fog.on || !s.sight.on || !s.fog.eff || (t.lv | 0) !== (s.lv | 0)) return;
-    if (t.hidden || t.in) { delete t.sn; return; }
+    /* Bei getrennter Sicht merkt sich jedes Gerät selbst, was seine Figur zuletzt sah; der Spielstand bleibt unberührt */
+    var box = snBox(s, t), sn = box.sn; if (t.hidden || t.in) { delete box.sn; return; }
     function see(x, y) { return tokenVisible(s, { kind: 'enemy', size: t.size, lv: t.lv, x: x, y: y }); }
-    function set(x, y) { if (!t.sn || t.sn.x !== x || t.sn.y !== y || t.sn.lv !== (t.lv | 0) || !!t.sn.d !== !!t.dead) t.sn = { x: x, y: y, lv: t.lv | 0, d: t.dead ? 1 : 0 }; }
+    function set(x, y) { if (!sn || sn.x !== x || sn.y !== y || sn.lv !== (t.lv | 0) || !!sn.d !== !!t.dead) box.sn = { x: x, y: y, lv: t.lv | 0, d: t.dead ? 1 : 0 }; }
     if (see(t.x, t.y)) { set(t.x, t.y); return; }
     /* vor aller Augen hinausgelaufen: Schatten auf dem ersten Feld, das sie nicht mehr sehen */
     if (path) for (var i = path.length - 2; i >= 0; i--) if (see(path[i][0], path[i][1])) { set(path[i + 1][0], path[i + 1][1]); return; }
-    if (t.sn && t.sn.lv === (s.lv | 0) && see(t.sn.x, t.sn.y)) delete t.sn; /* die Stelle ist wieder zu sehen und leer */
+    if (sn && sn.lv === (s.lv | 0) && see(sn.x, sn.y)) delete box.sn; /* die Stelle ist wieder zu sehen und leer */
   }
-  function ghosts(s) { return !s.fog.on || !s.sight.on ? [] : s.tokens.filter(function (t) { return t.sn && t.sn.lv === (s.lv | 0) && !t.hidden && !t.in && t.kind !== 'player' && ((t.lv | 0) !== (s.lv | 0) || !tokenVisible(s, t)) && fogArr(s)[idx(s, t.sn.x, t.sn.y)] !== 0; }); }
+  function ghosts(s) { return !s.fog.on || !s.sight.on ? [] : s.tokens.filter(function (t) { var sn = snBox(s, t).sn; return sn && sn.lv === (s.lv | 0) && !t.hidden && !t.in && t.kind !== 'player' && ((t.lv | 0) !== (s.lv | 0) || !tokenVisible(s, t)) && fogArr(s)[idx(s, sn.x, sn.y)] !== 0; }).map(function (t) { return { t: t, sn: snBox(s, t).sn }; }); }
 
   /* ---------- Zauberflächen (Koordinaten in Feldern, Feld (0,0) = [0,1)×[0,1)) ---------- */
   /* shape: sphere | cone | line | cube | cylinder | emanation (Ausströmung: von der Figur aus). Kegel und Linie gehen vom Rand der Figur aus in Richtung Zielpunkt,
@@ -1455,7 +1493,7 @@
     newToken: newToken, tokenLabel: tokenLabel, tokenAt: tokenAt, tokenById: tokenById, covers: covers,
     livingOverlap: livingOverlap, blocked: blocked, crowds: crowds, canStandStatic: canStandStatic, reachable: reachable, canStopAt: canStopAt, pathTo: pathTo,
     toggleStart: toggleStart, findSpot: findSpot, placeOnStarts: placeOnStarts, carryParty: carryParty,
-    fogSet: fogSet, fogRect: fogRect, fogAll: fogAll, fogRevealed: fogRevealed, stashAt: stashAt, objName: objName, hideObject: hideObject, showObject: showObject, tokenVisible: tokenVisible, lastSeen: lastSeen, pathWhy: pathWhy, ghosts: ghosts,
+    setSolo: setSolo, tellSeen: tellSeen, fogSet: fogSet, fogRect: fogRect, fogAll: fogAll, fogRevealed: fogRevealed, stashAt: stashAt, objName: objName, hideObject: hideObject, showObject: showObject, tokenVisible: tokenVisible, lastSeen: lastSeen, pathWhy: pathWhy, ghosts: ghosts,
     areaSpec: areaSpec, pointInArea: pointInArea, areaHits: areaHits, areaPoints: areaPoints,
     areaCells: areaCells, applySpell: applySpell, fightList: fightList, fightOf: fightOf, joinFight: joinFight, leaveFight: leaveFight, setMembers: setMembers, eligible: eligible, tickMarks: tickMarks, burning: burning, clearMarks: clearMarks, BURN_ROUNDS: BURN_ROUNDS,
     MAXW: MAXW, MAXH: MAXH, VEHICLES: VEHICLES, isVehicle: isVehicle, vehicleById: vehicleById, vehicleToken: vehicleToken, vehicleFits: vehicleFits, vehicleGrid: vehicleGrid, vehicleAt: vehicleAt, nextTo: nextTo, ridersOf: ridersOf, vehiclesNear: vehiclesNear, seat: seat, heading: heading, deckSpots: deckSpots, board: board, leave: leave, syncRiders: syncRiders,

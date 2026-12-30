@@ -19,12 +19,12 @@
     var o = tok && clean(m, tok.id, who); if (!m || !m.id) return;
     if (!o || !root.RFOnline.guests || tok.dead) { reply({ t: 'erg', id: txt(m.id, 30), res: 'kein' }); return; }
     Object.keys(open).forEach(function (id) { if (open[id].k === k) { delete open[id]; root.RFOnline.guestsTell({ t: 'zielWeg', id: id }); } }); /* ein Angriff je Handy */
-    open[o.id] = { k: k, reply: reply, o: o, dmg: m.dmg && +m.dmg.v > 0 ? { v: Math.round(num(m.dmg.v, 0, 999)), ty: txt(m.dmg.ty, 40) } : null, half: !!m.half }; root.RFOnline.guestsTell({ t: 'ziel', o: o, n: root.RFOnline.guests }); A.toast(o.who + ': ' + o.n + (o.roll !== null ? ', Wurf ' + o.roll : ''));
+    open[o.id] = { k: k, reply: reply, o: o, dmg: m.dmg && +m.dmg.v > 0 ? { v: Math.round(num(m.dmg.v, 0, 999)), ty: txt(m.dmg.ty, 40) } : null, half: !!m.half }; root.RFOnline.aim(o); A.toast(o.who + ': ' + o.n + (o.roll !== null ? ', Wurf ' + o.roll : ''));
   }
   function drop(k, id) { if (open[id] && open[id].k === k) { delete open[id]; root.RFOnline.guestsTell({ t: 'zielWeg', id: id }); } }
   function fromGuest(m, c) {
     var q = open[m.id]; if (!q) return;
-    if (m.t === 'zielNimmt') { root.RFOnline.guestsTell({ t: 'zielWeg', id: m.id }, c); return; }
+    if (m.t === 'zielNimmt') { q.by = c; root.RFOnline.guestsTell({ t: 'zielWeg', id: m.id }, c); return; }
     delete open[m.id]; root.RFOnline.guestsTell({ t: 'zielWeg', id: m.id }, c);
     /* Schaden für den Spielleiter vormerken: Zauber bringen ihn mit, Waffen würfeln ihn nach dem Treffer */
     var ids = Array.isArray(m.ids) ? m.ids.slice(0, 40).map(String) : [], miss = m.res === 'miss';
@@ -35,7 +35,7 @@
   }
   function damage(k, d) { var l = last[k]; if (!l || l.id !== d.id || !(d.v > 0) || Date.now() - l.at > 15 * 60000) return; delete last[k]; if (!root.RFTp.propose({ who: l.who, n: l.n, v: d.v, ty: d.ty, ids: l.ids, k: k })) A.toast(l.who + ': ' + d.v + ' Schaden'); }
   /* Kein Spielergerät mehr da: Handys fragen wieder selbst. Neu verbundenes Gerät: offene Angriffe nachreichen. */
-  function guestsChanged(n) { if (!n) Object.keys(open).forEach(function (id) { var q = open[id]; delete open[id]; q.reply({ t: 'erg', id: id, res: 'kein' }); }); }
+  function guestsChanged(n) { if (n) Object.keys(open).forEach(function (id) { if (!open[id].by || !open[id].by.open) root.RFOnline.aim(open[id].o); }); if (!n) Object.keys(open).forEach(function (id) { var q = open[id]; delete open[id]; q.reply({ t: 'erg', id: id, res: 'kein' }); }); }
   function catchUp(send, n) { Object.keys(open).forEach(function (id) { send({ t: 'ziel', o: open[id].o, n: n }); }); }
 
   /* ---------- Spielergerät: zielen ---------- */
