@@ -2409,6 +2409,7 @@
   function bgIds() { var s = S.scene, ids = []; if (!s) return ids; if (s.bg) ids.push(s.bg.imgId); (s.levels || []).forEach(function (l) { if (l.data && l.data.bg) ids.push(l.data.bg.imgId); }); return ids; }
   O.init({
     doc: function () { if (!S.scene) return null; if (S.film) return window.RFTp.strip(M.serialize(S.film.scene)); if (!S.busy) syncSight(S.scene); return window.RFTp.strip(M.serialize(S.scene)); },
+    outdated: function (v, me) { if (me) modal('Bitte neu laden', h('p', null, 'Dieses Gerät und das des Spielleiters haben verschiedene Versionen (hier ' + window.KR_INFO.version + ', dort ' + v + '). Lade beide mit Internetverbindung neu und verbinde dich noch einmal.'), [{ label: 'Neu laden', kind: 'primary', onclick: function () { location.reload(); } }]); else toast('Ein Spielergerät hat eine andere Version und muss neu geladen werden'); },
     eye: function () { var t = eyeTok(S.scene); return t ? t.id : S.eye && S.eye.id !== 'tisch' ? S.eye.id : null; },
     adopt: adopt, replay: function (e) { replay(e); }, level: function () { return S.scene ? S.scene.lv | 0 : 0; },
     image: function (id) { return Store.getImage(id); },

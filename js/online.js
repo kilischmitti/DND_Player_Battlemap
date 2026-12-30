@@ -70,7 +70,8 @@
   function newCode() { var a = new Uint32Array(5); root.crypto.getRandomValues(a); return Array.prototype.map.call(a, function (n) { return ABC[n % ABC.length]; }).join(''); }
   function setState(s) { if (s === state) return; state = s; app.changed(); }
   function send(c, msg) { if (c.open) c.send(msg); }
-  function all(msg) { conns.forEach(function (c) { send(c, msg); }); }
+  function VER() { return (root.KR_INFO || {}).version || 0; }
+  function all(msg) { conns.forEach(function (c) { if (role !== 'host' || c.ok) send(c, msg); }); }
   function current() { var d = app.doc(); return d ? flatten(d) : null; }
 
   /* Eigene Änderungen seit dem letzten Abgleich verschicken */
@@ -84,6 +85,9 @@
   function onData(c, m) {
     if (!m || typeof m !== 'object') return;
     if (role === 'host') {
+      /* Ältere Versionen kennen neue Dinge auf der Karte nicht und würden sie beim Abgleich löschen: erst neu laden lassen */
+      if (m.t === 'hello') { c.ok = +m.ver === VER(); if (!c.ok) { send(c, { t: 'alt', ver: VER() }); app.outdated(+m.ver || 0); return; } }
+      if (!c.ok) return;
       if (m.t === 'auge') { c.eye = typeof m.id === 'string' ? m.id.slice(0, 40) : null; app.changed(); }
       else if (m.t === 'hello') { c.eye = typeof m.eye === 'string' ? m.eye.slice(0, 40) : null; flush(); base = current(); send(c, { t: 'full', doc: base, lv: app.level() }); root.RFZiel.catchUp(function (q) { if (aims(q.o.tok).indexOf(c) >= 0) send(c, Object.assign(q, { n: aims(q.o.tok).length })); }, conns.length); app.changed(); }
       else if (m.t === 'patch') {
@@ -104,7 +108,8 @@
       else if (m.t === 'view') { if (c.kopp) { lastView = m.v; conns.forEach(function (o) { if (o !== c && o.kopp) send(o, m); }); } }
       else if (m.t === 'img') app.image(m.id).then(function (d) { if (d) send(c, { t: 'imgData', id: m.id, data: d }); });
     } else {
-      if (m.t === 'full') { base = m.doc; app.adopt(base, m.lv); setState('verbunden'); wantImages(c); app.joined(); }
+      if (m.t === 'alt') app.outdated(+m.ver || 0, true);
+      else if (m.t === 'full') { base = m.doc; app.adopt(base, m.lv); setState('verbunden'); wantImages(c); app.joined(); }
       else if (m.t === 'patch' && base) { flush(); base = patch(base, m.ops); app.adopt(base); wantImages(c); }
       else if (m.t === 'fx') app.replay(m.e);
       else if (m.t === 'ziel') root.RFZiel.add(m.o, m.n);
@@ -116,7 +121,7 @@
     }
   }
   /* Geräte, auf denen eine Figur zielt: das eigene Gerät des Spielers, sonst alle */
-  function aims(tok) { var own = conns.filter(function (c) { return c.eye && c.eye === tok; }); return own.length ? own : conns.slice(); }
+  function aims(tok) { var ok = conns.filter(function (c) { return c.ok; }), own = ok.filter(function (c) { return c.eye && c.eye === tok; }); return own.length ? own : ok; }
   function wantImages(c) { app.missingImages().then(function (ids) { ids.forEach(function (id) { send(c, { t: 'img', id: id }); }); }); }
   function wire(c) {
     var drop = function () {
@@ -127,7 +132,7 @@
     };
     c.on('open', function () {
       if (conns.indexOf(c) < 0) conns.push(c);
-      if (role === 'guest') send(c, { t: 'hello', eye: app.eye() }); else { setState('verbunden'); app.changed(); }
+      if (role === 'guest') send(c, { t: 'hello', eye: app.eye(), ver: VER() }); else { setState('verbunden'); app.changed(); }
     });
     c.on('data', function (m) { onData(c, m); });
     c.on('close', drop); c.on('error', drop);
@@ -186,8 +191,8 @@
     lastCode: function () { return store(root.localStorage, 'kr-join') || ''; },
     tell: function (m) { if (role === 'guest') all(m); },
     aim: function (o) { var l = role === 'host' ? aims(o.tok) : []; l.forEach(function (c) { send(c, { t: 'ziel', o: o, n: l.length }); }); },
-    get eyes() { return conns.map(function (c) { return c.eye || ''; }); },
-    guestsTell: function (m, but) { if (role === 'host') conns.forEach(function (c) { if (c !== but) send(c, m); }); },
-    get role() { return role; }, get code() { return code; }, get state() { return state; }, get guests() { return conns.length; }
+    get eyes() { return conns.filter(function (c) { return c.ok; }).map(function (c) { return c.eye || ''; }); },
+    guestsTell: function (m, but) { if (role === 'host') conns.forEach(function (c) { if (c !== but && c.ok) send(c, m); }); },
+    get role() { return role; }, get code() { return code; }, get state() { return state; }, get guests() { return role === 'host' ? conns.filter(function (c) { return c.ok; }).length : conns.length; }
   };
 })(window);
