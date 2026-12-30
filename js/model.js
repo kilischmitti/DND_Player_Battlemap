@@ -188,7 +188,7 @@
       objects: s.objects.map(packObj), stash: (s.stash || []).map(function (o) { var q = packObj(o); q.lv = o.lv | 0; return q; }),
       tokens: s.tokens.map(function (t) { return JSON.parse(JSON.stringify(t)); }),
       fights: JSON.parse(JSON.stringify(s.fights || {})),
-      counters: { player: s.counters.player, enemy: s.counters.enemy, npc: s.counters.npc | 0 }, starts: s.starts.map(function (p) { return { x: p.x, y: p.y }; }), places: JSON.parse(JSON.stringify(s.places || [])), tracks: JSON.parse(JSON.stringify(s.tracks || [])), chalk: JSON.parse(JSON.stringify(s.chalk || [])), wund: !!s.wund, updated: s.updated, marks: JSON.parse(JSON.stringify(s.marks || [])), zones: JSON.parse(JSON.stringify(s.zones || [])), dark: !!s.dark, time: s.time || 'mittag', moon: s.moon || 'neu', weather: s.weather || 'klar', range: JSON.parse(JSON.stringify(s.range || {})), wxInt: JSON.parse(JSON.stringify(s.wxInt || {})), roof: s.roof ? Array.prototype.join.call(s.roof, '') : '',
+      counters: { player: s.counters.player, enemy: s.counters.enemy, npc: s.counters.npc | 0 }, starts: s.starts.map(function (p) { return { x: p.x, y: p.y }; }), places: JSON.parse(JSON.stringify(s.places || [])), tracks: JSON.parse(JSON.stringify(s.tracks || [])), chalk: JSON.parse(JSON.stringify(s.chalk || [])), wund: !!s.wund, hitBy: s.hitBy === 'sp' ? 'sp' : undefined, updated: s.updated, marks: JSON.parse(JSON.stringify(s.marks || [])), zones: JSON.parse(JSON.stringify(s.zones || [])), dark: !!s.dark, time: s.time || 'mittag', moon: s.moon || 'neu', weather: s.weather || 'klar', range: JSON.parse(JSON.stringify(s.range || {})), wxInt: JSON.parse(JSON.stringify(s.wxInt || {})), roof: s.roof ? Array.prototype.join.call(s.roof, '') : '',
       fog: packFog(s.fog),
       slowF: s.slowF, slowOff: s.slowOff.slice(), sight: JSON.parse(JSON.stringify(s.sight)),
       bg: s.bg ? { imgId: s.bg.imgId, w: s.bg.w, h: s.bg.h, x: s.bg.x, y: s.bg.y, s: s.bg.s, op: s.bg.op, on: s.bg.on !== false } : null
@@ -255,7 +255,7 @@
     s.time = timeDef(d.time)[0]; s.moon = d.moon === 'voll' ? 'voll' : 'neu'; s.weather = weatherDef(d.weather).key;
     s.range = d.range && typeof d.range === 'object' ? d.range : {};
     s.wxInt = {}; if (d.wxInt && typeof d.wxInt === 'object') WEATHER.forEach(function (w) { var v = +d.wxInt[w.key]; if (v > 0) s.wxInt[w.key] = clamp(v, 10, 100); });
-    s.places = cleanPlaces(d.places, cols, rows); s.tracks = cleanTracks(d.tracks, cols, rows); s.chalk = cleanChalk(d.chalk, cols, rows); s.wund = !!d.wund;
+    s.places = cleanPlaces(d.places, cols, rows); s.tracks = cleanTracks(d.tracks, cols, rows); s.chalk = cleanChalk(d.chalk, cols, rows); s.wund = !!d.wund; s.hitBy = d.hitBy === 'sp' ? 'sp' : undefined;
     s.roof = new Uint8Array(cols * rows);
     var rf = String(d.roof || ''); for (i = 0; i < s.roof.length; i++) { var rc = rf.charCodeAt(i) - 48; s.roof[i] = rc >= 1 && rc <= 4 ? rc : 0; }
     if (d.roof === undefined && d.dark) s.roof.fill(1); /* ältere dunkle Karte: alles Innenraum */

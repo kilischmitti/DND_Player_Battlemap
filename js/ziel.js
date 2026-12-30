@@ -19,10 +19,10 @@
   function ask(k, m, tok, who, reply, own) {
     var o = tok && clean(m, tok.id, who); if (!m || !m.id) return; if (o && own) o.own = own;
     if (!o || !root.RFOnline.guests || tok.dead) { reply({ t: 'erg', id: txt(m.id, 30), res: 'kein' }); return; }
-    Object.keys(open).forEach(function (id) { if (open[id].k === k) { delete open[id]; root.RFOnline.guestsTell({ t: 'zielWeg', id: id }); } }); /* ein Angriff je Handy */
+    Object.keys(open).forEach(function (id) { if (open[id].k === k) { delete open[id]; root.RFUrteil.dropOrder(id); root.RFOnline.guestsTell({ t: 'zielWeg', id: id }); } }); /* ein Angriff je Handy */
     open[o.id] = { k: k, reply: reply, o: o, dmg: m.dmg && +m.dmg.v > 0 ? { v: Math.round(num(m.dmg.v, 0, 999)), ty: txt(m.dmg.ty, 40) } : null, half: !!m.half }; root.RFOnline.aim(o); A.toast(o.who + ': ' + o.n + (o.roll !== null ? ', Wurf ' + o.roll : ''));
   }
-  function drop(k, id) { if (open[id] && open[id].k === k) { delete open[id]; root.RFOnline.guestsTell({ t: 'zielWeg', id: id }); } }
+  function drop(k, id) { if (open[id] && open[id].k === k) { delete open[id]; root.RFUrteil.dropOrder(id); root.RFOnline.guestsTell({ t: 'zielWeg', id: id }); } }
   function fromGuest(m, c) {
     var q = open[m.id]; if (!q) return;
     if (m.t === 'zielNimmt') { q.by = c; root.RFOnline.guestsTell({ t: 'zielWeg', id: m.id }, c); return; }

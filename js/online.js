@@ -97,6 +97,7 @@
         base = patch(base, m.ops); app.adopt(base);
         all({ t: 'patch', ops: m.ops }); /* an alle zurück: so gilt überall die Reihenfolge des Spielleiters */
       } else if (m.t === 'fx') { app.replay(m.e); conns.forEach(function (o) { if (o !== c) send(o, m); }); }
+      else if (m.t === 'urteil') root.RFUrteil.ask(c, m); else if (m.t === 'urteilWeg') root.RFUrteil.withdraw(c, m.id);
       else if (m.t === 'zielNimmt' || m.t === 'zielEnde') root.RFZiel.fromGuest(m, c);
       /* Gekoppelte Ansichten der Spielergeräte: der Spielleiter reicht sie nur weiter, seine eigene Ansicht bleibt */
       else if (m.t === 'kopp') {
@@ -114,6 +115,7 @@
       else if (m.t === 'patch' && base) { flush(); base = patch(base, m.ops); app.adopt(base); wantImages(c); }
       else if (m.t === 'fx') app.replay(m.e);
       else if (m.t === 'ziel') root.RFZiel.add(m.o, m.n);
+      else if (m.t === 'urteilAb') root.RFUrteil.got(m);
       else if (m.t === 'zielWeg') root.RFZiel.gone(m.id);
       else if (m.t === 'view') app.view(m.v);
       else if (m.t === 'kopp') app.coupled(m.v);
@@ -128,8 +130,8 @@
     var drop = function () {
       var i = conns.indexOf(c); if (i < 0) return;
       conns.splice(i, 1);
-      if (role === 'host') { setState(conns.length ? 'verbunden' : 'wartet'); root.RFZiel.guestsChanged(conns.length); app.changed(); }
-      else if (role === 'guest') { root.RFZiel.reset(); base = null; setState('getrennt'); again(); }
+      if (role === 'host') { setState(conns.length ? 'verbunden' : 'wartet'); root.RFUrteil.withdraw(c); root.RFZiel.guestsChanged(conns.length); app.changed(); }
+      else if (role === 'guest') { root.RFUrteil.cut(); root.RFZiel.reset(); base = null; setState('getrennt'); again(); }
     };
     c.on('open', function () {
       if (conns.indexOf(c) < 0) conns.push(c);

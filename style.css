@@ -460,3 +460,6 @@ input.num { width: 56px; text-align: center; padding: 0 4px; min-height: 40px; f
 .condpick { justify-content: flex-start; max-width: 320px; } .condpick span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .paper { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; } .pfs { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; margin-top: 6px; } .pfs.off { display: none; } .pf { display: flex; flex-direction: column; gap: 3px; } .pf input { width: 100%; min-width: 0; }
 @media (min-width: 900px) { .panel-open:not(.pres) #heroHints { left: calc((100% - 432px) / 2); max-width: calc(100% - 470px); top: 98px; } }
+.urteile { display: contents; } .hhint.urteil { border-color: #8fd8f2; } .hhint.urteil > span { flex: 1 1 100%; } .uline { display: block; font-size: 17px; opacity: .95; margin-top: 2px; } .judge { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; } .judge .field { flex: 1 1 180px; }
+.mode-combat #heroHints { top: 98px; }
+.judge .field { flex: 1 1 100%; } .judge .btn { flex: 1 1 140px; justify-content: center; }

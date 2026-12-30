@@ -255,6 +255,12 @@ Knopf **Markieren** (Spielleiter: Nadel-Symbol oben rechts):
 - **Kreide:** frei auf die Karte malen, fünf Farben. Alle sehen die Striche, sie bleiben gespeichert. Mit zwei Fingern lässt sich die Karte weiter schieben.
 - **Wischen:** über Striche fahren entfernt sie; der Spielleiter kann alles auf einmal wegwischen. Spieler sehen Kreide nur dort, wo ihr Nebel aufgedeckt ist.
 
+## Treffer entscheidet der Spielleiter
+
+Greift ein Spieler auf seinem Gerät an, meldet er nur Ziel und Wurf. Beim Spielleiter erscheint „Spieler 1 → Goblin, Wurf 17 gegen RK 15“ mit **Treffer** und **Verfehlt**; ist die RK bekannt, ist der passende Knopf hervorgehoben (halbe und Dreivierteldeckung eingerechnet). Bei Rettungswürfen heißt es „geschafft“ oder „misslungen“. Kommt der Angriff vom Handy, ist der Wurf schon dabei. Natürliche 1, natürliche 20 und Zauber ohne Wurf entscheiden sich selbst. Bei Flächen trägt der Spielleiter den Schaden je Figur ein und markiert Besiegte. Die RK sehen Spieler nie.
+
+Umstellen auf „Spieler“ unter **Online** oder in den Einstellungen der Karte; das gilt für alle Karten auf diesem Gerät.
+
 ## Spieler mit Papierbogen
 
 Startet ein Kampf mit Spielern ohne verbundenes Handy, öffnet sich **Spieler mit Papierbogen**. Alle ohne Handy sind vorausgewählt; der Spielleiter trägt gewürfelte Initiative (leer = die App würfelt), Bonus, TP und RK ein. Die Werte bleiben für den nächsten Kampf gespeichert. Danach funktionieren Lebensbalken, Kampfliste und Schadensmeldungen wie bei Gegnern. Bei 0 TP wird die Figur bewusstlos statt tot; bleibt mindestens das TP-Maximum als Schaden übrig, ist sie sofort tot. Ändern geht im Figurenmenü über **Papierbogen**. Verbindet sich später doch ein Handy, gelten dessen Werte.

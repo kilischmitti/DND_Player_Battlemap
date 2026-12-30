@@ -1,7 +1,7 @@
 /* Version und Mitwirkende. Bei jeder Veröffentlichung hier UND in sw.js (CACHE) dieselbe Nummer eintragen. */
 window.KR_INFO = {
-  version: 76,
-  date: '30.12.2026',
+  version: 77,
+  date: '31.12.2026',
   credits: [
     { name: 'kilischmitti', role: 'Schöpfer und Kriegsherr', note: 'Idee, Leitung, Entscheidungen' },
     { name: 'Claude', role: 'Arkaner Baumeister', note: 'KI von Anthropic: Code und Zeichnungen' },
