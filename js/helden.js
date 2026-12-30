@@ -14,11 +14,12 @@
       ac: opt(d.ac, 0, 99), pw: opt(d.pw, 0, 99), init: opt(d.init, -20, 99), ini: opt(d.ini, -30, 99), spd: txt(d.spd, 20), dark: txt(d.dark, 20), dc: opt(d.dc, 0, 99), conc: txt(d.conc, 60), ex: num(d.ex, 0, 6), insp: !!d.insp, obs: !!d.obs, sv: {}, co: [], sl: [] };
     AB.forEach(function (a) { if (d.sv && d.sv[a[0]] !== undefined) o.sv[a[0]] = num(d.sv[a[0]], -20, 40); });
     if (Array.isArray(d.co)) o.co = d.co.slice(0, 20).map(function (c) { return txt(c, 24); }).filter(Boolean);
+    o.be = Array.isArray(d.be) ? d.be.slice(0, 6).map(function (b) { var m = num(b && b.max, 1, 999); return { n: txt(b && b.n, 40), hp: num(b && b.hp, 0, m), max: m, ac: num(b && b.ac, 0, 99), kd: txt(b && b.kd, 40) }; }).filter(function (b) { return b.n; }) : [];
     if (Array.isArray(d.sl)) o.sl = d.sl.slice(0, 9).map(function (q) { return [num(q && q[0], 1, 9), num(q && q[1], 0, 99), num(q && q[2], 0, 99)]; });
     return o;
   }
   function store() { clearTimeout(saveT); saveT = setTimeout(function () { try { root.localStorage.setItem('kr-helden', JSON.stringify(list)); } catch (e) { /* egal */ } }, 400); }
-  function restore() { try { var l = JSON.parse(root.localStorage.getItem('kr-helden') || '{}'); Object.keys(l).slice(0, 12).forEach(function (k) { var q = l[k]; if (q && Date.now() - q.at < KEEP) list[k] = { fig: q.fig && { id: txt(q.fig.id, 40), name: txt(q.fig.name, 40) }, at: +q.at, d: clean(q.d), took: Array.isArray(q.took) ? q.took.map(String) : [], skip: {}, tid: txt(q.tid, 40), ph: opt(q.ph, -30, 99), hv: opt(q.hv, -30, 99), im: opt(q.im, -20, 99), want: q.want === undefined ? undefined : opt(q.want, -30, 99), mc: Array.isArray(q.mc) ? q.mc.map(String) : [], wc: q.wc && typeof q.wc === 'object' ? q.wc : {} }; }); } catch (e) { /* nichts gemerkt */ } }
+  function restore() { try { var l = JSON.parse(root.localStorage.getItem('kr-helden') || '{}'); Object.keys(l).slice(0, 12).forEach(function (k) { var q = l[k]; if (q && Date.now() - q.at < KEEP) list[k] = { fig: q.fig && { id: txt(q.fig.id, 40), name: txt(q.fig.name, 40) }, at: +q.at, d: clean(q.d), took: Array.isArray(q.took) ? q.took.map(String) : [], skip: {}, tid: txt(q.tid, 40), ph: opt(q.ph, -30, 99), hv: opt(q.hv, -30, 99), im: opt(q.im, -20, 99), want: q.want === undefined ? undefined : opt(q.want, -30, 99), mc: Array.isArray(q.mc) ? q.mc.map(String) : [], wc: q.wc && typeof q.wc === 'object' ? q.wc : {}, mx: opt(q.mx, 0, 6), wx: Array.isArray(q.wx) ? [num(q.wx[0], 0, 6), 0, 0] : null }; }); } catch (e) { /* nichts gemerkt */ } }
   /* Figur: erst über die Kennung, auf einer anderen Karte über den Namen */
   function tokenOf(e) { var s = A.scene(); if (!s || !e.fig) return null; var p = s.tokens.filter(function (t) { return t.kind === 'player'; }); return p.filter(function (t) { return t.id === e.fig.id; })[0] || p.filter(function (t) { return t.name === e.fig.name; })[0] || null; }
   /* Figur eines Begleiters über den Namen: genau gleich oder als ganzes Wort im Figurennamen (Fred, Freddy zählt nicht) */
@@ -39,7 +40,7 @@
   }
   function got(k, m) {
     var old = list[k], d = clean(m.d), fig = m.fig && typeof m.fig === 'object' ? { id: txt(m.fig.id, 40), name: txt(m.fig.name, 40) } : null; if (!old && Object.keys(list).length >= 12) return;
-    var e = list[k] = { fig: fig, d: d, at: Date.now(), took: old ? old.took : [], skip: old ? old.skip : {}, tid: old ? old.tid : '', ph: old ? old.ph : null, hv: old ? old.hv : null, im: old ? old.im : null, want: old ? old.want : undefined, sent: old ? old.sent : 0, mc: old ? old.mc || [] : [], wc: old ? old.wc || {} : {} }, t = tokenOf(e);
+    var e = list[k] = { fig: fig, d: d, at: Date.now(), took: old ? old.took : [], skip: old ? old.skip : {}, tid: old ? old.tid : '', ph: old ? old.ph : null, hv: old ? old.hv : null, im: old ? old.im : null, want: old ? old.want : undefined, sent: old ? old.sent : 0, mc: old ? old.mc || [] : [], wc: old ? old.wc || {} : {}, pet: old ? old.pet : {}, mx: old ? old.mx : null, wx: old ? old.wx : null }, t = tokenOf(e);
     if (m.pick && t) Object.keys(list).forEach(function (o) { if (o !== k) { var q = tokenOf(list[o]); if (q && q.id === t.id) list[o].fig = null; } }); /* neu gewählt: Figur wechselt zu diesem Handy */
     if (!t && old && old.fig && !fig) e.took = [];
     sync(k);
@@ -50,23 +51,58 @@
   /* Initiative in beide Richtungen: Es gilt, wer zuletzt geändert hat. ph = letzter Stand vom Handy, hv = letzter gemeldeter Stand der Karte */
   function sync(k) {
     var e = list[k], t = e && tokenOf(e), v = e && e.d.ini; if (!t || of(t).k !== k || e.d.obs) return;
+    if (t.hpm) { delete t.hpm; delete t.hp; delete t.ac; delete t.bogen; A.petChanged(); } /* vorher Papierbogen: Ab jetzt gilt das Handy */
     if (e.d.init !== null && e.im !== e.d.init) { e.im = e.d.init; A.initMod(t, e.im); } /* würfelt die Karte, dann mit dem Bonus vom Handy */
     /* neu verbunden: Der Wert der Karte geht vor, sonst gilt der vom Handy */
-    if (e.tid !== t.id) { e.tid = t.id; e.mc = []; e.wc = {}; e.want = undefined; e.ph = t.init === null ? null : v; e.hv = null; }
+    if (e.tid !== t.id) { e.tid = t.id; e.mc = []; e.wc = {}; e.mx = null; e.wx = null; e.want = undefined; e.ph = t.init === null ? null : v; e.hv = null; }
     if (e.want !== undefined && v === e.want) { e.ph = v; e.want = undefined; store(); } /* Handy hat den Wert der Karte bestätigt */
     if (v !== e.ph) { e.ph = v; e.want = undefined; if (v !== t.init && (v !== null || !A.fighting(t))) { A.init(t, v); if (v !== null) A.toast(e.d.n + ': Initiative ' + v); } e.hv = t.init; store(); }
     if (t.init !== e.hv) { e.hv = t.init; e.want = t.init === e.ph ? undefined : t.init; e.sent = 0; store(); }
     /* so lange wiederholen, bis die Bestätigung da ist: Die Verbindung kann genau jetzt abgerissen sein */
     if (e.want !== undefined && conns[k] && Date.now() - (e.sent || 0) > 2000) { e.sent = Date.now(); send(conns[k], { t: 'ini', v: e.want }); }
-    syncCo(k, e, t);
+    syncCo(k, e, t); syncPets(k, e, t);
   }
+  /* ---------- Begleiter ----------
+     Das Handy schickt Namen und TP. Die Figur wird am Namen erkannt; TP gelten in beide Richtungen, wer zuletzt ändert, zählt.
+     e.pet[Name] = { tid, ph: letzter Stand vom Handy, mh: letzter Stand der Karte, want: noch nicht bestätigt } */
+  function petTok(t, n) {
+    var s = A.scene(), q = n.trim().toLowerCase(), l = s.tokens.filter(function (x) { return x.id !== t.id && x.kind !== 'enemy' && !of(x); });
+    l = l.filter(function (x) { return x.name.trim().toLowerCase() === q; }).concat(l.filter(function (x) { return (' ' + x.name.toLowerCase().replace(/[^a-z0-9äöüß]+/g, ' ') + ' ').indexOf(' ' + q + ' ') >= 0; }));
+    return l.filter(function (x) { return x.fol && x.fol.id === t.id; })[0] || l[0] || null;
+  }
+  function syncPets(k, e, t) {
+    var s = A.scene(), P = e.pet = e.pet || {}, B = root.RFBegleiter, st = [], ch = false;
+    e.d.be.forEach(function (b) {
+      var q = petTok(t, b.n); if (!q) { st.push([b.n, '']); return; } if (!q.fol) { B.link(q, t); A.toast(q.name + ' begleitet ' + t.name); } if (q.fol.id !== t.id) { st.push([b.n, '']); return; }
+      var p = P[b.n]; if (!p || p.tid !== q.id) p = P[b.n] = { tid: q.id, ph: null, mh: q.hp };
+      if (q.hpm !== b.max || q.ac !== b.ac) { q.hpm = b.max; q.ac = b.ac; if (q.hp === undefined) q.hp = b.hp; ch = true; }
+      if (b.hp !== p.ph) {
+        p.ph = b.hp; if (p.want === undefined || p.want !== b.hp) { var df = b.hp - q.hp; q.hp = b.hp; if (df) { A.flash(q, df); ch = true; } if (b.hp === 0 && !q.dead) A.setDead(q, true); else if (b.hp > 0 && q.dead) A.setDead(q, false); }
+        delete p.want; p.mh = q.hp;
+      } else if (q.hp !== p.mh) { p.mh = q.hp; if (q.hp === p.ph) delete p.want; else p.want = q.hp; p.at = 0; p.n = 0; }
+      if (p.want !== undefined && conns[k] && Date.now() - (p.at || 0) > 2000) { if (p.n >= 5) delete p.want; else { p.n = (p.n | 0) + 1; p.at = Date.now(); send(conns[k], { t: 'begl', n: b.n, hp: p.want }); } }
+      st.push([b.n, q.dead ? 'tot' : B.state(s, q)]);
+    });
+    if (ch) { store(); A.petChanged(); } var sig = JSON.stringify(st); if (conns[k] && conns[k].petSig !== sig) { conns[k].petSig = sig; send(conns[k], { t: 'begs', l: st }); }
+  }
+  function petSay(o, text) { var q = o && of(o); if (q && conns[q.k]) send(conns[q.k], { t: 'begt', s: text }); }
   /* Zustände, die der Spielleiter auf der Karte setzt oder entfernt, gehen aufs Handy. Umgekehrt meldet das Handy nur, der Spielleiter entscheidet (hints).
      mc = zuletzt gesehener Stand der Karte, wc = noch nicht bestätigt: Name -> [an, Versuche, zuletzt gesendet] */
-  function onPhone(d, n) { return n === 'Erschöpft' ? d.ex > 0 : d.co.indexOf(n) >= 0; }
+  var EXH = 'Erschöpft'; /* hat Stufen und läuft deshalb getrennt: mx = zuletzt gesehene Stufe der Karte, wx = [Stufe, Versuche, zuletzt gesendet] */
+  function onPhone(d, n) { return n === EXH ? d.ex > 0 : d.co.indexOf(n) >= 0; }
   /* Vom Handy übernommen: gilt nicht als Vorgabe des Spielleiters, sonst käme ein gleich darauf entfernter Zustand zurück aufs Handy */
-  function known(e, n, on) { e.mc = e.mc.filter(function (x) { return x !== n; }); if (on) e.mc.push(n); }
+  function known(e, n, on) { if (n === EXH) { e.mx = on ? e.d.ex : 0; e.wx = null; } e.mc = e.mc.filter(function (x) { return x !== n; }); if (on) e.mc.push(n); }
   function syncCo(k, e, t) {
-    var now = t.conds.map(function (c) { return c.k; }), T = Date.now(), ch = false, add = [], weg = [];
+    var T = Date.now(), ch = false, add = [], weg = [], lv = A.ex(t), msg = { t: 'zust' }, now = t.conds.map(function (c) { return c.k; });
+    /* Erste Verbindung: Hat das Handy schon eine Stufe, wird sie nicht überschrieben, der Spielleiter bekommt den Hinweis */
+    if (e.mx === null || e.mx === undefined) { e.mx = e.d.ex ? lv : 0; ch = true; }
+    if (lv !== e.mx) { e.mx = lv; e.wx = lv === e.d.ex ? null : [lv, 0, 0]; if (!lv) e.took = e.took.filter(function (x) { return x !== EXH; }); ch = true; }
+    if (e.wx) {
+      if (e.d.ex === e.wx[0]) { e.wx = null; ch = true; }
+      else if (conns[k] && T - e.wx[2] >= 2000) { if (e.wx[1] >= 4) { e.wx = null; ch = true; } else { e.wx[1]++; e.wx[2] = T; msg.ex = e.wx[0]; (e.wx[0] ? add : weg).push(EXH); /* für ältere Heldenschmiede */ } }
+    }
+    if (lv && lv === e.d.ex && e.took.indexOf(EXH) < 0) { e.took.push(EXH); ch = true; }
+    now = now.filter(function (n) { return n !== EXH; }); e.mc = e.mc.filter(function (n) { return n !== EXH; }); delete e.wc[EXH];
     now.forEach(function (n) { if (e.mc.indexOf(n) < 0) { ch = true; if (onPhone(e.d, n)) delete e.wc[n]; else e.wc[n] = [1, 0, 0]; } });
     e.mc.forEach(function (n) { if (now.indexOf(n) < 0) { ch = true; if (onPhone(e.d, n)) e.wc[n] = [0, 0, 0]; else delete e.wc[n]; e.took = e.took.filter(function (x) { return x !== n; }); } });
     e.mc = now;
@@ -76,7 +112,7 @@
       if (!conns[k] || T - w[2] < 2000) return; if (w[1] >= 4) { delete e.wc[n]; ch = true; return; } /* eigener Text, den das Handy nicht kennt */
       w[1]++; w[2] = T; (on ? add : weg).push(n);
     });
-    if (add.length || weg.length) send(conns[k], { t: 'zust', add: add, weg: weg });
+    if (add.length || weg.length) { msg.add = add; msg.weg = weg; send(conns[k], msg); }
     if (ch) store();
   }
   function wire(c) {
@@ -86,6 +122,7 @@
       if (m.t === 'held') { var id = txt(m.dev, 40); if (!/^[a-z0-9]{6,40}$/.test(id)) return; var neu = k !== id; if (neu) { if (list[id]) list[id].sent = 0; if (conns[id] && conns[id] !== c) { var o = conns[id]; conns[id] = null; o.close(); } k = id; conns[k] = c; } got(k, m); tell(neu); /* neue Verbindung braucht die Liste immer */ }
       else if (m.t === 'ping' && k && list[k]) { var was = online(k); list[k].at = Date.now(); send(c, { t: 'pong' }); if (!was) A.changed(); }
       else if (m.t === 'ang' && k && list[k]) { var at = tokenOf(list[k]); var mine = at && of(at).k === k ? at : null, bg = mine && m.bg ? helper(String(m.bg), mine) : null, back = function (q) { if (conns[k]) send(conns[k], q); }; if (mine && m.bg && !bg) back({ t: 'erg', id: String(m.id || '').slice(0, 30), res: 'kein', why: 'figur' }); else root.RFZiel.ask(k, m, bg || mine, bg ? bg.name : list[k].d.n, back, mine && mine.id); }
+      else if (m.t === 'beg' && k && list[k]) { var po = tokenOf(list[k]), pq = po && of(po).k === k && petTok(po, txt(m.n, 40)); if (pq && pq.fol && pq.fol.id === po.id) { root.RFBegleiter.order(pq, !!m.stay); sync(k); } }
       else if (m.t === 'scha' && k) root.RFZiel.damage(k, { id: txt(m.id, 30), v: num(m.v, 0, 999), ty: txt(m.ty, 40), n: txt(m.n, 50) });
       else if (m.t === 'angWeg' && k) root.RFZiel.drop(k, txt(m.id, 30));
       else if (m.t === 'weg' && k) { delete list[k]; delete conns[k]; k = null; store(); tell(true); A.changed(); if (dlg) dlg(); }
@@ -101,10 +138,11 @@
     var out = []; if (!host()) return out;
     Object.keys(list).forEach(function (k) {
       var e = list[k], t = tokenOf(e), d = e.d; if (!t || of(t).k !== k || d.obs) return;
+      d.be.forEach(function (b) { if (!e.skip['be:' + b.n] && !petTok(t, b.n)) out.push({ k: k, id: 'be:' + b.n, text: 'Begleiter ' + b.n + ' (' + d.n + ') steht noch nicht auf der Karte.', act: 'Daneben stellen', run: function () { A.addPet(t, b); } }); });
       if (d.hp === 0 && !t.dead && !e.skip.down) out.push({ k: k, id: 'down', tone: 'bad', text: d.n + (d.ds[1] >= 3 ? ' ist tot (3 Fehlschläge).' : ' ist bei 0 TP.'), act2: 'Tot', run2: function () { A.setDead(t, true); }, act: d.ds[1] >= 3 || A.has(t, 'Bewusstlos') ? null : 'Bewusstlos zeigen', run: function () { A.cond(t, 'Bewusstlos', true); known(e, 'Bewusstlos', d.co.indexOf('Bewusstlos') >= 0); if (e.took.indexOf('Bewusstlos') < 0) e.took.push('Bewusstlos'); e.skip.down = 1; } });
       if (d.hp > 0 && t.dead && !e.skip.up) out.push({ k: k, id: 'up', tone: 'good', text: d.n + ' hat wieder ' + d.hp + ' TP.', act: 'Aufstehen lassen', run: function () { A.setDead(t, false); } });
-      if (t.dead || e.skip.cond || (d.hp === 0 && !e.skip.down)) return; var w = wanted(d), add = w.filter(function (c) { return !A.has(t, c) && !(e.wc && e.wc[c]); }), end = e.took.filter(function (c) { return w.indexOf(c) < 0 && A.has(t, c) && !(e.wc && e.wc[c]) && !(c === 'Bewusstlos' && d.hp === 0); });
-      if (add.length) out.push({ k: k, id: 'cond', text: d.n + ' ist ' + add.join(', ') + '.', act: 'Auf der Karte zeigen', run: function () { add.forEach(function (c) { A.cond(t, c, true); known(e, c, true); if (e.took.indexOf(c) < 0) e.took.push(c); }); store(); } });
+      if (t.dead || e.skip.cond || (d.hp === 0 && !e.skip.down)) return; var w = wanted(d), busy = function (c) { return c === EXH ? !!e.wx : !!(e.wc && e.wc[c]); }, name = function (c) { return c === EXH && d.ex ? EXH + ' (Stufe ' + d.ex + ')' : c; }, add = w.filter(function (c) { return (!A.has(t, c) || (c === EXH && A.ex(t) !== d.ex)) && !busy(c); }), end = e.took.filter(function (c) { return w.indexOf(c) < 0 && A.has(t, c) && !busy(c) && !(c === 'Bewusstlos' && d.hp === 0); });
+      if (add.length) out.push({ k: k, id: 'cond', text: d.n + ' ist ' + add.map(name).join(', ') + '.', act: 'Auf der Karte zeigen', run: function () { add.forEach(function (c) { A.cond(t, c, true, c === EXH ? e.d.ex : 0); known(e, c, true); if (e.took.indexOf(c) < 0) e.took.push(c); }); store(); } });
       if (end.length) out.push({ k: k, id: 'cond', text: d.n + ' ist nicht mehr ' + end.join(', ') + '.', act: 'Von der Karte nehmen', run: function () { end.forEach(function (c) { A.cond(t, c, false); known(e, c, false); }); e.took = e.took.filter(function (c) { return end.indexOf(c) < 0; }); store(); } });
     });
     return out;
@@ -130,6 +168,8 @@
     return h('button', { type: 'button', class: 'hpchip t-' + tone(d) + (on ? '' : ' off'), 'data-hp': t.id, 'aria-label': d.n + ': ' + d.hp + ' von ' + d.max + ' Trefferpunkten' + (on ? '' : ', Stand ' + ago(q.e.at)) + ', Einzelheiten zeigen', onclick: function () { details(t.id); } },
       h('span', { class: 'hpbar' }, h('i', { style: 'width:' + Math.min(100, d.hp / d.max * 100) + '%' })), h('b', null, d.hp + (d.tmp ? '+' + d.tmp : '')), on ? null : h('small', null, ago(q.e.at).replace('gerade eben', 'getrennt')));
   }
+  /* TP für die Reihenfolge: { hp, max, tmp, tone, on } */
+  function life(t) { var q = of(t); return q ? { hp: q.e.d.hp, max: q.e.d.max, tmp: q.e.d.tmp, tone: tone(q.e.d), on: online(q.k), ago: ago(q.e.at) } : null; }
   /* Schmaler Balken links im eigenen Feld, darüber die Zahl: So bleiben Nachbarfiguren frei. x/y = Mitte des Feldes in Bildpunkten, w = Breite */
   function bar(g, t, x, y, w) {
     var q = of(t); if (q) paint(g, q.e.d, online(q.k), x, y, w); }
@@ -172,5 +212,5 @@
     A = a; restore(); var was = '';
     setInterval(function () { if (!host() || !A.scene()) return; tell(); Object.keys(list).forEach(sync); var s = Object.keys(list).map(function (k) { return k + online(k) + ago(list[k].at); }).join(); if (s !== was) { was = s; A.changed(); if (dlg) dlg(); } }, 1000);
   }
-  root.RFHelden = { init: init, wire: wire, of: of, chip: chip, bar: bar, paint: paint, reply: function (k, m) { if (conns[k]) send(conns[k], m); }, details: details, section: section, renderHints: renderHints, hints: hints, urgent: urgent, get count() { return Object.keys(conns).length; }, get list() { return list; } };
+  root.RFHelden = { petSay: petSay, life: life,  init: init, wire: wire, of: of, chip: chip, bar: bar, paint: paint, reply: function (k, m) { if (conns[k]) send(conns[k], m); }, details: details, section: section, renderHints: renderHints, hints: hints, urgent: urgent, get count() { return Object.keys(conns).length; }, get list() { return list; } };
 })(window);

@@ -20,12 +20,13 @@
       d.nlv = d.levels.length; d.levels = lv;
     }
     var by = {}; d.order = d.tokens.map(function (t) { by[t.id] = t; return t.id; }); d.tokens = by;
+    var ch = {}; (d.chalk || []).forEach(function (t) { ch[t.id] = t; }); d.chalk = ch; /* einzeln, damit gleichzeitiges Malen auf zwei Geräten nichts überschreibt */
     return d;
   }
   function unflatten(f, lv) {
     var d = copy(f), seen = {};
     d.tokens = (d.order || []).concat(Object.keys(d.tokens)).filter(function (id) { if (seen[id] || !d.tokens[id]) return false; seen[id] = 1; return true; }).map(function (id) { return f.tokens[id]; }).map(copy);
-    delete d.order;
+    delete d.order; d.chalk = isObj(d.chalk) ? Object.keys(d.chalk).map(function (k) { return d.chalk[k]; }) : d.chalk || [];
     if (d.levels) {
       var list = [], i;
       for (i = 0; i < d.nlv; i++) list.push(d.levels[i]);

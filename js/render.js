@@ -540,6 +540,14 @@
     g.restore();
     if (isSel) { g.save(); g.translate(cx, cy); g.strokeStyle = SPARK; g.lineWidth = 3.5; g.setLineDash([9, 7]); g.lineDashOffset = -st.time / 60; g.beginPath(); g.arc(0, 0, rad + 9, 0, 7); g.stroke(); g.restore(); }
     if (t.conc && lay < .5) { g.save(); g.translate(cx + rad * .72, cy - rad * .72); g.fillStyle = '#7a4ac0'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 11, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.font = '700 13px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('K', 0, 1); g.restore(); }
+    var boss = lay < .5 && root.RFBegleiter && st.scene && root.RFBegleiter.owner(st.scene, t);
+    if (boss) { /* Begleiter: Pfote in der Farbe seines Spielers, Pause = bleibt hier, ! = kommt nicht hinterher */
+      g.save(); g.translate(cx + rad * .8, cy + rad * .62); g.fillStyle = t.fol.lost ? '#c43b3b' : boss.color; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 11, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#fff';
+      if (t.fol.lost) { g.font = '800 16px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('!', 0, 1); }
+      else if (t.fol.stay) { g.fillRect(-4.5, -5, 3, 10); g.fillRect(1.5, -5, 3, 10); }
+      else [[0, 2.6, 3.6], [-5, -1, 1.7], [-1.9, -4.4, 1.7], [1.9, -4.4, 1.7], [5, -1, 1.7]].forEach(function (p) { g.beginPath(); g.arc(p[0], p[1], p[2], 0, 7); g.fill(); });
+      g.restore();
+    }
     if (t.conds.length && lay < .5) { /* Zustands-Marken */
       var n = Math.min(t.conds.length, 4), w = 20, gap = 3, tot = n * w + (n - 1) * gap, bx = cx - tot / 2, by = cy + rad * 1.2 + 2;
       g.save(); g.font = '700 12px "Avenir Next Condensed","Arial Narrow",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -547,7 +555,7 @@
         var c = t.conds[i], ex = c.r === 0;
         g.fillStyle = ex ? '#e2756b' : '#3a2b5c'; g.strokeStyle = '#f0e6c8'; g.lineWidth = 1.5;
         g.beginPath(); g.roundRect ? g.roundRect(bx + i * (w + gap), by, w, 16, 5) : g.rect(bx + i * (w + gap), by, w, 16); g.fill(); g.stroke();
-        g.fillStyle = '#fff'; g.fillText(c.k.slice(0, 2), bx + i * (w + gap) + w / 2, by + 8.5);
+        g.fillStyle = '#fff'; g.fillText(c.k === M.EXH ? 'E' + (c.s || 1) : c.k.slice(0, 2), bx + i * (w + gap) + w / 2, by + 8.5);
       }
       if (t.conds.length > 4) { g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText('+' + (t.conds.length - 4), bx + tot + 3, by + 8.5); }
       g.restore();
@@ -772,6 +780,27 @@
     g.save(); g.beginPath(); g.rect(0, 0, s.cols * C, s.rows * C); g.clip(); g.globalAlpha = alpha;
     g.drawImage(k, -C, -C, (s.cols + 2) * C, (s.rows + 2) * C); g.restore();
   }
+  /* Nur Spielleiter: Umrisse dessen, was die Spieler sehen (gold) und was sie von früher kennen (blau gestrichelt) */
+  var seenCache = {};
+  function outline(F, cols, rows, inA, inB) {
+    var p = new Path2D(), x, y, a, b, on, from;
+    function v(x, y) { return x < 0 || y < 0 || x >= cols || y >= rows ? 0 : F[y * cols + x]; }
+    function edge(q, r) { return (inA(q) && inB(r)) || (inA(r) && inB(q)); }
+    for (y = 0; y <= rows; y++) for (on = false, x = 0; x <= cols; x++) { a = x < cols && edge(v(x, y - 1), v(x, y)); if (a && !on) { on = true; from = x; } else if (!a && on) { on = false; p.moveTo(from * C, y * C); p.lineTo(x * C, y * C); } }
+    for (x = 0; x <= cols; x++) for (on = false, y = 0; y <= rows; y++) { b = y < rows && edge(v(x - 1, y), v(x, y)); if (b && !on) { on = true; from = y; } else if (!b && on) { on = false; p.moveTo(x * C, from * C); p.lineTo(x * C, y * C); } }
+    return p;
+  }
+  function drawSeen(g, s, z) {
+    var F = M.fogArr(s), c = seenCache[s.id];
+    if (!c || c.v !== s.fog.v || c.F !== F) {
+      var now = function (q) { return q === 1 || q === 2; }, old = function (q) { return q > 2; }, none = function (q) { return q === 0; };
+      c = seenCache[s.id] = { v: s.fog.v, F: F, now: outline(F, s.cols, s.rows, now, function (q) { return !now(q); }), old: outline(F, s.cols, s.rows, old, none) };
+    }
+    var px = 1 / z; g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+    g.strokeStyle = 'rgba(12,16,28,.55)'; g.lineWidth = 4.5 * px; g.stroke(c.now);
+    g.strokeStyle = 'rgba(150,200,255,.75)'; g.lineWidth = 1.8 * px; g.setLineDash([7 * px, 6 * px]); g.stroke(c.old); g.setLineDash([]);
+    g.strokeStyle = 'rgba(255,214,120,.95)'; g.lineWidth = 2.2 * px; g.stroke(c.now); g.restore();
+  }
   function drawFog(g, s, alpha) {
     g.save(); g.beginPath(); g.rect(0, 0, s.cols * C, s.rows * C); g.clip(); g.globalAlpha = alpha;
     g.drawImage(fogCanvas(s), -C, -C, (s.cols + 2) * C, (s.rows + 2) * C); g.restore();
@@ -895,10 +924,18 @@
       var tw = g.measureText(lab).width + C * .2; bx = Math.max(tw / 2, Math.min(s.cols * C - tw / 2, bx));
       g.fillStyle = 'rgba(28,20,9,.85)'; g.fillRect(bx - tw / 2, by - C * .16, tw, C * .32); g.fillStyle = '#f2e4c0'; g.fillText(lab, bx, by + 1); g.restore();
     });
-    /* Ziel der Teleportfelder, nur für den Spielleiter */
+    /* Zielpunkt der Teleportfelder mit gestrichelter Verbindung, nur für den Spielleiter; auch Ziele, die von anderen Ebenen hierher führen */
+    if (!st.playerView) M.portals(s).forEach(function (p) {
+      if (p.to !== (s.lv | 0)) return; var o = p.o, x = (o.tx + .5) * C, y = (o.ty + .5) * C, same = p.lv === (s.lv | 0), lb = (o.n || 'Ziel') + (same ? '' : ' (von ' + s.levels[p.lv].name + ')');
+      g.save(); g.lineCap = 'round';
+      if (same) { var ax = (o.x + .5) * C, ay = (o.y + .5) * C, d = Math.hypot(x - ax, y - ay); if (d > C) { [['rgba(20,16,30,.55)', 6], ['#c79bff', 3]].forEach(function (q) { g.strokeStyle = q[0]; g.lineWidth = q[1]; g.setLineDash([C * .2, C * .16]); g.beginPath(); g.moveTo(ax + (x - ax) / d * C * .5, ay + (y - ay) / d * C * .5); g.lineTo(x - (x - ax) / d * C * .42, y - (y - ay) / d * C * .42); g.stroke(); }); g.setLineDash([]); } }
+      g.fillStyle = 'rgba(150,90,230,.28)'; g.beginPath(); g.arc(x, y, C * .38, 0, 7); g.fill(); [['rgba(20,16,30,.7)', 7], ['#c79bff', 3.5]].forEach(function (q) { g.strokeStyle = q[0]; g.lineWidth = q[1]; g.beginPath(); g.arc(x, y, C * .38, 0, 7); g.moveTo(x + C * .14, y); g.arc(x, y, C * .14, 0, 7); g.stroke(); });
+      g.font = '700 ' + Math.round(C * .22) + 'px "Avenir Next Condensed","Arial Narrow",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; var tw = g.measureText(lb).width + C * .2; g.fillStyle = 'rgba(52,28,84,.9)'; g.fillRect(x - tw / 2, y - C * .68, tw, C * .32); g.fillStyle = '#f0e4ff'; g.fillText(lb, x, y - C * .52); g.restore();
+    });
+    /* Beschriftung der Teleportfelder, nur für den Spielleiter */
     if (!st.playerView) s.objects.forEach(function (o) {
       if (o.t !== 'teleport') return;
-      var lab = '→ ' + (o.n || (typeof o.tx === 'number' ? 'Ziel' : 'kein Ziel')) + (o.v === 'verborgen' ? ' (Falle)' : '');
+      var tl = typeof o.tx === 'number' && typeof o.tl === 'number' && s.levels && s.levels[o.tl] ? s.levels[o.tl].name : '', lab = '→ ' + (o.n ? o.n + (tl ? ' (' + tl + ')' : '') : tl || (typeof o.tx === 'number' ? 'Ziel' : 'kein Ziel')) + (o.v === 'verborgen' ? ' (Falle)' : '');
       g.save(); g.font = '700 ' + Math.round(C * .22) + 'px "Avenir Next Condensed","Arial Narrow",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
       var tw = g.measureText(lab).width + C * .2, bx = (o.x + .5) * C, by = (o.y + 1) * C + C * .18;
       g.fillStyle = 'rgba(30,28,24,.62)'; g.fillRect(bx - tw / 2, by - C * .16, tw, C * .32); g.fillStyle = '#f3ead2'; g.fillText(lab, bx, by + 1); g.restore();
@@ -976,10 +1013,11 @@
       g.beginPath(); g.moveTo(rr0 + 13, 0); g.lineTo(rr0 - 3, -10); g.lineTo(rr0 - 3, 10); g.closePath(); g.fill(); g.stroke(); g.restore();
     });
     var fogOn = !!(s.fog && s.fog.on && st.fogAlpha > 0);
-    function shown(tk) { return !(st.playerView && !M.tokenVisible(s, tk)); }
+    function shown(tk) { if (!st.playerView) return true; var q = st.fx && st.fx[tk.id]; return M.tokenVisible(s, tk) && !M.mateHidden(s, tk, q && q.px, q && q.py); }
+    root.RFKreide.draw(g, s, C, st.chalk);
     var toks = s.tokens.filter(function (t) { return (t.lv | 0) === (s.lv | 0) && !t.in; }).sort(function (a, b) { return (b.dead ? 1 : 0) - (a.dead ? 1 : 0) || ((st.seat[a.id] ? st.seat[a.id].y / C : tokenPos(a, st.fx).y) - (st.seat[b.id] ? st.seat[b.id].y / C : tokenPos(b, st.fx).y)); });
     toks.filter(function (tk) { return tk.kind === 'enemy' && shown(tk); }).forEach(function (tk) { drawToken(g, tk, st); });
-    if (fogOn) { drawFog(g, s, st.fogAlpha); drawKnown(g, s, st.fogAlpha); }
+    if (fogOn) { drawFog(g, s, st.fogAlpha); drawKnown(g, s, st.fogAlpha); if (!st.playerView) drawSeen(g, s, z); }
     toks.filter(function (tk) { return tk.kind !== 'enemy' && shown(tk); }).forEach(function (tk) { drawToken(g, tk, st); });
     toks.forEach(function (tk) { if (shown(tk)) bellies(g, s, tk, st); });
     if (st.playerView) M.ghosts(s).forEach(function (gh) { var t = gh.t, sn = gh.sn; /* zuletzt gesehen: blass, mit Fragezeichen */

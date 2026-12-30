@@ -56,8 +56,9 @@
   function draw(g, s, time, v) {
     var M = root.RFModel, w = s.weather, x, y, X0 = v.x0 * C, Y0 = v.y0 * C, W = (v.x1 - v.x0 + 1) * C, H = (v.y1 - v.y0 + 1) * C;
     if (api.showRoof) {
-      g.save(); g.strokeStyle = '#8fd8f2'; g.lineWidth = 2;
-      for (y = v.y0; y <= v.y1; y++) for (x = v.x0; x <= v.x1; x++) if (M.isIndoor(s, y * s.cols + x)) { g.fillStyle = 'rgba(143,216,242,.28)'; g.fillRect(x * C, y * C, C, C); g.beginPath(); g.moveTo(x * C, y * C + C); g.lineTo(x * C + C, y * C); g.stroke(); }
+      /* Innenraum blau, Höhle orange; dunkel = kräftiger mit gekreuzten Strichen */
+      g.save(); g.lineWidth = 2; var RC = [null, ['#8fd8f2', 'rgba(143,216,242,.28)'], ['#8fd8f2', 'rgba(30,70,120,.55)'], ['#ffbe6b', 'rgba(255,180,90,.28)'], ['#ffbe6b', 'rgba(110,55,10,.55)']];
+      for (y = v.y0; y <= v.y1; y++) for (x = v.x0; x <= v.x1; x++) { var rk = s.roof ? s.roof[y * s.cols + x] : 0, rc = RC[rk]; if (!rc) continue; g.strokeStyle = rc[0]; g.fillStyle = rc[1]; g.fillRect(x * C, y * C, C, C); g.beginPath(); g.moveTo(x * C, y * C + C); g.lineTo(x * C + C, y * C); if (!(rk & 1)) { g.moveTo(x * C, y * C); g.lineTo(x * C + C, y * C + C); } g.stroke(); }
       g.restore();
     }
     if (!w || w === 'klar' || W <= 0 || H <= 0) return;

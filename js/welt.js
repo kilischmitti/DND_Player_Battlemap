@@ -56,7 +56,7 @@
       if (tint && !M.isIndoor(s, i)) { g.fillStyle = tint; g.fillRect(x * C, y * C, C, C); }
       if (v === 2) continue; g.fillStyle = v ? 'rgba(8,10,34,.26)' : 'rgba(8,10,34,.55)'; g.fillRect(x * C, y * C, C, C);
     }
-    if (M.outLight(s) === 2 && !s.dark) return;
+    if (M.outLight(s) === 2 && !s.dark && !s.roof.some(function (v) { return v === 2 || v === 4; })) return;
     s.objects.forEach(function (o) { if (!M.lampOf(o) || (o.t !== 'laterne' && M.flameOut(s, o.x, o.y))) return; glow(g, (o.x + .5) * C, (o.y + .5) * C, time, o.x); });
     s.tokens.forEach(function (t) { if (t.torch && !t.dead && (t.lv | 0) === (s.lv | 0) && !M.flameOut(s, t.x, t.y)) glow(g, (t.x + t.size / 2) * C, (t.y + t.size / 2) * C, time, t.x); });
   }

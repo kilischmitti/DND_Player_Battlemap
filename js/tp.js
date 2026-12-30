@@ -8,6 +8,8 @@
   var W = table(WERTE), G = table(RIESEN), A = null, list = [], seq = 0, undoT = 0;
   function rule(t) { var k = root.RFFig.keyFor(t); if (t.kind === 'player') return null; if (/^riesen/i.test(t.name || '') && G[k]) return G[k]; return W[k] || null; }
   function has(t) { return !!t && t.hpm > 0; }
+  /* Spieler mit Papierbogen: TP führt der Spielleiter hier; mit verbundenem Handy gilt das Handy */
+  function mine(t) { return has(t) && !root.RFHelden.of(t); }
   /* neue Figur: Regelwerte eintragen */
   var TINY = ' imp frosch krabbe spinne schlange ratte fledermaus skorpion rabe irrlicht quasit pixie homunkulus blutmuecke katze adler eule ';
   function fill(t) { if (t.kind !== 'player' && t.size === 1 && !/^riesen/i.test(t.name || '') && TINY.indexOf(' ' + root.RFFig.keyFor(t) + ' ') >= 0) t.tiny = 1; return fillHp(t); }
@@ -23,6 +25,11 @@
   /* ---------- Schaden und Heilung ---------- */
   function change(t, d) {
     var before = t.hp; t.hp = Math.max(0, Math.min(t.hpm, t.hp + d)); if (t.hp !== before) A.flash(t, t.hp - before);
+    if (t.kind === 'player') { /* 0 TP: bewusstlos, nicht tot. Bleibt mindestens das Maximum als Schaden übrig, sofort tot (SRD 5.1 und 5.2.1) */
+      if (t.hp === 0 && d < 0) { if (before > 0 && -d - before >= t.hpm) { var q = A.setDead(t, true); A.toast(t.name + ' ist sofort tot: Der übrige Schaden erreicht das TP-Maximum'); A.changed(); return q; } A.cond(t, 'Bewusstlos', true); if (before > 0) A.toast(t.name + ' ist bei 0 TP und bewusstlos'); }
+      else if (t.hp > 0 && before === 0) { if (t.dead) A.setDead(t, false); A.cond(t, 'Bewusstlos', false); }
+      A.changed(); return null;
+    }
     var p = null; if (t.hp === 0 && !t.dead && d < 0) p = A.setDead(t, true); else if (t.hp > 0 && t.dead) p = A.setDead(t, false); A.changed(); return p;
   }
   var FAC = [[1 / 3, '⅓', 'Drittel'], [.5, '½', 'Halb'], [1, 'Voll', 'Voll'], [1.5, '1,5×', '1,5-fach'], [2, '2×', 'Doppelt']];
@@ -31,7 +38,7 @@
   function part(v, f) { return Math.floor(v * f + 1e-9); } /* wie im Regelwerk abrunden */
   /* Vorschlag: { who, n, ty, v (null = noch eintippen), half, ids, k (Handy) } */
   function propose(p) {
-    p.ids = p.ids.filter(function (id) { return has(A.token(id)) && !A.token(id).dead; }); if (!p.ids.length) return false;
+    p.ids = p.ids.filter(function (id) { return mine(A.token(id)) && !A.token(id).dead; }); if (!p.ids.length) return false;
     p.id = ++seq; p.f = {}; p.ids.forEach(function (id) { p.f[id] = p.half ? .5 : 1; }); list.push(p); if (list.length > 6) list.shift(); A.hints(); return true;
   }
   function drop(id) { list = list.filter(function (p) { return p.id !== id; }); A.hints(); }
@@ -39,12 +46,12 @@
     if (!(p.v > 0)) { A.toast('Schaden eintragen'); return; }
     var back = [], text = []; p.ids.forEach(function (id) {
       var t = A.token(id), n = part(p.v, only === undefined ? p.f[id] : only); if (!t || t.dead) return; back.push([id, t.hp, false]); if (n) change(t, -n);
-      text.push(t.name + ' −' + n + (t.hp ? ' (' + t.hp + '/' + t.hpm + ')' : ', besiegt')); if (!t.hp && p.k) A.killed(p.k, A.shown(t) ? t.name : 'Gegner');
+      text.push(t.name + ' −' + n + (t.hp ? ' (' + t.hp + '/' + t.hpm + ')' : t.kind === 'player' ? ', 0 TP' : ', besiegt')); if (!t.hp && p.k && t.kind !== 'player') A.killed(p.k, A.shown(t) ? t.name : 'Gegner');
     });
     list = list.filter(function (q) { return q !== p; }); note(text.join(' · '), back);
   }
   function note(text, back) { list = list.filter(function (q) { return !q.back; }); list.push({ id: ++seq, back: back, text: text }); clearTimeout(undoT); undoT = setTimeout(function () { list = list.filter(function (q) { return !q.back; }); A.hints(); }, 9000); A.hints(); }
-  function undo(p) { p.back.forEach(function (b) { var t = A.token(b[0]); if (!t) return; t.hp = b[1]; if (t.dead) A.setDead(t, false); }); drop(p.id); A.changed(); }
+  function undo(p) { p.back.forEach(function (b) { var t = A.token(b[0]); if (!t) return; if (t.kind === 'player' && b[1] > 0 && !t.hp) A.cond(t, 'Bewusstlos', false); t.hp = b[1]; if (t.dead) A.setDead(t, false); }); drop(p.id); A.changed(); }
   function renderHints(box) {
     var h = A.h; list.forEach(function (p) {
       if (p.back) { box.appendChild(h('div', { class: 'hhint', 'data-tp': 'done' }, h('span', null, p.text), h('button', { class: 'btn', type: 'button', onclick: function () { undo(p); } }, A.icon('undo', 18), 'Zurück'))); return; }
@@ -91,5 +98,5 @@
     }
     draw(); A.modal(t.name, box, [{ label: 'Fertig', kind: 'primary', icon: 'check' }], { focus: false });
   }
-  root.RFTp = { init: function (a) { A = a; }, rule: rule, has: has, counted: counted, wounded: wounded, fill: fill, strip: strip, keep: keep, change: change, propose: propose, renderHints: renderHints, dialog: dialog, reset: function () { list = []; }, get list() { return list; } };
+  root.RFTp = { mine: mine, init: function (a) { A = a; }, rule: rule, has: has, counted: counted, wounded: wounded, fill: fill, strip: strip, keep: keep, change: change, propose: propose, renderHints: renderHints, dialog: dialog, reset: function () { list = []; }, get list() { return list; } };
 })(window);

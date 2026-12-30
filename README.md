@@ -141,6 +141,7 @@ Jede Figur ist eine selbst gezeichnete Spielfigur im Stil der Objekte (12 Klasse
 - Einstellungen → Licht → Dunkelheit (je Ebene). Licht: Fackel 6 m hell + 6 m dämmrig, Laterne 9 + 9 m, Feuer und Brände 6 + 6 m, Figuren mit Lichtquelle 6 + 6 m. Dunkelsicht je Figur unter „Bearbeiten“.
 - Falle und Geheimtür (Bauen → Gebäude): Spieler sehen sie erst, wenn der Spielleiter sie aufdeckt (außerhalb der Spieleransicht antippen). Läuft ein Spieler auf eine unentdeckte Falle, endet seine Bewegung dort.
 - Flächenzauber → „Bleibt“: liegende Fläche oder Nebelwolke, Marke „K“ am Zaubernden. Ende über sein Menü, bei neuem Konzentrationszauber oder wenn er ausfällt.
+- Läuft ein Spieler im Kampf auf seinem Gerät aus der Reichweite eines Gegners, bekommt der Spielleiter eine Meldung mit **Zuschlagen**.
 - Beim Bewegen Hinweis auf Gelegenheitsangriffe, beim Zielen Hinweis auf Deckung (Ecken-Verfahren, als Näherung).
 
 **Start und Boden**
@@ -153,7 +154,7 @@ Jede Figur ist eine selbst gezeichnete Spielfigur im Stil der Objekte (12 Klasse
 - Sieben Tageszeiten, nachts Neumond oder Vollmond (Dämmerlicht).
 - Wetter mit Regelhinweisen nach SRD 5.2.1. Die verkürzte Sichtweite ist eine Hausregel und einstellbar. Blitze sind nur ein Effekt.
 - **Stärke des Effekts:** Regler je Wetter von 10 bis 100 %. 20 % ist normal, 100 % das Fünffache. Ändert nur die Darstellung (bei Gewitter auch, wie oft Blitze zu sehen sind), nicht Regeln oder Sichtweite.
-- Höhlen und Innenräume raum- oder feldweise markieren; dort wirken Uhrzeit und Wetter nicht.
+- Höhlen und Innenräume raum- oder feldweise markieren; dort wirken Uhrzeit und Wetter nicht. **Innenraum** und **Höhle** sind getrennt, jeweils mit **Normale Sicht** (hell) oder **Nur Dunkelsicht** (dunkel, nur Lichtquellen und Dunkelsicht helfen). Das gilt je markiertem Raum; im Fenster „Tageszeit und Wetter“ lassen sich alle Innenräume oder alle Höhlen der Ebene auf einmal umstellen.
 - Gedächtnis: Am Tag Erkundetes bleibt nachts erkennbar, nur im Dunkeln Gesehenes bleibt auch tagsüber dunkler.
 
 - Entdecken: Figur antippen, Zielfeld antippen, bestätigen. Ohne Bewegungsgrenze; Wände und geschlossene Türen halten weiter auf.
@@ -195,6 +196,10 @@ Verlieren die Spieler einen Gegner im Dunkeln aus den Augen, bleibt er in der Sp
 
 Setzt oder entfernt der Spielleiter auf der Karte einen Zustand bei einem Spieler, übernimmt ihn dessen verbundene Heldenschmiede. Ändert der Spieler selbst etwas, bekommt der Spielleiter einen Hinweis und entscheidet.
 
+Zustände lassen sich schon **vor dem Setzen** einer Figur wählen (Bauen → Figuren, im Kampf „Figur“) oder im Fenster „Figur bearbeiten“. Die Auswahl gilt für alle danach gesetzten Figuren.
+
+**Erschöpfung** hat Stufen 1 bis 6: im Zustandsfenster mit − und + einstellen. Die Stufe geht aufs Handy (Heldenschmiede ab v67) und steht als „E3“ an der Figur.
+
 ## Objekte verstecken
 
 **Bauen → Objekte → Für Spieler:** „versteckt“ setzt neue Objekte verborgen, „umschalten“ versteckt oder zeigt vorhandene per Antippen. Im Spiel tippt der Spielleiter ein verstecktes Objekt an und zeigt es; mit dem Werkzeug **Entdecken → Gegner** kann er auch sichtbare Objekte verstecken. Solange ein Objekt versteckt ist, sieht es nur der Spielleiter und es zählt nicht als Hindernis, Deckung oder Licht.
@@ -205,13 +210,74 @@ Im Kampf gilt das Regelwerk (SRD 5.2.1): Bis zu vier **winzige** Kreaturen passe
 
 ## Getrennte Sicht
 
-Der Spielleiter schaltet unter **Online** (oder in den Einstellungen) „Jeder Spieler sieht nur, was seine Figur gesehen oder erzählt bekommen hat“ ein. Jedes Spielergerät fragt dann einmal, wer dort spielt. Was bis dahin aufgedeckt war, kennen alle; danach zählt jede Figur für sich. Mit **Berichten** gibt ein Spieler sein Wissen weiter, die Umgebung erscheint bei den anderen so, wie er sie kennt, Gegner blass mit „?“ an der zuletzt gesehenen Stelle. Ein Gerät in der Mitte kann „Alle gemeinsam“ wählen. Angriffe aus der Heldenschmiede erscheinen nur auf dem Gerät des jeweiligen Spielers, falls es eines gibt.
+Der Spielleiter schaltet unter **Online** (oder in den Einstellungen) „Jeder Spieler sieht nur, was seine Figur gesehen oder erzählt bekommen hat“ ein. Jedes Spielergerät fragt dann einmal, wer dort spielt. Was bis dahin aufgedeckt war, kennen alle; danach zählt jede Figur für sich. Mit **Berichten** gibt ein Spieler sein Wissen weiter, die Umgebung erscheint bei den anderen so, wie er sie kennt, Gegner blass mit „?“ an der zuletzt gesehenen Stelle. Ein Gerät in der Mitte kann „Alle gemeinsam“ wählen. Angriffe aus der Heldenschmiede erscheinen nur auf dem Gerät des jeweiligen Spielers, falls es eines gibt. Laut erzählen erreicht alle in Hörweite (Vorgabe 18 m, einstellbar), heimlich flüstern geht nur direkt nebeneinander (1,5 m). Läuft ein Mitspieler in Gebiet, das die eigene Figur nicht kennt, verschwindet er auf ihrem Gerät.
 
 ## Figuren verschieben
 
 **Bauen → Verschieben → Figuren:** Spieler, Gegner und NPC einzeln ziehen oder mit einem Rechteck als Gruppe versetzen. Gelände und Objekte bleiben liegen.
 
+## Reihenfolge und Kampf
+
+- In der Reihenfolge sieht der Spielleiter die **Trefferpunkte** aller Teilnehmer: Spieler vom verbundenen Handy, Gegner und NPC von der Karte. Antippen zeigt Einzelheiten. Spielergeräte zeigen sie nicht.
+- **✕** in der Zeile oder „Aus dem Kampf nehmen“ im Figurenmenü entfernt eine Figur sofort aus dem Kampf.
+- Beim Kampfstart wählt **Alle im Bild** Spieler, Gegner und NPC, die im gezeigten Ausschnitt stehen und nicht versteckt sind.
+- **Zurücksetzen** behält auf Wunsch die Initiative; der Kampf beginnt dann mit denselben Teilnehmern wieder in Runde 1.
+
+## Kampf und Entdecken auf Spielergeräten
+
+Ein Spielergerät folgt seiner Figur: Kommt sie in einen Kampf, wechselt es zu **Kampf** und zeigt genau diesen Kampf, danach zurück zu **Entdecken**. Der Knopf, der gerade nicht passt, ist gesperrt. Ein Gerät ohne gewählte Figur richtet sich nach allen Spielern. Ein Angriff vom Handy geht auch außerhalb eines Kampfes.
+
+## Objekte ändern
+
+Mit dem Werkzeug **Hand** (Bauen oder Entdecken) jedes Objekt antippen: Art, Größe, Richtung, Ziel, Zustand und Sichtbarkeit ändern oder löschen, je nach Objekt. In Entdecken gehen Türen, Brücken, Bäume und Gefährte beim Antippen wie bisher ihrer Funktion nach; Gefährte haben im Menü „ändern“.
+
+## Erinnern
+
+In der Spieleransicht zeigt **Erinnern** schon besuchte Orte und alles Erkundete noch einmal bei Licht: Räume und Möbel, ohne Spieler, Gegner, NPC, Gefährte und Spuren. Bei getrennter Sicht zählt nur, was die eigene Figur kennt. Ein benannter Ort steht in der Liste, sobald ein Spieler (ab v76) dort war. Gezeigt wird die Einrichtung im heutigen Zustand; unentdeckte Fallen, Geheimtüren und versteckte Objekte bleiben verborgen.
+
+## Teleportfelder
+
+Teleportfelder führen auch auf andere Ebenen: beim Wählen des Ziels oben die Ebene umschalten und dort antippen. Der Spielleiter sieht jedes Ziel als violetten Ring, auf derselben Ebene mit gestrichelter Linie zum Feld; **Ziel zeigen** im Fenster des Teleportfelds springt hin. Spieler sehen davon nichts.
+
+## Schwimmen und Klettern
+
+Führt der Weg einer Spielerfigur in Wasser oder über eine Kletterwand, fragt die App vor dem Loslaufen „Willst du schwimmen?“ oder „… klettern?“ und nennt die Zahl der Felder und wie sie zählen. Wer schon im Wasser ist, wird nicht noch einmal gefragt. Der Spielleiter bekommt eine Meldung, wenn ein Spieler auf seinem Gerät losschwimmt oder klettert.
+
+## Hand als Vorgabe
+
+Nach jedem Wechsel zwischen Bauen, Kampf und Entdecken ist die **Hand** gewählt, damit niemand aus Versehen malt oder Nebel aufdeckt.
+
+## Zeigen und Kreide
+
+Knopf **Markieren** (Spielleiter: Nadel-Symbol oben rechts):
+
+- **Zeigen:** Stelle antippen. Auf allen Geräten leuchtet dort 12 Sekunden eine Nadel mit Namen und Farbe des Zeigenden, außerhalb des Bildes weist ein Pfeil die Richtung.
+- **Kreide:** frei auf die Karte malen, fünf Farben. Alle sehen die Striche, sie bleiben gespeichert. Mit zwei Fingern lässt sich die Karte weiter schieben.
+- **Wischen:** über Striche fahren entfernt sie; der Spielleiter kann alles auf einmal wegwischen. Spieler sehen Kreide nur dort, wo ihr Nebel aufgedeckt ist.
+
+## Spieler mit Papierbogen
+
+Startet ein Kampf mit Spielern ohne verbundenes Handy, öffnet sich **Spieler mit Papierbogen**. Alle ohne Handy sind vorausgewählt; der Spielleiter trägt gewürfelte Initiative (leer = die App würfelt), Bonus, TP und RK ein. Die Werte bleiben für den nächsten Kampf gespeichert. Danach funktionieren Lebensbalken, Kampfliste und Schadensmeldungen wie bei Gegnern. Bei 0 TP wird die Figur bewusstlos statt tot; bleibt mindestens das TP-Maximum als Schaden übrig, ist sie sofort tot. Ändern geht im Figurenmenü über **Papierbogen**. Verbindet sich später doch ein Handy, gelten dessen Werte.
+
 ## Begleiter
+
+Begleiter aus der Heldenschmiede (ab v67) erkennt die Karte am Namen der Figur; fehlt sie, bietet ein Hinweis „Daneben stellen“ an. Jede andere Figur wird über ihr Menü mit **Begleiter von …** zugeordnet.
+
+- Außerhalb von Kämpfen laufen Begleiter von selbst hinterher, auch über Treppen, Teleportfelder und in Gefährte. Im Kampf haben sie ihren eigenen Zug.
+- **Bleib hier** und **Komm mit**: im Menü der Figur, beim Bewegen ihres Spielers oder auf dem Handy.
+- Kommt ein Begleiter nicht hinterher (kein Weg, andere Ebene, tot, festgesetzt …), erhalten Spielleiter, Spieler und Handy eine Meldung. Sobald es wieder geht, folgt er weiter.
+- Zeichen an der Figur in der Farbe des Spielers: Pfote = folgt, Pause = bleibt hier, rotes „!“ = kommt nicht hinterher.
+- Trefferpunkte gelten in beide Richtungen: Schaden auf der Karte steht im Charakterbogen und umgekehrt.
+
+## Was sehen die Spieler?
+
+Bei eingeschaltetem Nebel umrandet die Spielleiteransicht in Kampf und Entdecken das Gebiet, das die Spieler gerade sehen, mit einer **goldenen Linie**. Was sie nur noch von früher kennen, ist **blau gestrichelt** umrandet. Die Spieler sehen die Linien nicht.
+
+## Reihenfolge ziehen
+
+Der Spielleiter zieht Figuren in der Liste **Reihenfolge** oder in der Leiste oben mit der Maus an einen anderen Platz (am iPad in der Liste am Griff links). Der gewürfelte Wert bleibt dabei stehen. Wird er neu gewürfelt oder eingetragen, zählt wieder der Wert.
+
+## Angriffe von Begleitern
 
 Greift ein Begleiter aus der Heldenschmiede an, zielt seine eigene Figur. Dafür muss auf der Karte ein NPC (oder eine weitere Spielerfigur) mit seinem Namen stehen, zum Beispiel „Fred“ oder „Wolf Fred“. Gezielt wird auf dem Gerät des Spielers.
 
@@ -227,7 +293,7 @@ Verborgene Fährten sieht nur der Spielleiter (violett gestrichelt), auf Wunsch 
 
 ## Orte benennen
 
-**Bauen → Orte:** Bereich aufziehen, Namen eingeben. Betritt ihn die erste Spielerfigur, erscheint der Name groß oben im Bild und bleibt in der Spieleransicht klein stehen. Sind die Spieler auf mehrere Orte verteilt, gilt der mit den meisten, „+1“ zeigt weitere an. Orte gelten je Ebene, dürfen ineinander liegen (der kleinere zählt) und werden mit der Karte gesichert. Ein Name erscheint erst, wenn jemand dort ist.
+**Bauen → Orte:** Bereich aufziehen, Namen eingeben. Betritt ihn die erste Spielerfigur, erscheint der Name groß oben im Bild und bleibt in der Spieleransicht klein stehen. Sind die Spieler auf mehrere Orte verteilt, gilt der mit den meisten, „+1“ zeigt weitere an. Liegen Orte übereinander, stehen beide Namen da, der größere zuerst: „Burg – Eingang“. Orte gelten je Ebene, dürfen ineinander liegen (der kleinere zählt) und werden mit der Karte gesichert. Ein Name erscheint erst, wenn jemand dort ist.
 
 ## Ansichten der Spielergeräte koppeln
 
