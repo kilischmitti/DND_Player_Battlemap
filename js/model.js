@@ -230,7 +230,7 @@
         face: isFinite(t.face) && t.face !== null ? +t.face : 90, look: t.look === 'around' || t.look === 'line' ? t.look : 'normal',
         veh: typeof t.veh === 'string' ? t.veh : undefined, in: typeof t.in === 'string' ? t.in : undefined, gulp: Array.isArray(t.gulp) ? t.gulp.map(String) : undefined,
         fol: t.fol && typeof t.fol.id === 'string' ? { id: t.fol.id, stay: t.fol.stay ? true : undefined, lost: t.fol.lost ? true : undefined } : undefined,
-        sn: t.sn && t.sn.x >= 0 && t.sn.y >= 0 && t.sn.x < cols && t.sn.y < rows ? { x: t.sn.x | 0, y: t.sn.y | 0, lv: t.sn.lv | 0, d: t.sn.d ? 1 : 0 } : undefined,
+        sn: t.sn && t.sn.x >= 0 && t.sn.y >= 0 && t.sn.x < cols && t.sn.y < rows ? { x: t.sn.x | 0, y: t.sn.y | 0, lv: t.sn.lv | 0, d: t.sn.d ? 1 : 0, c: snConds(t.sn.c) } : undefined,
         tiny: t.tiny && (t.size | 0 || 1) === 1 ? 1 : undefined,
         bogen: t.bogen === 0 ? 0 : undefined, hpm: t.hpm > 0 ? Math.min(999, Math.round(t.hpm)) : undefined, hp: t.hpm > 0 ? clamp(Math.round(+t.hp || 0), 0, Math.min(999, Math.round(t.hpm))) : undefined, ac: t.ac > 0 ? Math.min(99, Math.round(t.ac)) : undefined, tp: t.tp ? 1 : undefined, wund: t.wund ? 1 : undefined,
         fig: typeof t.fig === 'string' ? t.fig.slice(0, 20) : '', race: typeof t.race === 'string' ? t.race.slice(0, 20) : '', dv: t.dv > 0 ? +t.dv : 0, torch: !!t.torch, conc: typeof t.conc === 'string' ? t.conc : undefined,
@@ -1040,11 +1040,13 @@
   function fogAll(s, v) { if (!v) s.tokens.forEach(function (t) { if (t.sn && t.sn.lv === (s.lv | 0)) delete t.sn; }); s.fog.r.fill(v); if (!v && s.fog.seen) s.fog.seen.fill(0); if (!v && s.fog.own) s.fog.own = {}; s.fog.v++; }
   function fogRevealed(s, x, y) { return inBounds(s, x, y) && fogArr(s)[idx(s, x, y)] === 1; }
   /* Gegner und NPCs im Nebel sind für die Spieler unsichtbar; Spielerfiguren sieht man immer. */
+  /* Begleiter, der gerade folgt: läuft mit und ist zu sehen, wo seine Spielerfigur zu sehen ist, auch hinter ihrem Rücken */
+  function heels(s, t) { if (!t.fol || !t.fol.id || t.fol.stay || t.fol.lost || fightOf(s, t.id)) return false; var o = tokenById(s, t.fol.id); return !!o && o !== t && o.kind === 'player' && !o.dead && !o.in && (o.lv | 0) === (t.lv | 0) && !mateHidden(s, o); }
   function tokenVisible(s, t) {
     if (t.in) return true; /* verschlungen: gezeichnet wird nur die Blase am Gegner */
     if (t.hidden) return false;
     if (t.kind === 'player') return true;
-    if ((t.lv | 0) !== (s.lv | 0) || !s.fog.on) return true;
+    if ((t.lv | 0) !== (s.lv | 0) || !s.fog.on || heels(s, t)) return true;
     for (var j = 0; j < t.size; j++) for (var i = 0; i < t.size; i++) if (fogRevealed(s, t.x + i, t.y + j)) return true;
     return false;
   }
@@ -1065,6 +1067,8 @@
 
   /* Zuletzt gesehen: Verlieren die Spieler einen Gegner aus den Augen (etwa im Dunkeln), bleibt er dort als Schatten stehen,
      wo sie ihn zuletzt gesehen haben. Wohin er danach geht, verrät das nicht. path = Weg, den er gerade gelaufen ist. */
+  /* Zustände, wie man sie zuletzt gesehen hat (ohne Restrunden, die verrät das nicht) */
+  function snConds(l) { return (Array.isArray(l) ? l : []).slice(0, 20).map(function (c) { var q = { k: String(c && c.k).slice(0, 24), r: null }; if (q.k === EXH) q.s = clamp(c.s | 0 || 1, 1, 6); return q; }); }
   function snBox(s, t) { if (!(s.sight.solo && s.eye)) return t; var a = s._sn = s._sn || {}, b = a[s.eye] = a[s.eye] || {}; return b[t.id] = b[t.id] || {}; }
   /* Gegner, von denen Spieler id berichten kann: wo er sie sieht oder zuletzt sah */
   function knownFoes(s, id) {
@@ -1072,15 +1076,17 @@
     if (!box && p && !p.dead && !p.in && (p.lv | 0) === (s.lv | 0)) { pv = new Uint8Array(s.cols * s.rows); visionOf(s, p, pv); }
     return s.tokens.map(function (t) {
       if (t.kind === 'player' || t.hidden || t.in) return null; var q = box ? (box[t.id] || {}).sn : null;
-      if (!box && pv && (t.lv | 0) === (s.lv | 0)) for (var j = 0; j < t.size && !q; j++) for (var i = 0; i < t.size; i++) if (pv[idx(s, t.x + i, t.y + j)] === 1) { q = { x: t.x, y: t.y, lv: t.lv | 0, d: t.dead ? 1 : 0 }; break; }
-      return q ? { id: t.id, x: q.x, y: q.y, lv: q.lv | 0, d: q.d ? 1 : 0 } : null;
+      if (!box && pv && (t.lv | 0) === (s.lv | 0)) for (var j = 0; j < t.size && !q; j++) for (var i = 0; i < t.size; i++) if (pv[idx(s, t.x + i, t.y + j)] === 1) { q = { x: t.x, y: t.y, lv: t.lv | 0, d: t.dead ? 1 : 0, c: t.conds }; break; }
+      /* ago: wie lange das her ist, statt Uhrzeit, denn die Uhren der Geräte gehen verschieden */
+      return q ? { id: t.id, x: q.x, y: q.y, lv: q.lv | 0, d: q.d ? 1 : 0, c: snConds(q.c), ago: q.at ? Math.max(0, Date.now() - q.at) : 0 } : null;
     }).filter(Boolean);
   }
   /* Erzählte Gegner als „zuletzt gesehen“ eintragen, außer man sieht sie gerade selbst */
   function hearFoes(s, list) {
     if (!(s.sight.solo && s.eye)) return; (Array.isArray(list) ? list : []).slice(0, 200).forEach(function (q) {
       var t = q && tokenById(s, q.id); if (!t || t.kind === 'player' || t.hidden || !(q.x >= 0 && q.y >= 0 && q.x < s.cols && q.y < s.rows)) return;
-      if ((t.lv | 0) === (s.lv | 0) && tokenVisible(s, t)) return; snBox(s, t).sn = { x: q.x | 0, y: q.y | 0, lv: q.lv | 0, d: q.d ? 1 : 0 };
+      if ((t.lv | 0) === (s.lv | 0) && tokenVisible(s, t)) return; var box = snBox(s, t), at = Date.now() - Math.max(0, +q.ago || 0); if (box.sn && box.sn.at > at) return; /* selbst später gesehen: Das Neuere gilt */
+      box.sn = { x: q.x | 0, y: q.y | 0, lv: q.lv | 0, d: q.d ? 1 : 0, c: snConds(q.c), at: at };
     });
   }
   function lastSeen(s, t, path) {
@@ -1088,8 +1094,9 @@
     /* Bei getrennter Sicht merkt sich jedes Gerät selbst, was seine Figur zuletzt sah; der Spielstand bleibt unberührt */
     var box = snBox(s, t), sn = box.sn; if (t.hidden || t.in) { delete box.sn; return; }
     function see(x, y) { return tokenVisible(s, { kind: 'enemy', size: t.size, lv: t.lv, x: x, y: y }); }
-    function set(x, y) { if (!sn || sn.x !== x || sn.y !== y || sn.lv !== (t.lv | 0) || !!sn.d !== !!t.dead) box.sn = { x: x, y: y, lv: t.lv | 0, d: t.dead ? 1 : 0 }; }
-    if (see(t.x, t.y)) { set(t.x, t.y); return; }
+    function set(x, y) { if (!sn || sn.x !== x || sn.y !== y || sn.lv !== (t.lv | 0) || !!sn.d !== !!t.dead || condSig(sn.c) !== condSig(t.conds)) box.sn = { x: x, y: y, lv: t.lv | 0, d: t.dead ? 1 : 0, c: snConds(t.conds) }; if (box !== t) box.sn.at = Date.now(); }
+    function condSig(l) { return (l || []).map(function (c) { return c.k + (c.s || ''); }).join(); }
+    if (heels(s, t) || see(t.x, t.y)) { set(t.x, t.y); return; }
     /* vor aller Augen hinausgelaufen: Schatten auf dem ersten Feld, das sie nicht mehr sehen */
     if (path) for (var i = path.length - 2; i >= 0; i--) if (see(path[i][0], path[i][1])) { set(path[i + 1][0], path[i + 1][1]); return; }
     if (sn && sn.lv === (s.lv | 0) && see(sn.x, sn.y)) delete box.sn; /* die Stelle ist wieder zu sehen und leer */

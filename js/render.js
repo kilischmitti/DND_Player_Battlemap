@@ -1021,7 +1021,7 @@
     toks.filter(function (tk) { return tk.kind !== 'enemy' && shown(tk); }).forEach(function (tk) { drawToken(g, tk, st); });
     toks.forEach(function (tk) { if (shown(tk)) bellies(g, s, tk, st); });
     if (st.playerView) M.ghosts(s).forEach(function (gh) { var t = gh.t, sn = gh.sn; /* zuletzt gesehen: blass, mit Fragezeichen */
-      var q = Object.assign({}, t, { x: sn.x, y: sn.y, lv: sn.lv, dead: !!sn.d, conds: [], veh: undefined, id: 'sn' + t.id, wund: 0 }), bx = (q.x + q.size) * C - 13, by = q.y * C + 13;
+      var q = Object.assign({}, t, { x: sn.x, y: sn.y, lv: sn.lv, dead: !!sn.d, conds: sn.c || [], veh: undefined, id: 'sn' + t.id, wund: 0 }), bx = (q.x + q.size) * C - 13, by = q.y * C + 13;
       var gf = {}; gf[q.id] = { alpha: .5 }; drawToken(g, q, Object.assign({}, st, { fx: gf, turnId: null, selId: null, targets: null }));
       g.save(); g.fillStyle = 'rgba(23,29,44,.92)'; g.strokeStyle = '#cfd6e6'; g.lineWidth = 2; g.beginPath(); g.arc(bx, by, 12, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.font = '700 17px "Avenir Next Condensed","Arial Narrow",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', bx, by + 1); g.restore();
     });

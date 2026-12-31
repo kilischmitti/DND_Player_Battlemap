@@ -39,7 +39,12 @@
     var s = A.scene(), o = s && owner(s, t); if (!o || !t.fol) return; if (stay) { t.fol.stay = true; delete t.fol.lost; } else delete t.fol.stay; A.touch();
     say(s, o, t, stay ? t.name + ' bleibt hier' : t.name + ' folgt ' + o.name); if (!stay) A.later(o);
   }
+  /* alle auf einmal, mit einer einzigen Meldung */
+  function orderAll(o, stay) {
+    var s = A.scene(), l = s ? pets(s, o.id).filter(function (t) { return !t.dead; }) : []; if (!l.length) return;
+    l.forEach(function (t) { if (stay) { t.fol.stay = true; delete t.fol.lost; } else delete t.fol.stay; }); A.touch(); say(s, o, l[0], stay ? 'Alle Begleiter bleiben hier' : 'Alle Begleiter folgen ' + o.name); if (!stay) A.later(o);
+  }
   function link(t, o) { t.fol = { id: o ? o.id : '' }; A.touch(); }
   function state(s, t) { return !owner(s, t) ? '' : t.fol.stay ? 'bleibt' : M.fightOf(s, t.id) ? 'kämpft' : t.fol.lost ? 'weg' : 'folgt'; }
-  root.RFBegleiter = { init: function (a) { A = a; M = root.RFModel; }, owner: owner, pets: pets, near: near, follow: follow, order: order, link: link, state: state, plan: plan };
+  root.RFBegleiter = { init: function (a) { A = a; M = root.RFModel; }, owner: owner, pets: pets, near: near, follow: follow, order: order, orderAll: orderAll, link: link, state: state, plan: plan };
 })(window);

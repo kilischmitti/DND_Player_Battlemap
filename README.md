@@ -190,7 +190,7 @@ Regelwerte: Dieses Werk enthält Material aus dem System Reference Document 5.1 
 
 ## Zuletzt gesehen
 
-Verlieren die Spieler einen Gegner im Dunkeln aus den Augen, bleibt er in der Spieleransicht blass mit „?“ dort stehen, wo sie ihn zuletzt gesehen haben. Wohin er danach geht, verrät das nicht. Sehen sie die Stelle wieder und sie ist leer, verschwindet der Schatten.
+Verlieren die Spieler einen Gegner im Dunkeln aus den Augen, bleibt er in der Spieleransicht blass mit „?“ dort stehen, wo sie ihn zuletzt gesehen haben. Wohin er danach geht, verrät das nicht. Auch ob er da besiegt war und welche Zustände er hatte, bleibt so stehen. Berichtet ein Mitspieler Neueres, ändert sich das „?“ mit; ältere Berichte überschreiben nichts. Ein Begleiter, der gerade folgt, bleibt immer zu sehen, auch hinter dem Rücken seiner Spielerfigur. Sehen sie die Stelle wieder und sie ist leer, verschwindet der Schatten.
 
 ## Zustände und Handys
 
@@ -199,6 +199,18 @@ Setzt oder entfernt der Spielleiter auf der Karte einen Zustand bei einem Spiele
 Zustände lassen sich schon **vor dem Setzen** einer Figur wählen (Bauen → Figuren, im Kampf „Figur“) oder im Fenster „Figur bearbeiten“. Die Auswahl gilt für alle danach gesetzten Figuren.
 
 **Erschöpfung** hat Stufen 1 bis 6: im Zustandsfenster mit − und + einstellen. Die Stufe geht aufs Handy (Heldenschmiede ab v67) und steht als „E3“ an der Figur.
+
+## Schaden ans Handy
+
+Trifft ein Gegner einen Spieler, der mit der Heldenschmiede verbunden ist (ab v71), fragt die Karte den Spielleiter nach dem Schaden. Nach dem Tipp auf Voll, ½ oder einen anderen Faktor zieht das Handy ihn selbst ab: zuerst temporäre TP, bei 0 TP beginnen die Todesrettungswürfe, bei Konzentration nennt es den SG. **Zurück** macht es wieder rückgängig. Ohne Angriff, etwa bei Fallen oder Heiltränken: Figur → **Werte vom Handy** → Schaden oder Heilung. Bestätigt das Handy nicht, steht ein Hinweis da.
+
+Im Fenster **Figur bearbeiten** stehen TP, Höchstwert und Rüstungsklasse schon vor dem Kampf bereit, für bekannte Figuren mit den Werten aus dem Regelwerk oder ausgewürfelt.
+
+Hat ein Spieler mehrere Begleiter, stehen sie unter **Begleiter (Anzahl) …** in einem eigenen Fenster: einzeln oder alle zusammen stehen lassen und mitnehmen.
+
+## Alle Möglichkeiten einer Figur
+
+Im Kampf und im Entdecken bekommt der Spielleiter beim Antippen einer Figur dieselbe Liste. Im Entdecken steht sie unter der Bewegung; „Angriff“ wechselt dort in den Kampf. Auch Besiegte lassen sich antippen.
 
 ## Objekte verstecken
 
@@ -293,7 +305,7 @@ Greift ein Begleiter aus der Heldenschmiede an, zielt seine eigene Figur. Dafür
 
 ## Fährten
 
-**Bauen → Fährte:** Spurart wählen (Stiefel, Pfoten, Hufe, Klauen, Riesenfüße, Wagenspur, Schleifspur, Blutspur) und den Weg in Laufrichtung ziehen. Alte Spuren sind blasser. Antippen bearbeitet oder löscht eine Fährte.
+**Bauen → Fährte:** Spurart wählen und den Weg in Laufrichtung ziehen. Es gibt Füße, Tiere, Kreaturen, Spuren (Wagen, Blut, geknickte Zweige …) sowie Geruch und Magie. Der Zustand reicht von frisch über alt, verwittert und verwischt bis zugeschneit; „Wie viele“ legt die Fährte für 2, 3 oder eine Gruppe nebeneinander. Antippen bearbeitet oder löscht eine Fährte.
 
 Verborgene Fährten sieht nur der Spielleiter (violett gestrichelt), auf Wunsch mit eigenem SG. Im Spiel tippt er sie an und zeigt sie **bis zur angetippten Stelle** oder **ganz**; auf dem Tisch laufen die Abdrücke dann nacheinander ein.
 

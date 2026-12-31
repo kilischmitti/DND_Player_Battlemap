@@ -278,7 +278,7 @@
       api.close(); var foes = M.knownFoes(s, t.id), n = M.tellSeen(s, t.id, l.map(function (q) { return q.id; })); if (!n && !foes.length) { toast('Das ist dort schon alles bekannt'); return; }
       S.sightSig = null; touch(); invalidate(); toast(names(l) + (l.length > 1 ? ' wissen' : ' weiß') + ' jetzt, was ' + t.name + ' gesehen hat'); window.RFOnline.fx({ k: 'sagt', a: t.id, to: l.map(function (q) { return q.id; }), foes: foes, still: still ? 1 : 0 });
     }
-    var api = modal(t.name + ' berichtet', h('div', { class: 'form', id: 'tellBox' }, h('p', { class: 'muted' }, 'Die anderen sehen danach die Umgebung so, wie ' + t.name + ' sie kennt. Gegner stehen blass mit „?“ dort, wo ' + t.name + ' sie zuletzt gesehen hat.'),
+    var api = modal(t.name + ' berichtet', h('div', { class: 'form', id: 'tellBox' }, h('p', { class: 'muted' }, 'Die anderen sehen danach die Umgebung so, wie ' + t.name + ' sie kennt. Gegner stehen blass mit „?“ dort, wo ' + t.name + ' sie zuletzt gesehen hat, auch besiegt oder mit Zuständen.'),
       h('h3', null, 'Laut erzählen (bis ' + fmtM(ear) + ' m)'), loud.length ? h('button', { type: 'button', class: 'btn primary', id: 'tellAll', onclick: function () { go(loud); } }, icon('bubble', 20), names(loud)) : h('p', { class: 'muted', id: 'tellNone' }, 'Niemand ist in Hörweite.'),
       h('h3', null, 'Heimlich flüstern (' + fmtM(M.WHISPER) + ' m)'), near.length ? h('div', { class: 'gmlist' }, near.map(function (q) { return h('button', { type: 'button', class: 'btn', 'data-tell': q.id, onclick: function () { go([q], true); } }, 'Nur ' + q.name); })) : h('p', { class: 'muted' }, 'Dafür muss jemand direkt daneben stehen.'),
       !S.guest && far.length ? [h('h3', null, 'Außer Hörweite (nur Spielleiter, z. B. für Magie)'), h('div', { class: 'gmlist' }, far.map(function (q) { return h('button', { type: 'button', class: 'btn', 'data-far': q.id, onclick: function () { go([q], true); } }, q.name); }))] : null), [{ label: 'Abbrechen' }]);
@@ -734,14 +734,17 @@
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && save() !== false) api.close(); }); setTimeout(function () { inp.focus(); }, 60);
   }
   /* ---------- Fährten ---------- */
-  S.trackK = 'stiefel'; S.trackHid = true; S.trackOld = false; S.trackSg = 0;
+  S.trackK = 'stiefel'; S.trackHid = true; S.trackOld = 0; S.trackN = 1; S.trackG = 'fuss'; S.trackSg = 0;
+  function ageSeg(v, fn) { return seg(window.RFSpur.AGE.map(function (n, i) { return { v: i, l: n }; }), v | 0, function (x) { fn(+x); }); }
+  function countSeg(v, fn) { return seg([{ v: 1, l: '1' }, { v: 2, l: '2' }, { v: 3, l: '3' }, { v: 5, l: 'Gruppe' }], v || 1, function (x) { fn(+x); }); }
   function trackPt(p) { var w = toWorld(p.x, p.y); return [M.clamp(w.x / C, 0, S.scene.cols), M.clamp(w.y / C, 0, S.scene.rows)]; }
-  function trackChip(k) { return chipCanvas(function (g, n) { g.fillStyle = '#d9d2bf'; g.fillRect(0, 0, n, n); var c = n / 1.5; window.RFSpur.paint(g, { k: k, p: [[-.2, .75], [1.7, .75]] }, 0, 9, k === 'riese' ? c * .8 : c); }); }
+  function trackChip(k) { return chipCanvas(function (g, n) { g.fillStyle = '#d9d2bf'; g.fillRect(0, 0, n, n); var c = n / 1.5; window.RFSpur.paint(g, { k: k, p: [[-.2, .75], [1.7, .75]] }, 0, 9, k === 'riese' ? c * .8 : k === 'drache' ? c * .62 : c); }); }
   function trackSgInput(v, on) { return h('input', { type: 'number', min: 0, max: 40, placeholder: 'kein', inputmode: 'numeric', value: v || '', class: 'trsg', onchange: function (e) { on(M.clamp(parseInt(e.target.value, 10) || 0, 0, 40)); } }); }
   function trackRow(p) {
     var K = window.RFSpur.KINDS;
-    p.appendChild(h('div', { class: 'row' }, h('div', { class: 'chips' }, Object.keys(K).map(function (k) { return h('button', { class: 'chip', 'data-track': k, 'aria-pressed': String(S.trackK === k), onclick: function () { S.trackK = k; renderPalette(); } }, trackChip(k), h('span', null, K[k][0])); }))));
-    p.appendChild(h('div', { class: 'row' }, h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Alter'), seg([{ v: false, l: 'Frisch' }, { v: true, l: 'Alt' }], S.trackOld, function (v) { S.trackOld = v; })),
+    p.appendChild(h('div', { class: 'row', id: 'trackGroups' }, seg(window.RFSpur.GROUPS.map(function (q) { return { v: q[0], l: q[1] }; }), S.trackG, function (v) { S.trackG = v; if (K[S.trackK][4] !== v) S.trackK = Object.keys(K).filter(function (k) { return K[k][4] === v; })[0]; renderPalette(); })));
+    p.appendChild(h('div', { class: 'row' }, h('div', { class: 'chips' }, Object.keys(K).filter(function (k) { return K[k][4] === S.trackG; }).map(function (k) { return h('button', { class: 'chip', 'data-track': k, 'aria-pressed': String(S.trackK === k), onclick: function () { S.trackK = k; renderPalette(); } }, trackChip(k), h('span', null, K[k][0])); }))));
+    p.appendChild(h('div', { class: 'row' }, h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Zustand'), ageSeg(S.trackOld, function (v) { S.trackOld = v; })), h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'Wie viele'), countSeg(S.trackN, function (v) { S.trackN = v; })),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'trackHid', checked: S.trackHid, onchange: function (e) { S.trackHid = e.target.checked; renderPalette(); } }), 'Verborgen, bis du sie aufdeckst'),
       S.trackHid ? h('div', { class: 'grp' }, h('span', { class: 'lbl' }, 'SG'), trackSgInput(S.trackSg, function (v) { S.trackSg = v; })) : null,
       h('span', { class: 'hintline' }, 'Weg in Laufrichtung ziehen. Vorhandene Fährte antippen bearbeitet sie.')));
@@ -749,18 +752,18 @@
   function trackTap(q) { var r = window.RFSpur.at(S.scene, q[0], q[1]); if (r) trackDialog(r.t); else toast('Den Weg der Fährte mit Finger, Stift oder Maus ziehen'); }
   function trackEdit(id, fn) { var t = (S.scene.tracks || []).filter(function (x) { return x.id === id; })[0]; if (!t) return; pushUndo(snapshot()); fn(t); touch(); if (S.mode === 'build') renderPalette(); invalidate(); }
   function trackDialog(t) {
-    var K = window.RFSpur.KINDS, v = { k: t.k, old: !!t.old, hid: !!t.hid, sg: t.sg || 0, rev: false };
-    modal('Fährte bearbeiten', h('div', { class: 'form' }, field('Art', h('select', { id: 'trackKind', onchange: function (e) { v.k = e.target.value; } }, Object.keys(K).map(function (k) { return h('option', { value: k, selected: k === t.k }, K[k][0]); }))),
-      field('Alter', seg([{ v: false, l: 'Frisch' }, { v: true, l: 'Alt' }], v.old, function (x) { v.old = x; })), field('Schwierigkeitsgrad (siehst nur du)', trackSgInput(v.sg, function (x) { v.sg = x; })),
+    var K = window.RFSpur.KINDS, v = { k: t.k, old: t.old | 0, n: t.n || 1, hid: !!t.hid, sg: t.sg || 0, rev: false };
+    modal('Fährte bearbeiten', h('div', { class: 'form' }, field('Art', h('select', { id: 'trackKind', onchange: function (e) { v.k = e.target.value; } }, window.RFSpur.GROUPS.map(function (q) { return h('optgroup', { label: q[1] }, Object.keys(K).filter(function (k) { return K[k][4] === q[0]; }).map(function (k) { return h('option', { value: k, selected: k === t.k }, K[k][0]); })); }))),
+      field('Zustand', ageSeg(v.old, function (x) { v.old = x; })), field('Wie viele', countSeg(v.n, function (x) { v.n = x; })), field('Schwierigkeitsgrad (siehst nur du)', trackSgInput(v.sg, function (x) { v.sg = x; })),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: v.hid, onchange: function (e) { v.hid = e.target.checked; } }), 'Verborgen, bis du sie aufdeckst'),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'trackRev', onchange: function (e) { v.rev = e.target.checked; } }), 'Laufrichtung umkehren')),
       [{ label: 'Löschen', kind: 'danger', icon: 'trash', onclick: function () { trackEdit(t.id, function () { S.scene.tracks = S.scene.tracks.filter(function (x) { return x.id !== t.id; }); }); } },
-        { label: 'Speichern', kind: 'primary', icon: 'check', onclick: function () { trackEdit(t.id, function (o) { o.k = v.k; if (v.old) o.old = 1; else delete o.old; if (v.sg) o.sg = v.sg; else delete o.sg; if (v.hid) o.hid = 1; else { delete o.hid; delete o.to; } if (v.rev) { o.p.reverse(); delete o.to; } }); } }]);
+        { label: 'Speichern', kind: 'primary', icon: 'check', onclick: function () { trackEdit(t.id, function (o) { o.k = v.k; if (v.old) o.old = v.old; else delete o.old; if (v.n > 1) o.n = v.n; else delete o.n; if (v.sg) o.sg = v.sg; else delete o.sg; if (v.hid) o.hid = 1; else { delete o.hid; delete o.to; } if (v.rev) { o.p.reverse(); delete o.to; } }); } }]);
   }
   /* im Spiel: Spieler folgen der Fährte, der Spielleiter deckt sie bis zur angetippten Stelle auf */
   function trackReveal(r) {
     var t = r.t, F = window.RFSpur, all = F.length(t.p), o = Math.min(F.open(t), all), done = o >= all - .01;
-    var box = modal('Fährte: ' + F.KINDS[t.k][0], h('div', { class: 'form' }, h('p', null, (t.old ? 'Alt' : 'Frisch') + (t.sg ? ', SG ' + t.sg : '') + '. ' + (done ? 'Die Spieler sehen sie ganz.' : o > 0 ? 'Die Spieler sehen die ersten ' + meters(o) + ' von ' + meters(all) + ' m.' : 'Die Spieler sehen sie noch nicht.')),
+    var box = modal('Fährte: ' + F.KINDS[t.k][0], h('div', { class: 'form' }, h('p', null, F.AGE[t.old | 0] + (t.n > 1 ? ', ' + (t.n > 3 ? 'eine Gruppe' : t.n + ' Wesen') : '') + (t.sg ? ', SG ' + t.sg : '') + '. ' + (done ? 'Die Spieler sehen sie ganz.' : o > 0 ? 'Die Spieler sehen die ersten ' + meters(o) + ' von ' + meters(all) + ' m.' : 'Die Spieler sehen sie noch nicht.')),
       h('div', { class: 'gmlist' }, r.at > o + .3 && r.at < all - .3 ? h('button', { class: 'btn', type: 'button', id: 'trTo', onclick: function () { go(function (x) { x.hid = 1; x.to = Math.round(r.at * 100) / 100; }); } }, 'Bis hierher zeigen') : null,
         done ? null : h('button', { class: 'btn primary', type: 'button', id: 'trAll', onclick: function () { go(function (x) { x.hid = 1; x.to = Math.ceil(all) + 1; }); } }, 'Ganz zeigen'),
         o > 0 ? h('button', { class: 'btn', type: 'button', id: 'trHide', onclick: function () { go(function (x) { x.hid = 1; delete x.to; }); } }, 'Verbergen') : null)), [{ label: 'Schließen' }]);
@@ -907,6 +910,7 @@
     var dvIn = h('input', { type: 'number', id: 'f-dv', value: t.dv || 0, min: 0, max: 36, step: 1.5 }), torchIn = h('input', { type: 'checkbox', id: 'f-torch', checked: !!t.torch });
     /* Dunkelsicht nach Volk vorschlagen (SRD): 18 m, bei Zwerg und Ork 36 m */
     figSel.addEventListener('change', function () { if (figSel.race === lastRace) return; lastRace = figSel.race; dvIn.value = { elf: 18, halbelf: 18, gnom: 18, halbork: 18, tiefling: 18, drachenblut: 18, zwerg: 36, ork: 36 }[figSel.race] || 0; });
+    var tpe = S.pres || S.guest ? null : window.RFTp.editor(t, function () { return Object.assign({}, t, { kind: kind, name: name.value, fig: figSel.value, race: figSel.race }); });
     /* Vorschau: genau so sieht die Figur danach auf der Karte aus */
     var prev = h('canvas', { id: 'f-preview', width: 240, height: 240, 'aria-label': 'Vorschau der Figur' });
     function drawPrev() {
@@ -920,13 +924,14 @@
       field('Art', seg([{ v: 'player', l: 'Spieler' }, { v: 'enemy', l: 'Gegner' }, { v: 'npc', l: 'NPC' }], kind, function (v) { kind = v; if (M.TOKEN_COLORS.player.concat(M.TOKEN_COLORS.enemy, M.TOKEN_COLORS.npc).indexOf(color) >= 0 && M.TOKEN_COLORS[v].indexOf(color) < 0) color = M.TOKEN_COLORS[v][0]; drawSw(); })),
       h('div', { class: 'field' }, h('span', { class: 'lbl' }, 'Figur'), figSel),
       h('div', { class: 'grid2' }, field('Dunkelsicht (m)', dvIn, '0 = keine'), h('label', { class: 'check' }, torchIn, 'Trägt eine Lichtquelle (6 m hell, 6 m dämmrig)')),
+      tpe ? tpe.el : null,
       field('Farbe', swWrap),
       h('label', { class: 'check' }, hid, 'Versteckt (Spieler sehen die Figur nicht)'),
       field('Größe in Feldern', seg([{ v: 0, l: 'winzig' }, { v: 1, l: '1' }, { v: 2, l: '2 (groß)' }, { v: 3, l: '3 (riesig)' }, { v: 4, l: '4' }], sizeVal, function (v) { sizeVal = v; })),
       h('div', { class: 'grid3' }, field('Bewegung (Felder)', speed, '6 Felder = 9 m'), field('Initiative-Modifikator', imod), field('Initiative-Wert', init, 'leer = noch nicht gewürfelt')),
       h('div', { class: 'grid2' }, field('Nahkampfwaffe', wsel), field('Reichweite (m)', rch)),
       field('Fernkampfwaffe', rsel), field('Zustände', condButton(t, 'f-conds')));
-    ['input', 'change', 'click'].forEach(function (ev) { body.addEventListener(ev, function () { setTimeout(drawPrev, 0); }); });
+    ['input', 'change', 'click'].forEach(function (ev) { body.addEventListener(ev, function (e) { setTimeout(drawPrev, 0); if (tpe && !(e.target.closest && e.target.closest('#f-tp'))) setTimeout(tpe.rules, 0); }); });
     name.addEventListener('input', figSel.redraw);
     drawPrev();
     modal('Figur bearbeiten', body, [
@@ -940,6 +945,7 @@
         if (oldSize !== t.size && M.livingOverlap(s, t.x, t.y, t.size, t.id)) toast('Achtung: Figuren überlappen sich');
         t.weapon = weap; t.reach = Math.max(0, +rch.value || 0); t.rweapon = rdraft.rweapon; t.rrange = rdraft.rrange; t.rmax = rdraft.rmax; t.speed = Math.max(0, +speed.value || 0); t.initMod = +imod.value || 0; t.init = init.value === '' ? null : +init.value;
         if (M.fightOf(s, t.id) && t.init !== null && !t.dead && t.moveLeft === null) t.moveLeft = t.speed;
+        if (tpe) tpe.save();
         if (wasHidden && !t.hidden) discovered(t);
         touch(); renderPanel(); renderHud(); invalidate();
       } }], { wide: true });
@@ -1194,21 +1200,21 @@
     if (conds) { t.gulp = ['Blind', 'Festgesetzt'].filter(function (k) { return !t.conds.some(function (c) { return c.k === k; }); }); t.gulp.forEach(function (k) { t.conds.push({ k: k, r: null }); }); }
     S.sel = q.id; M.updateSight(S.scene); touch(); renderPanel(); renderHud(); renderParty(); invalidate();
   }
-  function openMenu(t) {
-    closeMenu(); S.menuTok = t.id; S.sel = t.id;
-    var m = $('menu'), items = [];
+  /* Alles, was man mit einer Figur machen kann; Kampf und Entdecken zeigen dieselbe Liste */
+  function figItems(t) {
+    var items = [];
     var ride = t.veh ? M.vehicleById(S.scene, t.veh) : null;
     if (!t.dead && t.in) {
       items.push(['sword', 'Angriff', function () { startAttack(t); }]); items.push(['cond', 'Zustände' + (t.conds.length ? ' (' + t.conds.length + ')' : ''), function () { closeMenu(); conditionsDialog(t); }]); items.push(['skull', 'Tot', function () { setDead(t, true); }]);
     } else if (!t.dead) {
-      items.push(['move', ride ? M.VEHICLES[ride.t].name + ' bewegen' : 'Bewegen', function () { startMove(t); }]);
+      items.push(['move', ride ? M.VEHICLES[ride.t].name + ' bewegen' : 'Bewegen', function () { startMove(t); }, 'mvGo']);
       if (t.conc) items.push(['close', 'Konzentration beenden', function () { stopConc(t); }]);
       if (ride) items.push(['move', 'Aussteigen', function () { getOff(t); }]);
-      else M.vehiclesNear(S.scene, t).forEach(function (v) { items.push(['move', 'Einsteigen: ' + M.VEHICLES[v.t].name, function () { getOn(t, v); }]); });
+      else M.vehiclesNear(S.scene, t).forEach(function (v) { items.push(['move', 'Einsteigen: ' + M.VEHICLES[v.t].name, function () { getOn(t, v); }, 'exOn']); });
       if (t.kind === 'player' && S.scene.sight.on) {
-        items.push(['eye', 'Blickrichtung', function () { startFace(t, 'face'); }]);
-        items.push(['rotate', t.look === 'around' ? 'Erkunden beenden' : 'Erkunden (' + fmtM(S.scene.sight.r) + ' m, 180°)', function () { if (t.look !== 'around') { startFace(t, 'around'); return; } closeMenu(); t.look = 'normal'; touch(); invalidate(); }]);
-        items.push(['target', 'Gezielte Linie (' + fmtM(S.scene.sight.l) + ' m)', function () { startFace(t, 'line'); }]);
+        items.push(['eye', 'Blickrichtung', function () { startFace(t, 'face'); }, 'exFace']);
+        items.push(['rotate', t.look === 'around' ? 'Erkunden beenden' : 'Erkunden (' + fmtM(S.scene.sight.r) + ' m, 180°)', function () { if (t.look !== 'around') { startFace(t, 'around'); return; } closeMenu(); t.look = 'normal'; touch(); invalidate(); }, 'exAround']);
+        items.push(['target', 'Gezielte Linie (' + fmtM(S.scene.sight.l) + ' m)', function () { startFace(t, 'line'); }, 'exLine']);
       }
       items.push(['sword', 'Angriff', function () { startAttack(t); }]);
       items.push(['cond', 'Zustände' + (t.conds.length ? ' (' + t.conds.length + ')' : ''), function () { closeMenu(); conditionsDialog(t); }]);
@@ -1225,6 +1231,11 @@
     if (!S.pres && !S.guest && window.RFHelden.of(t)) items.unshift(['heart', 'Werte vom Handy', function () { closeMenu(); window.RFHelden.details(t.id); }]);
     if (!S.guest && M.fightOf(S.scene, t.id)) items.push(['close', 'Aus dem Kampf nehmen', function () { outOfFight(t); }]);
     items.push(['edit', 'Bearbeiten', function () { closeMenu(); tokenEdit(t); }]);
+    return items;
+  }
+  function openMenu(t) {
+    closeMenu(); S.menuTok = t.id; S.sel = t.id;
+    var m = $('menu'), items = figItems(t);
     m.className = 'on';
     m.appendChild(h('div', { class: 'menu-title' }, dname(t) + (t.in ? ' in ' + dname(M.holder(S.scene, t) || t) : '')));
     items.forEach(function (it) { m.appendChild(h('button', { class: 'mi', 'data-act': it[0], onclick: function (e) { e.stopPropagation(); it[2](); } }, icon(it[0], 22), it[1])); });
@@ -1270,7 +1281,7 @@
   function afterRide(msg) { closeMenu(); M.updateSight(S.scene); S.scene.fog.v++; touch(); renderPanel(); renderHud(); invalidate(); if (msg) toast(msg); }
   /* Aktionen einer Figur an Bord */
   function riderMenu(v, t) {
-    var s = S.scene; if (S.mode === 'combat') { openMenu(t); return; }
+    var s = S.scene; if (S.mode === 'combat' || canOrder()) { openMenu(t); return; }
     var items = [['move', 'Aussteigen', function () { getOff(t); }]];
     if (t.kind === 'player' && s.sight.on && !t.dead) {
       items.push(['eye', 'Blickrichtung', function () { startFace(t, 'face'); }]);
@@ -1468,10 +1479,28 @@
   B.init({ scene: function () { return S.scene; }, touch: function () { touch(); renderPanel(); invalidate(); }, walk: walkPet, later: petLater, say: function (o, t, text) { petHeard(o.id, text); if (!t.hidden) window.RFOnline.fx({ k: 'beg', a: o.id, t: t.id, s: text }); } });
   function petItems(t) {
     var s = S.scene, l = [], o = B.owner(s, t);
-    if (o && !t.dead) l.push([t.fol.stay ? 'move' : 'pause', t.fol.stay ? 'Komm mit (' + dname(o) + ')' : 'Bleib hier', function () { cancelAction(); closeMenu(); B.order(t, !t.fol.stay); }]);
-    B.pets(s, t.id).forEach(function (q) { if (!q.dead && !(S.pres && !M.tokenVisible(s, q))) l.push([q.fol.stay ? 'move' : 'pause', q.name + ': ' + (q.fol.stay ? 'Komm mit' : 'Bleib hier'), function () { cancelAction(); closeMenu(); B.order(q, !q.fol.stay); }]); });
-    if (!S.pres && !S.guest && !B.pets(s, t.id).length && (t.kind !== 'player' || o)) l.push(['person', o ? 'Begleitung ändern' : 'Begleiter von …', function () { cancelAction(); closeMenu(); petDialog(t); }]);
+    if (o && !t.dead) l.push([t.fol.stay ? 'move' : 'pause', t.fol.stay ? 'Komm mit (' + dname(o) + ')' : 'Bleib hier', function () { cancelAction(); closeMenu(); B.order(t, !t.fol.stay); }, 'exPet']);
+    var many = B.pets(s, t.id).filter(function (q) { return !q.dead && !(S.pres && !M.tokenVisible(s, q)); });
+    if (many.length > 1) l.push(['person', 'Begleiter (' + many.length + ') …', function () { cancelAction(); closeMenu(); petsDialog(t); }, 'exPets']);
+    else B.pets(s, t.id).forEach(function (q) { if (!q.dead && !(S.pres && !M.tokenVisible(s, q))) l.push([q.fol.stay ? 'move' : 'pause', q.name + ': ' + (q.fol.stay ? 'Komm mit' : 'Bleib hier'), function () { cancelAction(); closeMenu(); B.order(q, !q.fol.stay); }, 'exPet']); });
+    if (!S.pres && !S.guest && !B.pets(s, t.id).length && (t.kind !== 'player' || o)) l.push(['person', o ? 'Begleitung ändern' : 'Begleiter von …', function () { cancelAction(); closeMenu(); petDialog(t); }, 'exPet']);
     return l;
+  }
+  /* Mehrere Begleiter: eigenes Fenster statt einer Schaltfläche je Begleiter */
+  function petsDialog(o) {
+    var box = h('div', { class: 'form', id: 'petsBox' }), T = { folgt: 'folgt', bleibt: 'bleibt stehen', weg: 'kommt nicht hinterher', 'kämpft': 'ist im Kampf' };
+    function draw() {
+      var s = S.scene, me = M.tokenById(s, o.id), l = me ? B.pets(s, me.id).filter(function (q) { return !q.dead && !(S.pres && !M.tokenVisible(s, q)); }) : []; box.innerHTML = '';
+      if (!l.length) { box.appendChild(h('p', { class: 'muted' }, 'Keine Begleiter mehr.')); return; }
+      function act(fn) { return function () { fn(); draw(); }; }
+      box.appendChild(h('div', { class: 'petall' }, h('button', { type: 'button', class: 'btn', id: 'petsStay', disabled: l.every(function (q) { return q.fol.stay; }), onclick: act(function () { B.orderAll(me, true); }) }, icon('pause', 20), 'Alle bleiben hier'), h('button', { type: 'button', class: 'btn', id: 'petsCome', disabled: !l.some(function (q) { return q.fol.stay; }), onclick: act(function () { B.orderAll(me, false); }) }, icon('move', 20), 'Alle kommen mit')));
+      l.forEach(function (q) {
+        var st = B.state(s, q), lf = lifeOf(q);
+        box.appendChild(h('div', { class: 'petline' + (st === 'weg' ? ' warn' : ''), 'data-petline': q.id }, h('span', { class: 'mini', style: 'background:' + q.color }, M.tokenLabel(q)), h('div', { class: 'pn' }, h('b', null, dname(q)), h('small', null, (T[st] || st) + (lf ? ' · ' + lf.hp + '/' + lf.max + ' TP' : ''))),
+          h('button', { type: 'button', class: 'btn', onclick: act(function () { B.order(q, !q.fol.stay); }) }, icon(q.fol.stay ? 'move' : 'pause', 18), q.fol.stay ? 'Komm mit' : 'Bleib hier')));
+      });
+    }
+    draw(); modal('Begleiter von ' + dname(o), box, [{ label: 'Fertig', kind: 'primary', icon: 'check' }], { focus: false });
   }
   function petDialog(t) {
     var s = S.scene, o = B.owner(s, t), l = s.tokens.filter(function (q) { return q.kind === 'player' && q !== t && !(q.fol && q.fol.id); }); if (!l.length) { toast('Es ist kein Spieler auf der Karte'); return; }
@@ -1602,7 +1631,7 @@
     fill(); modal('Waffen der Spieler', body, [{ label: 'Fertig', kind: 'primary' }]);
   }
   function startAttack(t) {
-    closeMenu(); S.action = { type: 'attack', tokId: t.id }; S.sel = t.id; renderHud(); invalidate(); autoAim();
+    closeMenu(); if (S.mode === 'explore') setMode('combat'); /* angegriffen wird im Kampf-Reiter */ S.action = { type: 'attack', tokId: t.id }; S.sel = t.id; renderHud(); invalidate(); autoAim();
   }
   /* Rüstungsklasse, soweit der Spielleiter sie kennt: vom Handy, sonst von der Karte */
   function acOf(t) { var q = t && window.RFHelden.of(t); return q ? q.e.d.ac || 0 : t && t.ac || 0; }
@@ -1653,12 +1682,12 @@
       chosen = true; S.action = null;
       if (att.hidden) { att.hidden = false; var tf = M.fightOf(S.scene, tgt.id); if (tf && !M.fightOf(S.scene, att.id)) { if (att.init === null) M.appendInit(S.scene, [att]); tf.ids.push(att.id); tf.start[att.id] = [att.x, att.y]; att.moveLeft = att.speed; } else if (att.init === null) M.appendInit(S.scene, [att]); touch(); renderPanel(); } /* greift aus dem Versteck an: wird sichtbar, behält seinen Platz */
       renderHud();
-      if (result === 'hit' && !od && !S.guest) window.RFTp.propose({ a: att.id, st: style === 'spell' ? 'spell' : style === 'ranged' ? 'ranged' : 'melee', who: dname(att), n: '', v: null, ty: '', ids: [tgt.id] });
+      var asked = result === 'hit' && !od && !S.guest && window.RFTp.propose({ a: att.id, st: style === 'spell' ? 'spell' : style === 'ranged' ? 'ranged' : 'melee', who: dname(att), n: '', v: null, ty: '', ids: [tgt.id] });
       if (result === 'hit' && style !== 'spell') concCheck(tgt);
       playAttack(att, tgt, style, result !== 'miss', false, od || (nat ? { nat: nat } : null)).then(function () {
         var kill = result === 'kill';
         return (kill ? setDead(tgt, true) : Promise.resolve());
-      }).then(function () { S.busy = false; S.sel = att.id; invalidate(); if (od) window.RFZiel.end(od, result, { n: result === 'miss' ? 0 : 1, kd: result === 'kill' ? 1 : 0, ids: [tgt.id] }); else if (S.mode === 'combat') openMenu(att); });
+      }).then(function () { S.busy = false; S.sel = att.id; invalidate(); if (od) window.RFZiel.end(od, result, { n: result === 'miss' ? 0 : 1, kd: result === 'kill' ? 1 : 0, ids: [tgt.id] }); else if (S.mode === 'combat' && !asked) openMenu(att); /* sonst läge das Menü über der Frage nach dem Schaden */ });
     }
     if (od && od.auto === 'miss') { go('miss'); return; } /* natürliche 1 */
     if (S.guest && S.scene.hitBy !== 'sp') { askMaster(att, tgt, style, od, cov, body, go, function () { if (!chosen) { S.busy = false; if (od) window.RFZiel.unlock(); invalidate(); } }); return; }
@@ -2195,7 +2224,11 @@
   function exploreActions(a, t) {
     var s = S.scene, items = [];
     function add(id, ic, label, fn) { items.push(h('button', { class: 'btn', id: id, onclick: fn }, icon(ic, 20), label)); }
-    if (a.veh) M.ridersOf(s, a.veh).forEach(function (r) { add('exOff', 'move', 'Aussteigen: ' + dname(r), function () { cancelAction(); getOff(r); }); });
+    if (!a.veh && canOrder()) { /* Spielleiter: dieselben Möglichkeiten wie im Kampf */
+      figItems(t).forEach(function (it) { if (it[3] !== 'mvGo') add(it[3] || null, it[0], it[1], function () { cancelAction(); it[2](); }); });
+      return h('div', { class: 'hud-btns wrap all', id: 'figAll' }, items);
+    }
+    if (a.veh) M.ridersOf(s, a.veh).forEach(function (r) { if (canOrder()) add(null, 'person', dname(r) + ' …', function () { cancelAction(); openMenu(r); }); add('exOff', 'move', 'Aussteigen: ' + dname(r), function () { cancelAction(); getOff(r); }); });
     else {
       if (t.kind === 'player' && s.sight.on) {
         add('exFace', 'eye', 'Blickrichtung', function () { startFace(t, 'face'); });
@@ -2952,7 +2985,7 @@
     if (S.mode === 'explore' && ((S.action && /^(move|face|line|around|fell)$/.test(S.action.type)) || exploreMover(cell) || tapsVehicle(M.vehicleAt(S.scene, cell.x, cell.y)))) { drag.kind = 'tap'; return; }
     if (S.mode === 'explore' && S.tool === 'foe') { drag.kind = 'tap'; return; }
     if (S.mode === 'build' && S.tool === 'place') { if (fingerPan) { drag.kind = 'tap'; return; } drag.kind = 'placerect'; S.rectPrev = { x1: cell.x, y1: cell.y, x2: cell.x, y2: cell.y }; invalidate(); return; }
-    if (S.mode === 'build' && S.tool === 'track') { if (fingerPan) { drag.kind = 'tap'; return; } drag.kind = 'track'; S.trackDraft = { k: S.trackK, old: S.trackOld ? 1 : 0, p: [trackPt(p)] }; return; }
+    if (S.mode === 'build' && S.tool === 'track') { if (fingerPan) { drag.kind = 'tap'; return; } drag.kind = 'track'; S.trackDraft = { k: S.trackK, old: S.trackOld | 0, n: S.trackN, p: [trackPt(p)] }; return; }
     if (S.mode === 'build' && S.tool === 'start') { drag.kind = 'tap'; return; }
     if (S.mode === 'explore' && S.tool !== 'hand' && !S.scene.fog.on) { toast('Erst den Nebel aktivieren'); return; }
     if (S.mode === 'explore' && isFogBrush()) {
@@ -3065,7 +3098,7 @@
     } else if (d.kind === 'track') {
       var td = S.trackDraft; S.trackDraft = null; invalidate(); if (!td) return;
       if (window.RFSpur.length(td.p) < .8) { trackTap(td.p[0]); return; }
-      var tn = { id: M.uid(), k: td.k, lv: S.scene.lv | 0, p: window.RFSpur.smooth(td.p) }; if (td.old) tn.old = 1; if (S.trackHid) { tn.hid = 1; if (S.trackSg) tn.sg = S.trackSg; }
+      var tn = { id: M.uid(), k: td.k, lv: S.scene.lv | 0, p: window.RFSpur.smooth(td.p) }; if (td.old) tn.old = td.old; if (td.n > 1) tn.n = td.n; if (S.trackHid) { tn.hid = 1; if (S.trackSg) tn.sg = S.trackSg; }
       pushUndo(snapshot()); S.scene.tracks = window.RFSpur.clean((S.scene.tracks || []).concat([tn]), S.scene.cols, S.scene.rows); touch(); renderPalette();
     } else if (d.kind === 'placerect') {
       var pr = S.rectPrev, cx = S.scene.cols - 1, cy = S.scene.rows - 1; S.rectPrev = null; invalidate(); if (!pr) return;
@@ -3121,6 +3154,7 @@
         if (S.tool === 'hand' && !M.canStopAt(s, S.reach.tok, S.reach.res, tg.x, tg.y) && !M.tokenAt(s, cell.x, cell.y) && worldTap(cell, pt)) return;
         onMoveTap(cell); return;
       }
+      var lies = canOrder() && S.tool === 'hand' && M.tokenAt(s, cell.x, cell.y); if (lies && lies.dead) { openMenu(lies); return; }
       if (S.tool === 'hand') { if (!M.tokenAt(s, cell.x, cell.y) && !worldTap(cell, pt)) objectDialog(cell); invalidate(); return; }
     }
     if (S.mode === 'explore' && S.tool === 'foe') {

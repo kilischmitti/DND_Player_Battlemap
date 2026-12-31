@@ -10,6 +10,9 @@
   function has(t) { return !!t && t.hpm > 0; }
   /* Spieler mit Papierbogen: TP führt der Spielleiter hier; mit verbundenem Handy gilt das Handy */
   function mine(t) { return has(t) && !root.RFHelden.of(t); }
+  /* Spieler mit verbundenem Handy: TP führt das Handy, der Spielleiter schickt nur die Änderung dorthin */
+  function phone(t) { return !!t && root.RFHelden.canHurt(t); }
+  function now(t) { var q = root.RFHelden.life(t); return q ? { hp: q.hp, max: q.max, tmp: q.tmp } : { hp: t.hp, max: t.hpm, tmp: 0 }; }
   /* neue Figur: Regelwerte eintragen */
   var TINY = ' imp frosch krabbe spinne schlange ratte fledermaus skorpion rabe irrlicht quasit pixie homunkulus blutmuecke katze adler eule ';
   function fill(t) { if (t.kind !== 'player' && t.size === 1 && !/^riesen/i.test(t.name || '') && TINY.indexOf(' ' + root.RFFig.keyFor(t) + ' ') >= 0) t.tiny = 1; return fillHp(t); }
@@ -41,21 +44,25 @@
   function part(v, f) { return Math.floor(v * f + 1e-9); } /* wie im Regelwerk abrunden */
   /* Vorschlag: { who, n, ty, v (null = noch eintippen), half, ids, k (Handy) } */
   function propose(p) {
-    p.ids = p.ids.filter(function (id) { return mine(A.token(id)) && !A.token(id).dead; }); if (!p.ids.length) return false;
-    p.id = ++seq; p.f = {}; p.ids.forEach(function (id) { p.f[id] = p.half ? .5 : 1; }); list.push(p); if (list.length > 6) list.shift(); A.hints(); return true;
+    p.ids = p.ids.filter(function (id) { var t = A.token(id); return t && !t.dead && (mine(t) || phone(t)); }); if (!p.ids.length) return false;
+    p.id = ++seq; p.f = {}; p.ids.forEach(function (id) { p.f[id] = p.half || root.RFHelden.stone(A.token(id)) ? .5 : 1; }); list.push(p); if (list.length > 6) list.shift(); A.hints(); return true;
   }
   function drop(id) { list = list.filter(function (p) { return p.id !== id; }); A.hints(); }
   function apply(p, only) {
     if (!(p.v > 0)) { A.toast('Schaden eintragen'); return; }
-    var back = [], text = [], hit = []; if (p.a) { p.ids.forEach(function (id) { var t = A.token(id), n = part(p.v, only === undefined ? p.f[id] : only); if (t && !t.dead && n) hit.push([id, n, Math.max(0, n - t.hp)]); }); if (hit.length) book({ k: 'dmg', a: p.a, st: p.st || 'melee', l: hit }); }
+    var back = [], text = [], hit = []; if (p.a) { p.ids.forEach(function (id) { var t = A.token(id), n = part(p.v, only === undefined ? p.f[id] : only); if (t && !t.dead && n) hit.push([id, n, Math.max(0, n - now(t).hp - now(t).tmp)]); }); if (hit.length) book({ k: 'dmg', a: p.a, st: p.st || 'melee', l: hit }); }
     p.ids.forEach(function (id) {
-      var t = A.token(id), n = part(p.v, only === undefined ? p.f[id] : only); if (!t || t.dead) return; back.push([id, t.hp, false]); if (n) change(t, -n);
+      var t = A.token(id), n = part(p.v, only === undefined ? p.f[id] : only); if (!t || t.dead) return;
+      if (!mine(t)) { /* Handy: dort wird abgezogen, mit temporären TP und Konzentration */
+        if (!n) { text.push(t.name + ' −0'); return; } var ref = root.RFHelden.hurt(t, -n, p.ty, p.who); if (ref) { back.push([id, 0, ref]); text.push(t.name + ' −' + n + ', ans Handy geschickt'); } else text.push(t.name + ': Handy nicht verbunden, −' + n + ' bitte ansagen'); return;
+      }
+      back.push([id, t.hp, false]); if (n) change(t, -n);
       text.push(t.name + ' −' + n + (t.hp ? ' (' + t.hp + '/' + t.hpm + ')' : t.kind === 'player' ? ', 0 TP' : ', besiegt')); if (!t.hp && p.k && t.kind !== 'player') A.killed(p.k, A.shown(t) ? t.name : 'Gegner');
     });
     list = list.filter(function (q) { return q !== p; }); note(text.join(' · '), back, hit.length ? { a: p.a, st: p.st || 'melee', l: hit } : null);
   }
   function note(text, back, hit) { list = list.filter(function (q) { return !q.back; }); list.push({ id: ++seq, back: back, text: text, hit: hit }); clearTimeout(undoT); undoT = setTimeout(function () { list = list.filter(function (q) { return !q.back; }); A.hints(); }, 9000); A.hints(); }
-  function undo(p) { if (p.hit) book({ k: 'dmg', a: p.hit.a, st: p.hit.st, l: p.hit.l.map(function (q) { return [q[0], -q[1], -q[2]]; }) }); p.back.forEach(function (b) { var t = A.token(b[0]); if (t && t.kind === 'player' && b[1] > t.hp) book({ k: 'tp', id: t.id, v: b[1] - t.hp, un: 1 }); }); p.back.forEach(function (b) { var t = A.token(b[0]); if (!t) return; if (t.kind === 'player' && b[1] > 0 && !t.hp) A.cond(t, 'Bewusstlos', false); t.hp = b[1]; if (t.dead) A.setDead(t, false); }); drop(p.id); A.changed(); }
+  function undo(p) { p.back = p.back.filter(function (b) { if (b[2]) root.RFHelden.unhurt(b[2]); return !b[2]; }); if (p.hit) book({ k: 'dmg', a: p.hit.a, st: p.hit.st, l: p.hit.l.map(function (q) { return [q[0], -q[1], -q[2]]; }) }); p.back.forEach(function (b) { var t = A.token(b[0]); if (t && t.kind === 'player' && b[1] > t.hp) book({ k: 'tp', id: t.id, v: b[1] - t.hp, un: 1 }); }); p.back.forEach(function (b) { var t = A.token(b[0]); if (!t) return; if (t.kind === 'player' && b[1] > 0 && !t.hp) A.cond(t, 'Bewusstlos', false); t.hp = b[1]; if (t.dead) A.setDead(t, false); }); drop(p.id); A.changed(); }
   function renderHints(box) {
     var h = A.h; list.forEach(function (p) {
       if (p.back) { box.appendChild(h('div', { class: 'hhint', 'data-tp': 'done' }, h('span', null, p.text), h('button', { class: 'btn', type: 'button', onclick: function () { undo(p); } }, A.icon('undo', 18), 'Zurück'))); return; }
@@ -73,11 +80,36 @@
         facs.appendChild(h('span', { class: 'tpown' }, oi, ob)); row.appendChild(facs); label();
         inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') apply(p); });
       } else {
-        var multi = h('div', { class: 'tpmulti' }); p.ids.forEach(function (id) { var t = A.token(id), oi = own(function () {}); if (!t) return; multi.appendChild(h('div', { 'data-t': id }, h('b', null, t.name), h('small', null, t.hp + '/' + t.hpm), A.seg([{ v: 0, l: '0' }].concat(FAC.map(function (f) { return { v: f[0], l: f[1] }; })), p.f[id], function (v) { p.f[id] = +v; oi.value = ''; }), oi)); var bad; oi.addEventListener('input', function () { var r = ratio(oi.value); bad = !!oi.value && r === null; oi.classList.toggle('bad', bad); if (r !== null) { p.f[id] = r; Array.prototype.forEach.call(oi.parentNode.querySelectorAll('.seg button'), function (b) { b.setAttribute('aria-pressed', 'false'); }); } }); });
+        var multi = h('div', { class: 'tpmulti' }); p.ids.forEach(function (id) { var t = A.token(id), oi = own(function () {}); if (!t) return; multi.appendChild(h('div', { 'data-t': id }, h('b', null, t.name), h('small', null, now(t).hp + '/' + now(t).max), A.seg([{ v: 0, l: '0' }].concat(FAC.map(function (f) { return { v: f[0], l: f[1] }; })), p.f[id], function (v) { p.f[id] = +v; oi.value = ''; }), oi)); var bad; oi.addEventListener('input', function () { var r = ratio(oi.value); bad = !!oi.value && r === null; oi.classList.toggle('bad', bad); if (r !== null) { p.f[id] = r; Array.prototype.forEach.call(oi.parentNode.querySelectorAll('.seg button'), function (b) { b.setAttribute('aria-pressed', 'false'); }); } }); });
         row.appendChild(multi); row.appendChild(h('button', { class: 'btn primary', type: 'button', onclick: function () { apply(p); } }, 'Abziehen'));
       }
       (row.querySelector('.tpfacs') || row).appendChild(h('button', { class: 'btn ghost icon-only', type: 'button', 'aria-label': 'Verwerfen', onclick: function () { drop(p.id); } }, A.icon('close', 18))); box.appendChild(row);
     });
+  }
+
+  /* ---------- Trefferpunkte im Fenster „Figur bearbeiten“ ----------
+     draft() liefert die Figur, wie sie im Fenster gerade eingestellt ist. Andere Figur gewählt: Unveränderte Regelwerte ziehen mit. */
+  function editor(t, draft) {
+    var h = A.h, live = !!root.RFHelden.of(t), old = rule(t), full = !has(t) || t.hp === t.hpm;
+    function num(id, v, hi, ph) { return h('input', { type: 'number', inputmode: 'numeric', id: id, min: 0, max: hi, value: v || v === 0 ? v : '', placeholder: ph }); }
+    var hp = num('f-hp', has(t) ? t.hp : '', 999, 'voll'), max = num('f-hpm', t.hpm || '', 999, 'keine'), ac = num('f-ac', t.ac || '', 99, '–'), more = h('div', { class: 'tprow', id: 'f-tprule' }), box = h('div', { class: 'field', id: 'f-tp' }, h('span', { class: 'lbl' }, 'Für den Kampf'));
+    function val(i, hi) { return i.value.trim() === '' || !isFinite(+i.value) ? null : Math.max(0, Math.min(hi, Math.round(+i.value))); }
+    function put(m, c) { max.value = m; hp.value = t.dead ? 0 : m; if (c !== undefined) ac.value = c; }
+    function rules() {
+      var d = draft(), r = rule(d); more.innerHTML = '';
+      if (r !== old && !(r && old && r.hp === old.hp && r.ac === old.ac)) { var same = old ? val(max, 999) === old.hp && val(ac, 99) === old.ac : val(max, 999) === null; if (same && (r || old)) { if (r) put(r.hp, r.ac); else { max.value = hp.value = ac.value = ''; } } old = r; }
+      if (r) { more.appendChild(h('button', { type: 'button', class: 'btn', id: 'f-tpstd', onclick: function () { put(r.hp, r.ac); } }, 'Regelwerk: ' + r.hp + ' TP, RK ' + r.ac)); more.appendChild(h('button', { type: 'button', class: 'btn', id: 'f-tproll', onclick: function () { put(throwDice(r.roll), ac.value === '' ? r.ac : undefined); } }, A.icon('dice', 20), 'Auswürfeln (' + r.roll.replace('d', 'W') + ')')); }
+    }
+    if (live) box.appendChild(h('p', { class: 'muted' }, 'Trefferpunkte und Rüstungsklasse kommen vom Handy.'));
+    else { box.appendChild(h('div', { class: 'grid3' }, A.field('TP jetzt', hp), A.field('TP Höchstwert', max), A.field('Rüstungsklasse', ac))); box.appendChild(more); box.appendChild(h('p', { class: 'muted' }, 'Sieht nur der Spielleiter.')); rules(); }
+    /* nach dem Speichern der übrigen Felder */
+    function save() {
+      if (live) return; var m = val(max, 999), v = val(hp, 999), c = val(ac, 99), was = t.hp, kept = has(t) && v === t.hp && full; if (c) t.ac = c; else delete t.ac;
+      if (!m) { delete t.hp; delete t.hpm; return; } t.hpm = m; t.hp = t.dead ? 0 : v === null || kept ? m : Math.min(m, v); delete t.bogen;
+      if (t.dead || (t.hp > 0) === (was === undefined || was > 0)) return;
+      if (t.kind === 'player') A.cond(t, 'Bewusstlos', t.hp === 0); else if (t.hp === 0) A.setDead(t, true);
+    }
+    return { el: box, save: save, rules: rules };
   }
 
   /* ---------- Fenster einer Figur ---------- */
@@ -102,5 +134,5 @@
     }
     draw(); A.modal(t.name, box, [{ label: 'Fertig', kind: 'primary', icon: 'check' }], { focus: false });
   }
-  root.RFTp = { mine: mine, init: function (a) { A = a; }, rule: rule, has: has, counted: counted, wounded: wounded, fill: fill, strip: strip, keep: keep, change: change, propose: propose, renderHints: renderHints, dialog: dialog, reset: function () { list = []; }, get list() { return list; } };
+  root.RFTp = { editor: editor, mine: mine, init: function (a) { A = a; }, rule: rule, has: has, counted: counted, wounded: wounded, fill: fill, strip: strip, keep: keep, change: change, propose: propose, renderHints: renderHints, dialog: dialog, reset: function () { list = []; }, get list() { return list; } };
 })(window);
