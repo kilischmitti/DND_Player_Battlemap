@@ -905,6 +905,7 @@
       if (o.t === 'tuer') { var fd = foldGroup(s, o); if (fd) { if (fd.first) { var df = st.fx && st.fx['tuer:' + o.x + ',' + o.y]; g.save(); g.translate(o.x * C, o.y * C); g.scale(C, C); if (fd.up) { g.translate(1, 0); g.rotate(Math.PI / 2); } drawFold(g, fd.n, df ? df.k : o.closed ? 0 : 1); g.restore(); } continue; } }
       var f = M.fp(o), oz = M.isSquare(o.t) ? (o.z || 1) : 1, mv = o.id && st.fx && st.fx['obj:' + o.id]; g.save(); g.translate(((mv ? mv.px : o.x) + f.w / 2) * C, ((mv ? mv.py : o.y) + f.h / 2) * C);
       if (o.t === 'gemaelde') { g.scale(C, C); g.rotate((o.r || 0) * Math.PI / 2); root.RFBild.draw(g, o.z || 1, o.v); }
+      else if (o.t === 'raetsel') { g.scale(C, C); g.rotate((o.r || 0) * Math.PI / 2); var rz = o.rz && s.riddles && s.riddles[o.rz]; root.RFRaetsel.paint(g, o.v, !!(rz && rz.done)); }
       else if (o.t === 'treppe') { g.scale(C, C); g.rotate((o.r || 0) * Math.PI / 2); drawStairs(g, o.z || 1, o.w || 1); }
       else { g.scale(C * oz, C * oz); root.RFDeko.lw = Math.pow(oz, -.55); drawObject(g, o.t, M.isVehicle(o) ? (mv && mv.ang !== undefined ? mv.ang / (Math.PI / 2) : M.heading(o) / 2) : o.r, o.t === 'tuer' ? !o.closed : o.v); root.RFDeko.lw = 1; }
       g.restore();

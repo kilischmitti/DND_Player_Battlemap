@@ -97,6 +97,7 @@
         base = patch(base, m.ops); app.adopt(base);
         all({ t: 'patch', ops: m.ops }); /* an alle zurück: so gilt überall die Reihenfolge des Spielleiters */
       } else if (m.t === 'fx') { app.replay(m.e); conns.forEach(function (o) { if (o !== c) send(o, m); }); }
+      else if (m.t === 'rz') root.RFRaetsel.fromGuest(m);
       else if (m.t === 'urteil') root.RFUrteil.ask(c, m); else if (m.t === 'urteilWeg') root.RFUrteil.withdraw(c, m.id);
       else if (m.t === 'zielNimmt' || m.t === 'zielEnde') root.RFZiel.fromGuest(m, c);
       /* Gekoppelte Ansichten der Spielergeräte: der Spielleiter reicht sie nur weiter, seine eigene Ansicht bleibt */

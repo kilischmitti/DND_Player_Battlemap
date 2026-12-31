@@ -78,13 +78,13 @@
     { key: 'ruine', name: 'Ruine' }, { key: 'zaun', name: 'Zaun' }, { key: 'kisten', name: 'Kisten' }, { key: 'amboss', name: 'Amboss' }, { key: 'kessel', name: 'Kessel' },
     { key: 'tanne', name: 'Schneetanne' }, { key: 'busch', name: 'Busch' }, { key: 'stumpf', name: 'Baumstumpf' }, { key: 'kristall', name: 'Kristalle' },
     { key: 'holzstapel', name: 'Holzstapel' }, { key: 'hackklotz', name: 'Hackklotz' }, { key: 'heuballen', name: 'Heuballen' }, { key: 'saecke', name: 'Säcke' }, { key: 'bank', name: 'Bank' }, { key: 'stuhl', name: 'Stuhl' }, { key: 'schrank', name: 'Schrank' },
-    { key: 'waffenstaender', name: 'Waffenständer' }, { key: 'fackel', name: 'Fackel' }, { key: 'falle', name: 'Falle' }, { key: 'teleport', name: 'Teleportfeld' }, { key: 'geheimtuer', name: 'Geheimtür' }, { key: 'laterne', name: 'Laterne' }, { key: 'anker', name: 'Anker' }, { key: 'netz', name: 'Fischernetz' }, { key: 'kaefig', name: 'Käfig' }, { key: 'sarg', name: 'Sarg' }, { key: 'leiter', name: 'Leiter' },
+    { key: 'waffenstaender', name: 'Waffenständer' }, { key: 'fackel', name: 'Fackel' }, { key: 'falle', name: 'Falle' }, { key: 'teleport', name: 'Teleportfeld' }, { key: 'geheimtuer', name: 'Geheimtür' }, { key: 'raetsel', name: 'Rätsel' }, { key: 'laterne', name: 'Laterne' }, { key: 'anker', name: 'Anker' }, { key: 'netz', name: 'Fischernetz' }, { key: 'kaefig', name: 'Käfig' }, { key: 'sarg', name: 'Sarg' }, { key: 'leiter', name: 'Leiter' },
     { key: 'pilze', name: 'Pilze' }, { key: 'grabstein', name: 'Grabstein' }, { key: 'skelett', name: 'Skelett' },
     { key: 'teppich', name: 'Teppich' }, { key: 'banner', name: 'Banner' }, { key: 'ofen', name: 'Ofen' }, { key: 'kerzen', name: 'Kerzen' }, { key: 'buecher', name: 'Bücherstapel' }, { key: 'pflanze', name: 'Topfpflanze' }, { key: 'spinnweben', name: 'Spinnweben' },
     { key: 'knochen', name: 'Knochenhaufen' }, { key: 'eiszapfen', name: 'Eiszapfen' }, { key: 'schneehaufen', name: 'Schneehaufen' }, { key: 'schilf', name: 'Schilf' }, { key: 'poller', name: 'Poller' }, { key: 'wagenrad', name: 'Wagenrad' }, { key: 'seekiste', name: 'Fischkiste' }
   ];
   var CATS = [
-    { key: 'bau', name: 'Gebäude', objs: ['tuer', 'geheimtuer', 'falle', 'teleport', 'treppe', 'bruecke', 'saeule', 'ruine', 'zaun'] },
+    { key: 'bau', name: 'Gebäude', objs: ['tuer', 'geheimtuer', 'falle', 'teleport', 'raetsel', 'treppe', 'bruecke', 'saeule', 'ruine', 'zaun'] },
     { key: 'raum', name: 'Einrichtung', objs: ['tisch', 'bett', 'truhe', 'fass', 'kisten', 'regal', 'thron', 'altar', 'statue', 'spiegel', 'gemaelde', 'feuer', 'kessel', 'amboss', 'bank', 'stuhl', 'schrank', 'saecke', 'waffenstaender', 'fackel', 'laterne', 'kaefig', 'sarg', 'leiter', 'teppich', 'banner', 'ofen', 'kerzen', 'buecher', 'pflanze', 'spinnweben', 'knochen'] },
     { key: 'natur', name: 'Draußen', objs: ['baum', 'tanne', 'busch', 'stumpf', 'fels', 'kristall', 'pilze', 'brunnen', 'grabstein', 'skelett', 'holzstapel', 'hackklotz', 'heuballen', 'eiszapfen', 'schneehaufen', 'schilf'] },
     { key: 'reise', name: 'Lager und Wege', objs: ['kutsche', 'karren', 'schlitten', 'boot', 'zelt', 'marktstand', 'wegweiser', 'anker', 'netz', 'poller', 'seekiste', 'wagenrad'] }
@@ -93,7 +93,7 @@
   var TELEPORTS = [{ key: 'sichtbar', name: 'sichtbar' }, { key: 'verborgen', name: 'verborgen' }];
   function vs(a) { return a.map(function (q) { return { key: q[0], name: q[1] }; }); }
   /* Arten je Objekt; die erste ist die Standardart (auch für ältere Karten) */
-  var VARIANTS = { teleport: TELEPORTS, statue: STATUES,
+  var VARIANTS = { teleport: TELEPORTS, raetsel: vs([['tafel', 'Steintafel'], ['podest', 'Podest'], ['kreis', 'Runenkreis'], ['truhe', 'Verschlossene Truhe']]), statue: STATUES,
     boot: vs([['ruderboot', 'Ruderboot'], ['kanu', 'Kanu'], ['floss', 'Floß'], ['segelboot', 'Segelboot'], ['langschiff', 'Langschiff'], ['segler', 'Großer Segler'], ['kahn', 'Frachtkahn'], ['wrack', 'Wrack']]),
     kutsche: vs([['kutsche', 'Kutsche'], ['planwagen', 'Planwagen'], ['kaefigwagen', 'Käfigwagen'], ['haendler', 'Händlerwagen']]),
     karren: vs([['heu', 'Heukarren'], ['hand', 'Handkarren'], ['fass', 'Fasskarren'], ['erz', 'Erzlore']]),
@@ -149,7 +149,7 @@
       m: 1.5, diag: 2, grid: true, slowF: 2, slowOff: [], sight: { ver: 2, on: true, angle: 90, keep: 'open', n: 6, d: 10, r: 15, l: 18 }, lv: 0, levels: null, /* Ebenen: levels = [{ name, data }], data nur für inaktive Ebenen */
       terrain: new Uint8Array(cols * rows), objects: [], tokens: [],
       fights: {},
-      counters: { player: 0, enemy: 0, npc: 0 }, starts: [], places: [], tracks: [], chalk: [], stash: [], marks: [], zones: [], dark: false, time: 'mittag', moon: 'neu', weather: 'klar', range: {}, wxInt: {}, roof: new Uint8Array(cols * rows), updated: Date.now(),
+      counters: { player: 0, enemy: 0, npc: 0 }, starts: [], places: [], tracks: [], riddles: {}, chalk: [], stash: [], marks: [], zones: [], dark: false, time: 'mittag', moon: 'neu', weather: 'klar', range: {}, wxInt: {}, roof: new Uint8Array(cols * rows), updated: Date.now(),
       fog: { on: true, r: new Uint8Array(cols * rows), v: 0 }, /* r: 1 = aufgedeckt, 2 = schemenhaft (Gelände halbtransparent sichtbar, Gegner verborgen), 3 = bekannt (flache Graustufenkarte aus Erzählungen), 0 = verdeckt */
       bg: null /* Hintergrundbild: { imgId, w, h, x, y, s, op, on } */
     };
@@ -172,13 +172,15 @@
     return out;
   }
   /* Benannte Orte: Rechtecke mit Ebene, siehe js/orte.js */
-  function packObj(o) { var q = { x: o.x, y: o.y, t: o.t, r: o.r || 0, z: o.z || 1 }; if (o.id) q.id = o.id; if (o.burn) q.burn = JSON.parse(JSON.stringify(o.burn)); if (o.speed) q.speed = o.speed; if (typeof o.h === 'number') q.h = o.h; if (o.known) q.known = true; if (o.open) q.open = true; if (o.under) q.under = o.under; if (o.closed) q.closed = true; if (o.t === 'treppe' && (o.w || 1) > 1) q.w = o.w; if (hasTarget(o.t) && typeof o.to === 'number' && o.to >= 0) q.to = o.to; if (o.v) q.v = o.v; if (o.t === 'teleport') { if (typeof o.tx === 'number') { q.tx = o.tx; q.ty = o.ty; if (typeof o.tl === 'number') q.tl = o.tl; } if (o.n) q.n = o.n; } if (o.t === 'bruecke') { q.up = !!o.up; if ((o.w || 1) > 1) q.w = o.w; } return q; }
+  function packObj(o) { var q = { x: o.x, y: o.y, t: o.t, r: o.r || 0, z: o.z || 1 }; if (o.id) q.id = o.id; if (o.rz) q.rz = o.rz; if (o.burn) q.burn = JSON.parse(JSON.stringify(o.burn)); if (o.speed) q.speed = o.speed; if (typeof o.h === 'number') q.h = o.h; if (o.known) q.known = true; if (o.open) q.open = true; if (o.under) q.under = o.under; if (o.closed) q.closed = true; if (o.t === 'treppe' && (o.w || 1) > 1) q.w = o.w; if (hasTarget(o.t) && typeof o.to === 'number' && o.to >= 0) q.to = o.to; if (o.v) q.v = o.v; if (o.t === 'teleport') { if (typeof o.tx === 'number') { q.tx = o.tx; q.ty = o.ty; if (typeof o.tl === 'number') q.tl = o.tl; } if (o.n) q.n = o.n; } if (o.t === 'bruecke') { q.up = !!o.up; if ((o.w || 1) > 1) q.w = o.w; } return q; }
   function readObjs(list, cols, rows) {
     return (list || []).filter(function (o) {
       return o && o.x >= 0 && o.y >= 0 && o.x < cols && o.y < rows && OBJECTS.some(function (k) { return k.key === o.t; });
-    }).map(function (o) { return { x: o.x | 0, y: o.y | 0, t: o.t, r: (o.r | 0) & 3, z: sizeFor(o.t, o.z), w: isLong(o.t) ? clamp(o.w | 0 || 1, 1, 2) : 1, v: variantOf(o.t, o.v), up: o.t === 'bruecke' && !!o.up, to: (hasTarget(o.t) && typeof o.to === 'number' && o.to >= 0) ? o.to | 0 : null, closed: o.t === 'tuer' && !!o.closed, id: typeof o.id === 'string' ? o.id : undefined, burn: o.burn ? { r: o.burn.r === null || o.burn.r === undefined ? null : +o.burn.r, t: +o.burn.t || 0, f: typeof o.burn.f === 'string' ? o.burn.f : undefined } : undefined, speed: o.speed ? clamp(o.speed | 0, 1, 60) : undefined, h: VEHICLES[o.t] && typeof o.h === 'number' ? o.h & 7 : undefined, known: o.known ? true : undefined, open: o.open ? true : undefined, under: o.under > 0 ? o.under | 0 : undefined, tx: o.t === 'teleport' && typeof o.tx === 'number' ? clamp(o.tx | 0, 0, cols - 1) : undefined, ty: o.t === 'teleport' && typeof o.ty === 'number' ? clamp(o.ty | 0, 0, rows - 1) : undefined, tl: o.t === 'teleport' && typeof o.tx === 'number' && typeof o.tl === 'number' && o.tl >= 0 ? o.tl | 0 : undefined, n: o.t === 'teleport' && typeof o.n === 'string' ? o.n.slice(0, 40) : undefined }; });
+    }).map(function (o) { return { x: o.x | 0, y: o.y | 0, t: o.t, r: (o.r | 0) & 3, z: sizeFor(o.t, o.z), w: isLong(o.t) ? clamp(o.w | 0 || 1, 1, 2) : 1, v: variantOf(o.t, o.v), up: o.t === 'bruecke' && !!o.up, to: (hasTarget(o.t) && typeof o.to === 'number' && o.to >= 0) ? o.to | 0 : null, closed: o.t === 'tuer' && !!o.closed, id: typeof o.id === 'string' ? o.id : undefined, rz: o.t === 'raetsel' && typeof o.rz === 'string' ? o.rz.slice(0, 30) : undefined, burn: o.burn ? { r: o.burn.r === null || o.burn.r === undefined ? null : +o.burn.r, t: +o.burn.t || 0, f: typeof o.burn.f === 'string' ? o.burn.f : undefined } : undefined, speed: o.speed ? clamp(o.speed | 0, 1, 60) : undefined, h: VEHICLES[o.t] && typeof o.h === 'number' ? o.h & 7 : undefined, known: o.known ? true : undefined, open: o.open ? true : undefined, under: o.under > 0 ? o.under | 0 : undefined, tx: o.t === 'teleport' && typeof o.tx === 'number' ? clamp(o.tx | 0, 0, cols - 1) : undefined, ty: o.t === 'teleport' && typeof o.ty === 'number' ? clamp(o.ty | 0, 0, rows - 1) : undefined, tl: o.t === 'teleport' && typeof o.tx === 'number' && typeof o.tl === 'number' && o.tl >= 0 ? o.tl | 0 : undefined, n: o.t === 'teleport' && typeof o.n === 'string' ? o.n.slice(0, 40) : undefined }; });
   }
   function cleanChalk(list, cols, rows) { var O = root.RFKreide || (typeof require === 'function' ? require('./kreide.js') : null); return O ? O.clean(list, cols, rows) : []; }
+  function cleanRiddles(all) { var O = root.RFRaetsel || (typeof require === 'function' ? require('./raetsel.js') : null); return O ? O.clean(all) : {}; }
+  function riddleAt(s, x, y) { var o = topObject(s, x, y); return o && o.t === 'raetsel' && o.rz && s.riddles && s.riddles[o.rz] ? o : null; }
   function cleanTracks(list, cols, rows) { var O = root.RFSpur || (typeof require === 'function' ? require('./spur.js') : null); return O ? O.clean(list, cols, rows) : []; }
   function cleanPlaces(list, cols, rows) { var O = root.RFOrte || (typeof require === 'function' ? require('./orte.js') : null); return O ? O.clean(list, cols, rows) : []; }
   function serializeOne(s) {
@@ -188,7 +190,7 @@
       objects: s.objects.map(packObj), stash: (s.stash || []).map(function (o) { var q = packObj(o); q.lv = o.lv | 0; return q; }),
       tokens: s.tokens.map(function (t) { return JSON.parse(JSON.stringify(t)); }),
       fights: JSON.parse(JSON.stringify(s.fights || {})),
-      counters: { player: s.counters.player, enemy: s.counters.enemy, npc: s.counters.npc | 0 }, starts: s.starts.map(function (p) { return { x: p.x, y: p.y }; }), places: JSON.parse(JSON.stringify(s.places || [])), tracks: JSON.parse(JSON.stringify(s.tracks || [])), chalk: JSON.parse(JSON.stringify(s.chalk || [])), wund: !!s.wund, hitBy: s.hitBy === 'sp' ? 'sp' : undefined, updated: s.updated, marks: JSON.parse(JSON.stringify(s.marks || [])), zones: JSON.parse(JSON.stringify(s.zones || [])), dark: !!s.dark, time: s.time || 'mittag', moon: s.moon || 'neu', weather: s.weather || 'klar', range: JSON.parse(JSON.stringify(s.range || {})), wxInt: JSON.parse(JSON.stringify(s.wxInt || {})), roof: s.roof ? Array.prototype.join.call(s.roof, '') : '',
+      counters: { player: s.counters.player, enemy: s.counters.enemy, npc: s.counters.npc | 0 }, starts: s.starts.map(function (p) { return { x: p.x, y: p.y }; }), places: JSON.parse(JSON.stringify(s.places || [])), tracks: JSON.parse(JSON.stringify(s.tracks || [])), chalk: JSON.parse(JSON.stringify(s.chalk || [])), riddles: JSON.parse(JSON.stringify(s.riddles || {})), wund: !!s.wund, hitBy: s.hitBy === 'sp' ? 'sp' : undefined, updated: s.updated, marks: JSON.parse(JSON.stringify(s.marks || [])), zones: JSON.parse(JSON.stringify(s.zones || [])), dark: !!s.dark, time: s.time || 'mittag', moon: s.moon || 'neu', weather: s.weather || 'klar', range: JSON.parse(JSON.stringify(s.range || {})), wxInt: JSON.parse(JSON.stringify(s.wxInt || {})), roof: s.roof ? Array.prototype.join.call(s.roof, '') : '',
       fog: packFog(s.fog),
       slowF: s.slowF, slowOff: s.slowOff.slice(), sight: JSON.parse(JSON.stringify(s.sight)),
       bg: s.bg ? { imgId: s.bg.imgId, w: s.bg.w, h: s.bg.h, x: s.bg.x, y: s.bg.y, s: s.bg.s, op: s.bg.op, on: s.bg.on !== false } : null
@@ -255,7 +257,7 @@
     s.time = timeDef(d.time)[0]; s.moon = d.moon === 'voll' ? 'voll' : 'neu'; s.weather = weatherDef(d.weather).key;
     s.range = d.range && typeof d.range === 'object' ? d.range : {};
     s.wxInt = {}; if (d.wxInt && typeof d.wxInt === 'object') WEATHER.forEach(function (w) { var v = +d.wxInt[w.key]; if (v > 0) s.wxInt[w.key] = clamp(v, 10, 100); });
-    s.places = cleanPlaces(d.places, cols, rows); s.tracks = cleanTracks(d.tracks, cols, rows); s.chalk = cleanChalk(d.chalk, cols, rows); s.wund = !!d.wund; s.hitBy = d.hitBy === 'sp' ? 'sp' : undefined;
+    s.places = cleanPlaces(d.places, cols, rows); s.tracks = cleanTracks(d.tracks, cols, rows); s.chalk = cleanChalk(d.chalk, cols, rows); s.riddles = cleanRiddles(d.riddles); s.wund = !!d.wund; s.hitBy = d.hitBy === 'sp' ? 'sp' : undefined;
     s.roof = new Uint8Array(cols * rows);
     var rf = String(d.roof || ''); for (i = 0; i < s.roof.length; i++) { var rc = rf.charCodeAt(i) - 48; s.roof[i] = rc >= 1 && rc <= 4 ? rc : 0; }
     if (d.roof === undefined && d.dark) s.roof.fill(1); /* ältere dunkle Karte: alles Innenraum */
@@ -1444,6 +1446,7 @@
   function objFeatures(t, v) {
     var out = [], num = function (n) { return String(n).replace('.', ','); };
     if (t === 'teleport') out.push(['level', 'Bringt Figuren an einen anderen Ort']);
+    if (t === 'raetsel') out.push(['tap', 'Antippen öffnet das Rätsel']);
     if (t === 'treppe') out.push(['level', 'Führt auf eine andere Ebene']);
     if (t === 'geheimtuer') out.push(['level', 'Kann auf eine andere Ebene führen']);
     if (t === 'falle') out.push(['trap', 'Stoppt Spieler, die darauf laufen'], ['level', 'Kann als Falltür auf eine andere Ebene führen']);
@@ -1595,7 +1598,7 @@
     newToken: newToken, tokenLabel: tokenLabel, tokenAt: tokenAt, tokenById: tokenById, covers: covers,
     livingOverlap: livingOverlap, blocked: blocked, crowds: crowds, canStandStatic: canStandStatic, reachable: reachable, canStopAt: canStopAt, pathTo: pathTo,
     toggleStart: toggleStart, findSpot: findSpot, placeOnStarts: placeOnStarts, carryParty: carryParty,
-    place: place, moveInit: moveInit, knownFoes: knownFoes, hearFoes: hearFoes, setSolo: setSolo, tellSeen: tellSeen, fogSet: fogSet, fogRect: fogRect, fogAll: fogAll, fogRevealed: fogRevealed, stashAt: stashAt, objName: objName, hideObject: hideObject, showObject: showObject, tokenVisible: tokenVisible, mateHidden: mateHidden, memory: memory, pathInto: pathInto, tokenShown: tokenShown, hears: hears, EAR: EAR, WHISPER: WHISPER, lastSeen: lastSeen, pathWhy: pathWhy, ghosts: ghosts,
+    place: place, moveInit: moveInit, knownFoes: knownFoes, hearFoes: hearFoes, setSolo: setSolo, tellSeen: tellSeen, fogSet: fogSet, fogRect: fogRect, fogAll: fogAll, fogRevealed: fogRevealed, riddleAt: riddleAt, stashAt: stashAt, objName: objName, hideObject: hideObject, showObject: showObject, tokenVisible: tokenVisible, mateHidden: mateHidden, memory: memory, pathInto: pathInto, tokenShown: tokenShown, hears: hears, EAR: EAR, WHISPER: WHISPER, lastSeen: lastSeen, pathWhy: pathWhy, ghosts: ghosts,
     areaSpec: areaSpec, pointInArea: pointInArea, areaHits: areaHits, areaPoints: areaPoints,
     areaCells: areaCells, applySpell: applySpell, fightList: fightList, fightOf: fightOf, joinFight: joinFight, leaveFight: leaveFight, setMembers: setMembers, eligible: eligible, tickMarks: tickMarks, burning: burning, clearMarks: clearMarks, BURN_ROUNDS: BURN_ROUNDS,
     MAXW: MAXW, MAXH: MAXH, VEHICLES: VEHICLES, isVehicle: isVehicle, vehicleById: vehicleById, vehicleToken: vehicleToken, vehicleFits: vehicleFits, vehicleGrid: vehicleGrid, vehicleAt: vehicleAt, nextTo: nextTo, ridersOf: ridersOf, vehiclesNear: vehiclesNear, seat: seat, heading: heading, deckSpots: deckSpots, board: board, leave: leave, syncRiders: syncRiders,

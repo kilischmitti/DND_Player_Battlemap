@@ -303,6 +303,20 @@ Greift ein Begleiter aus der Heldenschmiede an, zielt seine eigene Figur. Dafür
 
 **Bauen → Objekte → Einrichtung → Gemälde:** fünf Motive, 1 bis 4 Felder breit. Die Oberkante liegt an der Wand; „Drehen“ hängt es an die anderen Wände.
 
+## Rätsel
+
+**Bauen → Objekte → Gebäude → Rätsel** setzen, danach öffnet sich das Fenster zum Einrichten. Fünf Arten:
+
+- **Schloss** mit 2 bis 8 Rädern: Zahlen, Buchstaben oder Symbole
+- **Hebel** in der richtigen Reihenfolge
+- **Runenringe**: drehen, bis die richtigen Runen oben stehen
+- **Lichtstrahl**: Spiegel drehen, bis das Licht den Kristall trifft; auswürfeln oder selbst bauen, die App prüft, ob es lösbar ist
+- **Rätselfrage** mit eigenen Antworten oder aus den Vorlagen
+
+Dazu gehören Beschreibung, Tipps, ein Text nach dem Lösen und auf Wunsch eine Sperre nach Fehlversuchen. **Wenn es gelöst ist**, öffnen sich auf Wunsch Türen und Geheimtüren, Brücken erscheinen, versteckte Objekte und verborgene Teleportfelder werden sichtbar.
+
+Spieler öffnen ein Rätsel, wenn ihre Figur direkt daneben oder darauf steht. Alle Geräte zeigen denselben Stand. Der Spielleiter tippt es jederzeit an, sieht die Lösung und kann Tipps geben, es allen zeigen, zurücksetzen oder als gelöst werten. Lösung, Tipps und Lösungstext bleiben bis dahin auf seinem Gerät.
+
 ## Fährten
 
 **Bauen → Fährte:** Spurart wählen und den Weg in Laufrichtung ziehen. Es gibt Füße, Tiere, Kreaturen, Spuren (Wagen, Blut, geknickte Zweige …) sowie Geruch und Magie. Der Zustand reicht von frisch über alt, verwittert und verwischt bis zugeschneit; „Wie viele“ legt die Fährte für 2, 3 oder eine Gruppe nebeneinander. Antippen bearbeitet oder löscht eine Fährte.

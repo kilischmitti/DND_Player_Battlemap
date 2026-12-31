@@ -20,7 +20,7 @@
   function throwDice(f) { var m = /(\d+)d(\d+)([+-]\d+)?/.exec(f), n = +(m[3] || 0), b = new Uint32Array(+m[1]); root.crypto.getRandomValues(b); for (var i = 0; i < b.length; i++) n += b[i] % +m[2] + 1; return Math.max(1, n); }
 
   /* ---------- Geheimhaltung: Spielergeräte erfahren nur, dass jemand Buch führt, und auf Wunsch „angeschlagen“ ---------- */
-  function strip(doc) { (doc.tokens || []).forEach(function (t) { var h = t.hpm > 0; if (h) { t.tp = 1; if (doc.wund && !t.dead && t.hp * 2 <= t.hpm) t.wund = 1; } delete t.hp; delete t.hpm; delete t.ac; }); return doc; }
+  function strip(doc) { if (root.RFRaetsel) root.RFRaetsel.strip(doc); (doc.tokens || []).forEach(function (t) { var h = t.hpm > 0; if (h) { t.tp = 1; if (doc.wund && !t.dead && t.hp * 2 <= t.hpm) t.wund = 1; } delete t.hp; delete t.hpm; delete t.ac; }); return doc; }
   function keep(next, old) { var by = {}; old.forEach(function (t) { by[t.id] = t; }); next.forEach(function (t) { var o = by[t.id]; delete t.tp; delete t.wund; if (o && has(o)) { t.hp = o.hp; t.hpm = o.hpm; t.ac = o.ac; if (t.dead && !o.dead) t.hp = 0; else if (!t.dead && o.dead && !t.hp) t.hp = 1; } }); }
   function counted(t) { return has(t) || !!t.tp; }
   function wounded(s, t) { return !t.dead && (!!t.wund || (!!s.wund && has(t) && t.hp * 2 <= t.hpm)); }

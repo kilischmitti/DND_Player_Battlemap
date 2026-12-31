@@ -1043,7 +1043,7 @@
     editObject(o); return true;
   }
   function editObject(o) {
-    if (o.t === 'teleport') { teleportDialog(o); return; }
+    if (o.t === 'teleport') { teleportDialog(o); return; } if (o.t === 'raetsel') { window.RFRaetsel.edit(o); return; }
     var s = S.scene, t = o.t, veh = M.isVehicle(o), sq = M.isSquare(t), wide = M.isWide(t), long = t === 'treppe' || t === 'bruecke', nm = M.objName(o), was = (s.stash || []).indexOf(o) >= 0;
     var arts = t === 'bruecke' ? M.BRIDGES : M.VARIANTS[t], canHide = t !== 'tuer' && t !== 'falle' && t !== 'geheimtuer' && !veh;
     var q = { v: o.v || (arts ? arts[0].key : undefined), r: veh ? Math.round(M.heading(o) / 2) & 3 : o.r | 0, z: o.z || 1, w: o.w || 1, to: typeof o.to === 'number' ? o.to : -1, closed: !!o.closed, hid: was };
@@ -1216,6 +1216,7 @@
         items.push(['rotate', t.look === 'around' ? 'Erkunden beenden' : 'Erkunden (' + fmtM(S.scene.sight.r) + ' m, 180°)', function () { if (t.look !== 'around') { startFace(t, 'around'); return; } closeMenu(); t.look = 'normal'; touch(); invalidate(); }, 'exAround']);
         items.push(['target', 'Gezielte Linie (' + fmtM(S.scene.sight.l) + ' m)', function () { startFace(t, 'line'); }, 'exLine']);
       }
+      if (t.kind === 'player') riddlesOf(t).forEach(function (o) { items.push(['gear', 'Rätsel: ' + window.RFRaetsel.title(S.scene.riddles[o.rz]), function () { closeMenu(); window.RFRaetsel.show(o.rz); }, 'exRz']); });
       items.push(['sword', 'Angriff', function () { startAttack(t); }]);
       items.push(['cond', 'Zustände' + (t.conds.length ? ' (' + t.conds.length + ')' : ''), function () { closeMenu(); conditionsDialog(t); }]);
       items.push(['skull', 'Tot', function () { setDead(t, true); }]);
@@ -1460,6 +1461,7 @@
       var so = M.stairsUnder(s, t), tp = t.dead ? null : M.teleportUnder(s, t);
       changed = !!so && (await askStairs(t, so));
       if (!changed && tp) changed = await askTeleport(t, tp);
+      if (!changed && S.pres && t.kind === 'player') { var rzo = M.riddleAt(s, t.x, t.y); if (rzo && !s.riddles[rzo.rz].done) { window.RFRaetsel.show(rzo.rz); changed = true; } }
     }
     if (S.gmBack) { gmReturn(); return; }
     if (!changed && S.mode === 'combat') openMenu(t);
@@ -1530,7 +1532,7 @@
     closeMenu(); syncBgImage(); touch(); renderPalette(); renderPanel(); renderLvbar(); renderHud(); invalidate();
   }
   function gotoLevel(i) {
-    var tp = S.action && S.action.type === 'tpTarget' ? S.action : null; if (!M.switchLevel(S.scene, i)) return;
+    var tp = S.action && /^(tpTarget|rzTarget)$/.test(S.action.type) ? S.action : null; if (!M.switchLevel(S.scene, i)) return;
     cancelAction(); afterLevelSwitch(); if (tp) { S.action = tp; renderHud(); }
   }
   function renderLvbar() {
@@ -2235,6 +2237,7 @@
         add('exAround', 'rotate', t.look === 'around' ? 'Erkunden beenden' : 'Erkunden', function () { if (t.look !== 'around') { startFace(t, 'around'); return; } cancelAction(); t.look = 'normal'; touch(); invalidate(); });
         add('exLine', 'target', 'Gezielte Linie', function () { startFace(t, 'line'); });
       }
+      if (t.kind === 'player') riddlesOf(t).forEach(function (o) { add('exRz', 'gear', 'Rätsel: ' + window.RFRaetsel.title(s.riddles[o.rz]), function () { cancelAction(); window.RFRaetsel.show(o.rz); }); });
       petItems(t).forEach(function (q) { add('exPet', q[0], q[1], q[2]); });
       M.vehiclesNear(s, t).forEach(function (v) { add('exOn', 'move', 'Einsteigen: ' + M.VEHICLES[v.t].name, function () { cancelAction(); getOn(t, v); }); });
     }
@@ -2269,6 +2272,11 @@
         hud.appendChild(h('div', { class: 'hud-card' },
           h('div', { class: 'hud-t' }, icon('move', 22), h('b', null, 'Baum fällen:'), ' Ende des Stamms antippen'),
           h('div', { class: 'hud-btns' }, h('button', { class: 'btn', id: 'actCancel', onclick: cancelAction }, 'Abbrechen'))));
+        return;
+      }
+      if (a.type === 'rzTarget') {
+        hud.appendChild(h('div', { class: 'hud-card' }, h('div', { class: 'hud-t' }, icon('target', 22), h('b', null, 'Rätsel:'), ' Was soll sich öffnen?'), h('div', { class: 'hud-sub' }, 'Tür, Geheimtür, Brücke, verborgenes Teleportfeld oder verstecktes Objekt antippen.' + (s.levels ? ' Andere Ebene: oben umschalten.' : '')),
+          h('div', { class: 'hud-btns' }, h('button', { class: 'btn', id: 'rzBack', onclick: function () { cancelAction(); window.RFRaetsel.backTo(); } }, 'Zurück zum Rätsel'))));
         return;
       }
       if (a.type === 'tpTarget') {
@@ -2689,7 +2697,7 @@
     var s = S.scene, n = M.deserialize(O.unflatten(doc, s && s.id === doc.id ? s.lv : lvHint));
     if (S.guest && !S.pres) setPres(true);
     if (!s || s.id !== n.id) { S.scene = n; sceneChanged(); return; }
-    if (!S.guest && s && s.id === n.id) window.RFTp.keep(n.tokens, s.tokens); /* Gegner-TP kennt nur dieses Gerät */
+    if (!S.guest && s && s.id === n.id) { window.RFTp.keep(n.tokens, s.tokens); n.riddles = s.riddles; } /* Gegner-TP und Rätsellösungen kennt nur dieses Gerät */
     function keep(old, list) {
       var by = {}; old.forEach(function (o) { if (o.id) by[o.id] = o; });
       return list.map(function (q) { var o = q.id && by[q.id]; if (!o) return q; Object.keys(o).forEach(function (k) { if (!(k in q)) delete o[k]; }); return Object.assign(o, q); });
@@ -2733,6 +2741,7 @@
     if (e.k === 'tut') { var tu = M.tokenById(s, e.a); if (!film && !S.guest && tu) toast(tu.name + ' ' + String(e.s || '').slice(0, 30)); return; }
     if (e.k === 'zeig') { if (film) return; window.RFKreide.pin(e); invalidate(); toast(String(e.n || '').slice(0, 40) + ' zeigt auf eine Stelle' + (s.levels && (e.lv | 0) !== (s.lv | 0) && s.levels[e.lv | 0] ? ' auf der Ebene „' + s.levels[e.lv | 0].name + '“' : '')); return; }
     if (e.k === 'beg') { if (!film && M.tokenById(s, e.a)) petHeard(e.a, String(e.s || '').slice(0, 120)); return; }
+    if (e.k === 'raet') { if (!film) window.RFRaetsel.replay(e); return; }
     if (e.k === 'sagt') { if (film) return; var sa = M.tokenById(s, e.a), me = eyeTok(s); if (me && Array.isArray(e.to) && e.to.indexOf(me.id) >= 0) { M.hearFoes(s, e.foes); invalidate(); } if (sa && Array.isArray(e.to) && !(e.still && S.guest && !me) && (!me || e.to.indexOf(me.id) >= 0)) toast(sa.name + (me ? e.still ? ' hat dir zugeflüstert, was er gesehen hat' : ' hat dir berichtet, was er gesehen hat' : (e.still ? ' hat heimlich berichtet: ' : ' hat berichtet: ') + e.to.map(function (id) { var q = M.tokenById(s, id); return q ? q.name : ''; }).filter(Boolean).join(', '))); return; }
     if (!film && !S.guest && e.k === 'move' && Array.isArray(e.pts) && e.pts.length > 1) oaSeen(e);
     if (document.hidden) return;
@@ -2798,6 +2807,15 @@
   }
   function heroHints() { turnUse(); var b = $('heroHints'); if (!b) return; if (S.pres && !S.guest && !S.film) { b.innerHTML = ''; window.RFUrteil.render(b, true); return; } if (S.guest && !S.film) renderOrders(b); else if (S.pres || S.guest || S.film) b.innerHTML = ''; else { window.RFHelden.renderHints(b); renderOas(b); var u = h('div', { class: 'urteile' }); window.RFUrteil.render(u, false); if (u.children.length) b.insertBefore(u, b.firstChild); } }
   window.RFUrteil.init({ h: h, icon: icon, draw: function () { heroHints(); }, token: function (id) { return !S.scene || S.guest || S.film ? null : M.tokenById(S.scene, id); }, name: dname, ac: acOf, counted: function (t) { return window.RFTp.counted(t); }, setDead: setDead });
+  window.RFRaetsel.init({
+    h: h, icon: icon, modal: modal, field: field, seg: seg, toast: toast, uid: M.uid, scene: function () { return S.film ? null : S.scene; }, guest: function () { return S.guest; }, master: canOrder,
+    who: function (id) { if (canOrder()) return ''; var o = riddleObj(id), t = o && solver(o); return t ? dname(t) : ''; }, field0: riddleObj,
+    changed: function (world) { if (world) { S.sightSig = null; worldChanged(); } else { touch(); invalidate(); } },
+    pick: function (o) { cancelAction(); setTool('hand'); S.action = { type: 'rzTarget', o: o }; S.sel = null; renderHud(); invalidate(); },
+    remove: function (o) { var s = S.scene, sn = snapshot(); s.objects = s.objects.filter(function (k) { return k !== o; }); s.stash = (s.stash || []).filter(function (k) { return k !== o; }); s.dv = (s.dv | 0) + 1; pushUndo(sn); worldChanged(); toast('Rätsel gelöscht (Rückgängig holt es zurück)'); },
+    saved: function () { S.scene.dv = (S.scene.dv | 0) + 1; touch(); invalidate(); toast('Rätsel gespeichert'); }
+  });
+  function riddleObj(id) { return (S.scene.objects.concat(S.scene.stash || [])).filter(function (o) { return o.rz === id; })[0] || null; }
   window.RFTp.init({
     cond: function (t, k, on) { M.setCond(t, k, on); },
     h: h, icon: icon, modal: modal, field: field, seg: seg, scene: function () { return S.film ? S.film.scene : S.scene; }, token: function (id) { return !S.scene || S.guest || S.film ? null : M.tokenById(S.scene, id); }, toast: toast, setDead: function (t, on) { return setDead(t, on); },
@@ -3001,7 +3019,7 @@
     if (S.mode === 'combat' || S.tool === 'hand' || S.tool === 'fill') { drag.kind = 'tap'; return; }
     if (S.tool === 'brush' || S.tool === 'erase' || S.tool === 'object') {
       if (fingerPan) return;
-      if (S.tool === 'object' && (S.objHide || S.objType === 'treppe' || S.objType === 'bruecke')) { drag.kind = 'tap'; return; } /* lange Objekte: ein Antippen = ein Objekt */
+      if (S.tool === 'object' && (S.objHide || S.objType === 'raetsel' || S.objType === 'treppe' || S.objType === 'bruecke')) { drag.kind = 'tap'; return; } /* lange Objekte: ein Antippen = ein Objekt */
       drag.kind = 'paint'; drag.snap = snapshot(); drag.last = cell; drag.changed = paintCell(cell.x, cell.y); invalidate(); return;
     }
     if (S.mode === 'build' && S.tool === 'move') {
@@ -3123,11 +3141,26 @@
     if (tryDoor(cell) || tryBridge(cell) || tryTree(cell) || tryWall(cell)) { if (S.action && S.action.type === 'move') cancelAction(); invalidate(); return true; }
     return false;
   }
+  /* ---------- Rätselfelder: Spieler öffnen sie mit einer Figur daneben, der Spielleiter immer ---------- */
+  function besides(o, t) { return !t.dead && !t.in && (t.lv | 0) === (S.scene.lv | 0) && M.nextTo(t, o); }
+  function solver(o) { var me = eyeTok(S.scene), l = me ? [me] : S.scene.tokens.filter(function (t) { return t.kind === 'player' && !t.hidden; }), a = S.action && M.tokenById(S.scene, S.action.tokId); return (a && l.indexOf(a) >= 0 && besides(o, a) ? a : null) || l.filter(function (t) { return besides(o, t); })[0] || null; }
+  function riddleTap(cell) {
+    var s = S.scene, o = M.riddleAt(s, cell.x, cell.y), raw = !o && canOrder() && !S.action && M.topObject(s, cell.x, cell.y); if (raw && raw.t === 'raetsel') { window.RFRaetsel.edit(raw); return true; }
+    if (!o || M.tokenAt(s, cell.x, cell.y)) return false;
+    if (canOrder()) { if (S.action) return false; window.RFRaetsel.show(o.rz); return true; }
+    if (!M.fogRevealed(s, o.x, o.y) && s.fog.on && !solver(o)) return false;
+    if (solver(o)) { cancelAction(); closeMenu(); window.RFRaetsel.show(o.rz); return true; }
+    if (S.action) return false; toast('Dafür muss ' + (eyeTok(s) ? dname(eyeTok(s)) : 'eine Figur') + ' direkt daneben stehen'); return true;
+  }
+  /* Rätsel, vor oder auf dem die Figur steht */
+  function riddlesOf(t) { return t.dead || t.in ? [] : S.scene.objects.filter(function (o) { return o.t === 'raetsel' && o.rz && (S.scene.riddles || {})[o.rz] && besides(o, t); }); }
   function handleTap(cell, pt, sure) {
     var s = S.scene, ac = S.action && S.action.type, crowd = mates(cell);
     if (!sure && pt) pickIn(cell, pt);
     if (!sure && crowd.length > 1 && C * S.view.z < 84 && (!ac || ac === 'attack' || ac === 'pick') && !S.roofMode && !(S.mode === 'build' && !/^(token|hand)$/.test(S.tool))) { askWho(cell, pt, crowd); return; }
     if (S.action && S.action.type === 'tpTarget') { onTpTap(cell); return; }
+    if (S.action && S.action.type === 'rzTarget') { if (window.RFRaetsel.picked(S.action.o, cell.x, cell.y)) { cancelAction(); window.RFRaetsel.backTo(); } return; }
+    if (S.mode !== 'build' && !S.roofMode && !S.mark && S.tool === 'hand' && (!ac || ac === 'move') && riddleTap(cell)) return;
     if (S.mark) { if (S.mark === 'zeig' && pt) pointAt(toWorld(pt.x, pt.y)); return; }
     if (S.roofMode) { var sn = snapshot(); if (M.roofToggle(s, cell.x, cell.y, S.roofMode === 'room', roofCode())) { if (S.roofDark[S.roofKind]) M.setSight(s, true); pushUndo(sn); wxApply(); } return; }
     if (S.mode === 'build' && S.tool === 'bg' && S.calib && pt) { addCalibPoint(toWorld(pt.x, pt.y)); return; }
@@ -3181,7 +3214,7 @@
       if (t && t.veh && M.vehicleById(s, t.veh)) vehicleMenu(M.vehicleById(s, t.veh)); else if (t) { openMenu(t); } else { S.sel = null; }
       invalidate(); return;
     }
-    if (S.tool === 'object') { var so0 = snapshot(); if (paintCell(cell.x, cell.y)) { pushUndo(so0); touch(); } invalidate(); return; }
+    if (S.tool === 'object') { var so0 = snapshot(); if (paintCell(cell.x, cell.y)) { pushUndo(so0); touch(); } invalidate(); if (S.objType === 'raetsel') { var no0 = M.stashAt(s, cell.x, cell.y) || M.topObject(s, cell.x, cell.y); if (no0 && no0.t === 'raetsel' && S.objHide !== 'um') window.RFRaetsel.edit(no0); } return; }
     if (S.tool === 'fill') {
       var snap = snapshot(); if (M.floodFill(s, cell.x, cell.y, S.terrain)) { pushUndo(snap); touch(); invalidate(); }
     } else if (S.tool === 'token') {
