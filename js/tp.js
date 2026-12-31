@@ -23,7 +23,10 @@
   function wounded(s, t) { return !t.dead && (!!t.wund || (!!s.wund && has(t) && t.hp * 2 <= t.hpm)); }
 
   /* ---------- Schaden und Heilung ---------- */
+  /* Für die Auswertung der Spielsitzung: wer wie viel Schaden gemacht oder erlitten hat (bleibt auf diesem Gerät) */
+  function book(e) { if (root.RFChronik) root.RFChronik.fx(e); }
   function change(t, d) {
+    if (t.kind === 'player' && d) book({ k: 'tp', id: t.id, v: d < 0 ? Math.max(d, -t.hp) : d });
     var before = t.hp; t.hp = Math.max(0, Math.min(t.hpm, t.hp + d)); if (t.hp !== before) A.flash(t, t.hp - before);
     if (t.kind === 'player') { /* 0 TP: bewusstlos, nicht tot. Bleibt mindestens das Maximum als Schaden übrig, sofort tot (SRD 5.1 und 5.2.1) */
       if (t.hp === 0 && d < 0) { if (before > 0 && -d - before >= t.hpm) { var q = A.setDead(t, true); A.toast(t.name + ' ist sofort tot: Der übrige Schaden erreicht das TP-Maximum'); A.changed(); return q; } A.cond(t, 'Bewusstlos', true); if (before > 0) A.toast(t.name + ' ist bei 0 TP und bewusstlos'); }
@@ -44,14 +47,15 @@
   function drop(id) { list = list.filter(function (p) { return p.id !== id; }); A.hints(); }
   function apply(p, only) {
     if (!(p.v > 0)) { A.toast('Schaden eintragen'); return; }
-    var back = [], text = []; p.ids.forEach(function (id) {
+    var back = [], text = [], hit = []; if (p.a) { p.ids.forEach(function (id) { var t = A.token(id), n = part(p.v, only === undefined ? p.f[id] : only); if (t && !t.dead && n) hit.push([id, n, Math.max(0, n - t.hp)]); }); if (hit.length) book({ k: 'dmg', a: p.a, st: p.st || 'melee', l: hit }); }
+    p.ids.forEach(function (id) {
       var t = A.token(id), n = part(p.v, only === undefined ? p.f[id] : only); if (!t || t.dead) return; back.push([id, t.hp, false]); if (n) change(t, -n);
       text.push(t.name + ' −' + n + (t.hp ? ' (' + t.hp + '/' + t.hpm + ')' : t.kind === 'player' ? ', 0 TP' : ', besiegt')); if (!t.hp && p.k && t.kind !== 'player') A.killed(p.k, A.shown(t) ? t.name : 'Gegner');
     });
-    list = list.filter(function (q) { return q !== p; }); note(text.join(' · '), back);
+    list = list.filter(function (q) { return q !== p; }); note(text.join(' · '), back, hit.length ? { a: p.a, st: p.st || 'melee', l: hit } : null);
   }
-  function note(text, back) { list = list.filter(function (q) { return !q.back; }); list.push({ id: ++seq, back: back, text: text }); clearTimeout(undoT); undoT = setTimeout(function () { list = list.filter(function (q) { return !q.back; }); A.hints(); }, 9000); A.hints(); }
-  function undo(p) { p.back.forEach(function (b) { var t = A.token(b[0]); if (!t) return; if (t.kind === 'player' && b[1] > 0 && !t.hp) A.cond(t, 'Bewusstlos', false); t.hp = b[1]; if (t.dead) A.setDead(t, false); }); drop(p.id); A.changed(); }
+  function note(text, back, hit) { list = list.filter(function (q) { return !q.back; }); list.push({ id: ++seq, back: back, text: text, hit: hit }); clearTimeout(undoT); undoT = setTimeout(function () { list = list.filter(function (q) { return !q.back; }); A.hints(); }, 9000); A.hints(); }
+  function undo(p) { if (p.hit) book({ k: 'dmg', a: p.hit.a, st: p.hit.st, l: p.hit.l.map(function (q) { return [q[0], -q[1], -q[2]]; }) }); p.back.forEach(function (b) { var t = A.token(b[0]); if (t && t.kind === 'player' && b[1] > t.hp) book({ k: 'tp', id: t.id, v: b[1] - t.hp, un: 1 }); }); p.back.forEach(function (b) { var t = A.token(b[0]); if (!t) return; if (t.kind === 'player' && b[1] > 0 && !t.hp) A.cond(t, 'Bewusstlos', false); t.hp = b[1]; if (t.dead) A.setDead(t, false); }); drop(p.id); A.changed(); }
   function renderHints(box) {
     var h = A.h; list.forEach(function (p) {
       if (p.back) { box.appendChild(h('div', { class: 'hhint', 'data-tp': 'done' }, h('span', null, p.text), h('button', { class: 'btn', type: 'button', onclick: function () { undo(p); } }, A.icon('undo', 18), 'Zurück'))); return; }

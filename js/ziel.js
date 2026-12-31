@@ -30,11 +30,12 @@
     /* Schaden für den Spielleiter vormerken: Zauber bringen ihn mit, Waffen würfeln ihn nach dem Treffer */
     var ids = Array.isArray(m.ids) ? m.ids.slice(0, 40).map(String) : [], miss = m.res === 'miss';
     if (ids.length && (m.res === 'hit' || m.res === 'kill' || (miss && q.half && q.o.dc))) {
-      if (q.dmg) root.RFTp.propose({ who: q.o.who, n: q.o.n, v: q.dmg.v, ty: q.dmg.ty, half: miss, ids: ids, k: q.k }); else if (!q.o.sp) last[q.k] = { id: q.o.id, ids: ids, who: q.o.who, n: q.o.n, at: Date.now() };
+      if (q.dmg) root.RFTp.propose({ who: q.o.who, n: q.o.n, v: q.dmg.v, ty: q.dmg.ty, half: miss, ids: ids, k: q.k, a: q.o.own || q.o.tok, st: q.o.sp ? 'spell' : style(q.o) }); else if (!q.o.sp) last[q.k] = { a: q.o.own || q.o.tok, st: style(q.o), id: q.o.id, ids: ids, who: q.o.who, n: q.o.n, at: Date.now() };
     }
     q.reply({ t: 'erg', id: m.id, res: ['hit', 'miss', 'kill', 'ab'].indexOf(m.res) >= 0 ? m.res : 'ab', n: num(m.n, 0, 99) || 0, kd: num(m.kd, 0, 99) || 0 });
   }
-  function damage(k, d) { var l = last[k]; if (!l || l.id !== d.id || !(d.v > 0) || Date.now() - l.at > 15 * 60000) return; delete last[k]; if (!root.RFTp.propose({ who: l.who, n: l.n, v: d.v, ty: d.ty, ids: l.ids, k: k })) A.toast(l.who + ': ' + d.v + ' Schaden'); }
+  function style(o) { return weapon(o, root.RFModel).ranged ? 'ranged' : 'melee'; }
+  function damage(k, d) { var l = last[k]; if (!l || l.id !== d.id || !(d.v > 0) || Date.now() - l.at > 15 * 60000) return; delete last[k]; if (!root.RFTp.propose({ who: l.who, n: l.n, v: d.v, ty: d.ty, ids: l.ids, k: k, a: l.a, st: l.st })) A.toast(l.who + ': ' + d.v + ' Schaden'); }
   /* Kein Spielergerät mehr da: Handys fragen wieder selbst. Neu verbundenes Gerät: offene Angriffe nachreichen. */
   function guestsChanged(n) { if (n) Object.keys(open).forEach(function (id) { if (!open[id].by || !open[id].by.open) root.RFOnline.aim(open[id].o); }); if (!n) Object.keys(open).forEach(function (id) { var q = open[id]; delete open[id]; q.reply({ t: 'erg', id: id, res: 'kein' }); }); }
   function catchUp(send, n) { Object.keys(open).forEach(function (id) { send({ t: 'ziel', o: open[id].o, n: n }); }); }

@@ -1622,7 +1622,7 @@
     function ok() { var v = inp.value.trim() === '' ? null : M.clamp(Math.round(+inp.value) || 0, -20, 99); out(function () { send(v); })(); }
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); ok(); } });
     var ask = info.querySelector('#askLine'); if (ask) ask.textContent = 'Was hast du gewürfelt?';
-    api = modal(title, h('div', { class: 'form', id: 'judgeAsk' }, info, h('div', { class: 'judge' }, field('Ergebnis mit Bonus', inp, style === 'spell' ? 'leer lassen, wenn der Zauber keinen Angriffswurf hat' : null), h('button', { type: 'button', class: 'btn', id: 'nat1', onclick: out(function () { go('miss'); }) }, 'Natürliche 1'), h('button', { type: 'button', class: 'btn', id: 'nat20', onclick: out(function () { go('hit'); }) }, 'Natürliche 20'))),
+    api = modal(title, h('div', { class: 'form', id: 'judgeAsk' }, info, h('div', { class: 'judge' }, field('Ergebnis mit Bonus', inp, style === 'spell' ? 'leer lassen, wenn der Zauber keinen Angriffswurf hat' : null), h('button', { type: 'button', class: 'btn', id: 'nat1', onclick: out(function () { go('miss', -1); }) }, 'Natürliche 1'), h('button', { type: 'button', class: 'btn', id: 'nat20', onclick: out(function () { go('hit', 1); }) }, 'Natürliche 20'))),
       [{ label: 'Abbrechen' }, { label: 'An den Spielleiter', kind: 'primary', icon: 'check', close: false, onclick: ok }], { sticky: true, onClose: function () { if (!sent) free(); } });
   }
   /* Wer entscheidet über Treffer? Gilt für alle Karten auf dem Gerät des Spielleiters; die Karte trägt es zu den Spielergeräten */
@@ -1649,13 +1649,13 @@
       style === 'melee' && att.weapon === 'lanze' && d <= 1 ? h('p', { class: 'muted', id: 'lanceHint' }, 'Lanze innerhalb von 1,5 m: nach 5e 2014 (SRD 5.1) Angriff mit Nachteil.') : null);
     var chosen = false;
     if (od) window.RFZiel.lock();
-    function go(result) {
+    function go(result, nat) {
       chosen = true; S.action = null;
       if (att.hidden) { att.hidden = false; var tf = M.fightOf(S.scene, tgt.id); if (tf && !M.fightOf(S.scene, att.id)) { if (att.init === null) M.appendInit(S.scene, [att]); tf.ids.push(att.id); tf.start[att.id] = [att.x, att.y]; att.moveLeft = att.speed; } else if (att.init === null) M.appendInit(S.scene, [att]); touch(); renderPanel(); } /* greift aus dem Versteck an: wird sichtbar, behält seinen Platz */
       renderHud();
-      if (result === 'hit' && !od && !S.guest) window.RFTp.propose({ who: dname(att), n: '', v: null, ty: '', ids: [tgt.id] });
+      if (result === 'hit' && !od && !S.guest) window.RFTp.propose({ a: att.id, st: style === 'spell' ? 'spell' : style === 'ranged' ? 'ranged' : 'melee', who: dname(att), n: '', v: null, ty: '', ids: [tgt.id] });
       if (result === 'hit' && style !== 'spell') concCheck(tgt);
-      playAttack(att, tgt, style, result !== 'miss', false, !!od).then(function () {
+      playAttack(att, tgt, style, result !== 'miss', false, od || (nat ? { nat: nat } : null)).then(function () {
         var kill = result === 'kill';
         return (kill ? setDead(tgt, true) : Promise.resolve());
       }).then(function () { S.busy = false; S.sel = att.id; invalidate(); if (od) window.RFZiel.end(od, result, { n: result === 'miss' ? 0 : 1, kd: result === 'kill' ? 1 : 0, ids: [tgt.id] }); else if (S.mode === 'combat') openMenu(att); });
@@ -1872,7 +1872,7 @@
   }
   /* Angriffsanimation. style: melee | ranged | spell. hit: true = Treffer, false = geht vorbei. */
   async function playAttack(att, tgt, style, hit, remote, od) {
-    if (!remote) window.RFOnline.fx({ k: 'atk', a: att.id, t: tgt.id, style: style, hit: hit, fx: S.spell.fx, od: od ? 1 : 0 });
+    if (!remote) window.RFOnline.fx({ k: 'atk', a: att.id, t: tgt.id, style: style, hit: hit, fx: S.spell.fx, od: od && od.id ? 1 : 0, cr: !od ? 0 : od.nat || (od.crit ? 1 : od.auto === 'miss' ? -1 : 0) });
     var ax = (att.x + att.size / 2) * C, ay = (att.y + att.size / 2) * C, tx = (tgt.x + tgt.size / 2) * C, ty = (tgt.y + tgt.size / 2) * C;
     var dx = tx - ax, dy = ty - ay, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
     var ef = R.EFFECTS[S.spell.fx] || R.EFFECTS.arcane, col = style === 'spell' ? ef.col : (style === 'ranged' ? '#f2d49a' : '#ffe9a8');
@@ -2031,6 +2031,7 @@
     var r = M.nextTurn(S.scene, curFight()); if (!r) return;
     tickWorld();
     S.sel = r.token.id; touch(); renderPanel(); renderHud(); focusToken(r.token); invalidate();
+    window.RFHelden.turned();
     if (r.newRound) toast((M.fightList(S.scene).length > 1 ? fightName(r.fight) + ': ' : '') + 'Runde ' + r.fight.round);
   }
   /* ---------- Zauberflächen ---------- */
@@ -2072,7 +2073,7 @@
     S.busy = false; invalidate();
     if (sp.keep !== 'nebel') { if (S.guest && s.hitBy !== 'sp') hits.forEach(concCheck); else kd = await hitDialog(att, hits); }
     if (od) { S.sel = att.id; window.RFZiel.end(od, kd ? 'kill' : hits.length ? 'hit' : 'miss', { n: hits.length, kd: kd, ids: hits.map(function (q) { return q.id; }) }); return; }
-    if (!S.guest && sp.keep !== 'nebel') window.RFTp.propose({ who: dname(att), n: 'Flächenzauber', v: null, ty: '', ids: hits.map(function (q) { return q.id; }) });
+    if (!S.guest && sp.keep !== 'nebel') window.RFTp.propose({ a: att.id, st: 'spell', who: dname(att), n: 'Flächenzauber', v: null, ty: '', ids: hits.map(function (q) { return q.id; }) });
     S.sel = att.id; if (S.mode === 'combat') openMenu(att);
   }
   async function areaVisual(att, spec, kind, hits) {
@@ -2309,6 +2310,7 @@
       var cur = M.tokenById(s, f.turnId);
       row.appendChild(h('div', { class: 'round' }, h('span', { class: 'lbl' }, 'Runde'), h('b', { id: 'roundNo' }, f.round)));
       row.appendChild(h('div', { class: 'turn' }, h('span', { class: 'lbl' }, 'Am Zug'), h('b', { id: 'turnName' }, cur ? dname(cur) : '–')));
+      if (!S.guest) { row.appendChild(h('div', { class: 'tuse', id: 'turnUse', hidden: true })); setTimeout(turnUse, 0); }
       row.appendChild(h('button', { class: 'btn primary big', id: 'nextBtn', onclick: nextTurn }, icon('next', 22), 'Nächster Zug'));
     } else if (!S.guest) row.appendChild(h('button', { class: 'btn primary big', id: 'startBtn', onclick: function () { startPick(null); } }, icon('swords', 22), 'Kampf starten'));
     if (f && !S.guest) {
@@ -2694,7 +2696,7 @@
     var s = S.scene; if (!s || !e) return;
     /* Treffer vom Spielergerät ohne Handy: Schaden trägt der Spielleiter ein */
     if (!film && !S.guest && e.k === 'area' && !e.nb && e.hits.length && s.hitBy !== 'sp') { var za = M.tokenById(s, e.a); window.RFUrteil.area(String(e.who || (za ? za.name : 'Zauber')).slice(0, 60), String(e.n || 'Flächenzauber').slice(0, 50), e.hits.slice(0, 40).map(String)); }
-    if (!film && !S.guest && !e.od && !e.nb && (e.k === 'atk' && e.hit || e.k === 'area' && e.hits.length)) { var by = M.tokenById(s, e.a); window.RFTp.propose({ who: by ? by.name : 'Treffer', n: e.k === 'area' ? 'Flächenzauber' : '', v: null, ty: '', ids: e.k === 'area' ? e.hits.slice() : [e.t] }); }
+    if (!film && !S.guest && !e.od && !e.nb && (e.k === 'atk' && e.hit || e.k === 'area' && e.hits.length)) { var by = M.tokenById(s, e.a); window.RFTp.propose({ a: e.a, st: e.k === 'area' || e.style === 'spell' ? 'spell' : e.style === 'ranged' ? 'ranged' : 'melee', who: by ? by.name : 'Treffer', n: e.k === 'area' ? 'Flächenzauber' : '', v: null, ty: '', ids: e.k === 'area' ? e.hits.slice() : [e.t] }); }
     if (e.k === 'tut') { var tu = M.tokenById(s, e.a); if (!film && !S.guest && tu) toast(tu.name + ' ' + String(e.s || '').slice(0, 30)); return; }
     if (e.k === 'zeig') { if (film) return; window.RFKreide.pin(e); invalidate(); toast(String(e.n || '').slice(0, 40) + ' zeigt auf eine Stelle' + (s.levels && (e.lv | 0) !== (s.lv | 0) && s.levels[e.lv | 0] ? ' auf der Ebene „' + s.levels[e.lv | 0].name + '“' : '')); return; }
     if (e.k === 'beg') { if (!film && M.tokenById(s, e.a)) petHeard(e.a, String(e.s || '').slice(0, 120)); return; }
@@ -2756,7 +2758,12 @@
     aiming: function (o) { return !!S.action && S.action.order === o; }, stop: function () { if (S.action && S.action.order) cancelAction(); },
     draw: function () { heroHints(); }
   });
-  function heroHints() { var b = $('heroHints'); if (!b) return; if (S.pres && !S.guest && !S.film) { b.innerHTML = ''; window.RFUrteil.render(b, true); return; } if (S.guest && !S.film) renderOrders(b); else if (S.pres || S.guest || S.film) b.innerHTML = ''; else { window.RFHelden.renderHints(b); renderOas(b); var u = h('div', { class: 'urteile' }); window.RFUrteil.render(u, false); if (u.children.length) b.insertBefore(u, b.firstChild); } }
+  /* Aus der Heldenschmiede: was der Spieler am Zug schon benutzt hat (nur Spielleiter) */
+  function turnUse() {
+    var e = $('turnUse'); if (!e) return; e.innerHTML = ''; var f = curFight(), t = f && !S.guest && !S.film && !S.pres && M.tokenById(S.scene, f.turnId), u = t && t.kind === 'player' && window.RFHelden.turnInfo(t); e.hidden = !u; if (!u) return;
+    ['Aktion', 'Bonusaktion', 'Reaktion'].forEach(function (n, i) { e.appendChild(h('span', { class: u[i] ? 'used' : '', title: u[i] ? n + ' benutzt: ' + u[i] : n + ' frei' }, n)); });
+  }
+  function heroHints() { turnUse(); var b = $('heroHints'); if (!b) return; if (S.pres && !S.guest && !S.film) { b.innerHTML = ''; window.RFUrteil.render(b, true); return; } if (S.guest && !S.film) renderOrders(b); else if (S.pres || S.guest || S.film) b.innerHTML = ''; else { window.RFHelden.renderHints(b); renderOas(b); var u = h('div', { class: 'urteile' }); window.RFUrteil.render(u, false); if (u.children.length) b.insertBefore(u, b.firstChild); } }
   window.RFUrteil.init({ h: h, icon: icon, draw: function () { heroHints(); }, token: function (id) { return !S.scene || S.guest || S.film ? null : M.tokenById(S.scene, id); }, name: dname, ac: acOf, counted: function (t) { return window.RFTp.counted(t); }, setDead: setDead });
   window.RFTp.init({
     cond: function (t, k, on) { M.setCond(t, k, on); },
@@ -2768,6 +2775,7 @@
     h: h, icon: icon, modal: modal, scene: function () { return S.film ? S.film.scene : S.guest ? null : S.scene; },
     changed: function () { if (!S.scene || S.guest) return; if (!S.film) { renderParty(); refreshLife(); invalidate(); } heroHints(); if (onlineDlg) onlineDlg.draw(); },
     has: function (t, k) { return t.conds.some(function (c) { return c.k === k; }); },
+    live: function () { return !S.film && !S.guest; }, next: function (id) { if (S.scene.fights[id]) { S.fight = id; nextTurn(); } },
     petChanged: function () { if (S.film) return; touch(); renderPanel(); refreshLife(); invalidate(); },
     ex: function (t) { return M.exh(t); },
     cond: function (t, k, on, s) { if (!S.film) { M.setCond(t, k, on, s); touch(); renderPanel(); invalidate(); } },

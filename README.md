@@ -163,7 +163,7 @@ Jede Figur ist eine selbst gezeichnete Spielfigur im Stil der Objekte (12 Klasse
 
 1. Oben das **Film-Symbol → Aufnahme starten**. Ein roter Punkt zeigt die laufende Aufnahme.
 2. **Pause** für Vorbereitungen zwischendurch: Was in der Pause geschieht, zählt nicht.
-3. **Beenden und auswerten** zeigt vier Bereiche: *Gruppe*, *Spieler*, *Titel* und *Verlauf* (Liste mit Uhrzeit).
+3. **Beenden und auswerten** zeigt vier Bereiche: *Gruppe*, *Spieler*, *Titel* und *Verlauf* (Liste mit Uhrzeit). Spieler lassen sich sortieren (Name, Titel, Schaden …), Titel nach Spieler oder nach Titel zeigen. Schaden zählt nur, wenn der Spielleiter ihn auf der Karte abzieht.
 4. **Zeitraffer abspielen** zeigt die Sitzung aus Sicht der Spieler: Anhalten, Stelle wählen, 1× bis 16×.
 
 - Aufgezeichnet werden Wege, Fahrten, Angriffe, Zauber, Türen, Entdeckungen, Aufgedecktes, Zustände, Besiegte, Kämpfe und Runden, Wetter und Tageszeit, Ebenen- und Kartenwechsel, auch vom verbundenen Tischgerät.
@@ -345,3 +345,10 @@ Am Tischgerät gibt es nur, was die Figuren tun: bewegen, Blickrichtung, Erkunde
 - Zielebene beim Bauen wählen („Falltür nach“ bzw. „Führt zu“) oder später: Werkzeug Hand, Objekt antippen.
 - **Falltür** (Falle mit Ziel): Spielerfiguren fallen beim Betreten auf dasselbe Feld der Zielebene (ist es belegt, auf das nächste freie). Eine schon entdeckte Falltür löst nur aus, wenn der Zug darauf endet.
 - **Geheimtür mit Ziel**: Offen funktioniert sie wie eine Treppe, mit Rückfrage.
+
+## Zugleiste der Heldenschmiede (ab v78, Heldenschmiede ab v70)
+
+- Verbundene Handys zeigen Runde, wer am Zug ist und die Restbewegung. Beginnt der eigene Zug, ist die Zugleiste von selbst wieder frei. Verborgene Gegner erscheinen nur als „Gegner“.
+- Der Spielleiter sieht unten neben *Am Zug*, ob Aktion, Bonusaktion und Reaktion schon benutzt sind.
+- *Zug beenden* auf dem Handy meldet sich beim Spielleiter; weiter geht es erst, wenn er auf *Nächster Zug* tippt.
+- Nachrichten: Karte → Handy `zug` {r, id, d, w, b}, Handy → Karte `zugEnde`, dazu `tu` in `held`.

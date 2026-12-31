@@ -56,26 +56,36 @@
   }
 
   /* ---------- Auswertung ---------- */
-  var last = null;
+  var last = null, sortBy = 'name', titleBy = 'spieler';
   async function openResult(id, tab) {
     var h = A.h; if (!last || last.head.id !== id) { var s = await K.load(id); if (!s || !s.events.length) { A.toast('Diese Sitzung ist leer'); return; } last = { head: s.head, events: s.events, res: K.analyse(s, A.names) }; }
     var R = last.res, g = R.group, box = h('div', { class: 'form sesres' }), body = h('div'), moves = false; tab = tab || 'gruppe';
+    var SORT = [['name', 'Name'], ['titel', 'Titel'], ['dmg', 'Schaden'], ['kills', 'Besiegte Gegner'], ['atk', 'Angriffe'], ['quote', 'Trefferquote'], ['spells', 'Zauber'], ['lost', 'Erlittener Schaden'], ['meters', 'Weg']];
+    function mine(p) { return R.titles.filter(function (t) { return t.who.indexOf(p.id) >= 0; }); }
+    function worth(p) { return sortBy === 'titel' ? mine(p).length : sortBy === 'quote' ? (p.atk ? p.hit / p.atk : -1) : p[sortBy] || 0; }
+    function sorted() { return R.players.slice().sort(function (a, b) { return (sortBy === 'name' ? 0 : worth(b) - worth(a)) || a.name.localeCompare(b.name, 'de', { numeric: true }); }); }
     function tile(v, l) { return h('div', { class: 'stile' }, h('b', null, v), h('span', null, l)); }
     function draw() {
       body.innerHTML = '';
       if (tab === 'gruppe') {
-        body.appendChild(h('div', { class: 'stiles' }, tile(hm(g.ms), 'Spielzeit'), tile(String(g.fights), g.fights === 1 ? 'Kampf' : 'Kämpfe'), tile(String(g.rounds), g.rounds === 1 ? 'Kampfrunde' : 'Kampfrunden'), tile(hm(g.fightMs), 'davon im Kampf'), tile(K.num(g.meters) + ' m', 'gelaufen (alle Spieler)'), g.ride ? tile(K.num(g.ride) + ' m', 'gefahren') : null, tile(Math.round(g.area).toLocaleString('de-DE') + ' m²', 'aufgedeckt'), tile(String(g.doors), g.doors === 1 ? 'Tür geöffnet' : 'Türen geöffnet'), g.secrets ? tile(String(g.secrets), 'Geheimnisse entdeckt') : null, tile(String(g.kills), g.kills === 1 ? 'Gegner besiegt' : 'Gegner besiegt'), tile(String(g.down), 'mal ging ein Spieler zu Boden'), g.maps > 1 ? tile(String(g.maps), 'Kartenwechsel und Karten') : null));
+        body.appendChild(h('div', { class: 'stiles' }, tile(hm(g.ms), 'Spielzeit'), tile(String(g.fights), g.fights === 1 ? 'Kampf' : 'Kämpfe'), tile(String(g.rounds), g.rounds === 1 ? 'Kampfrunde' : 'Kampfrunden'), tile(hm(g.fightMs), 'davon im Kampf'), tile(K.num(g.meters) + ' m', 'gelaufen (alle Spieler)'), g.ride ? tile(K.num(g.ride) + ' m', 'gefahren') : null, tile(Math.round(g.area).toLocaleString('de-DE') + ' m²', 'aufgedeckt'), tile(String(g.doors), g.doors === 1 ? 'Tür geöffnet' : 'Türen geöffnet'), g.secrets ? tile(String(g.secrets), 'Geheimnisse entdeckt') : null, tile(String(g.kills), 'Gegner besiegt'), g.dmg ? tile(String(g.dmg), 'Schaden ausgeteilt') : null, tile(String(g.down), 'mal ging ein Spieler zu Boden'), g.maps > 1 ? tile(String(g.maps), 'Kartenwechsel und Karten') : null));
         if (g.foe) body.appendChild(h('p', { class: 'muted' }, 'Gefährlichster Gegner: ' + g.foe.name + ' mit ' + g.foe.n + (g.foe.n === 1 ? ' Treffer' : ' Treffern') + ' gegen die Gruppe.'));
       } else if (tab === 'spieler') {
         if (!R.players.length) body.appendChild(h('p', { class: 'muted' }, 'Keine Spielerfiguren in dieser Sitzung.'));
-        R.players.forEach(function (p) {
+        if (R.players.length > 1) body.appendChild(h('label', { class: 'sesort' }, 'Sortieren nach', h('select', { id: 'sesSort', onchange: function (e) { sortBy = e.target.value; draw(); } }, SORT.map(function (o) { return h('option', { value: o[0], selected: o[0] === sortBy }, o[1]); }))));
+        sorted().forEach(function (p) {
           function st(l, v) { return h('span', null, h('b', null, v), l); }
-          body.appendChild(h('div', { class: 'spl', style: '--c:' + p.color }, A.fig(p, 112), h('div', null, h('b', { class: 'nm' }, p.name), h('div', { class: 'sst' }, st('gelaufen', K.num(p.meters) + ' m'), p.ride ? st('gefahren', K.num(p.ride) + ' m') : null, st(p.atk === 1 ? 'Angriff' : 'Angriffe', String(p.atk)), st('Trefferquote', p.atk ? Math.round(p.hit / p.atk * 100) + ' %' : '–'), st('Zauber', String(p.spells)), st('besiegt', String(p.kills)), st('Treffer kassiert', String(p.taken)), st('mal am Boden', String(p.down))))));
+          body.appendChild(h('div', { class: 'spl', style: '--c:' + p.color }, A.fig(p, 112), h('div', null, h('b', { class: 'nm' }, p.name), h('div', { class: 'sst' }, st('gelaufen', K.num(p.meters) + ' m'), p.ride ? st('gefahren', K.num(p.ride) + ' m') : null, st(p.atk === 1 ? 'Angriff' : 'Angriffe', String(p.atk)), st('Trefferquote', p.atk ? Math.round(p.hit / p.atk * 100) + ' %' : '–'), st('Zauber', String(p.spells)), st('besiegt', String(p.kills)), p.dmg ? st('Schaden', String(p.dmg)) : null, p.dmg ? st('höchster Treffer', String(p.big)) : null, p.lost ? st('Schaden erlitten', String(p.lost)) : null, p.crit ? st('mal natürliche 20', String(p.crit)) : null, p.fum ? st('mal natürliche 1', String(p.fum)) : null, st('Treffer kassiert', String(p.taken)), st('mal am Boden', String(p.down))), mine(p).length ? h('div', { class: 'tchips' }, mine(p).map(function (t) { return h('span', null, t.title); })) : null)));
         });
-        body.appendChild(h('p', { class: 'muted' }, 'Einzelzauber mit Ziel zählen als Angriff und als Zauber, Flächenzauber nur als Zauber.'));
+        body.appendChild(h('p', { class: 'muted' }, 'Einzelzauber mit Ziel zählen als Angriff und als Zauber, Flächenzauber nur als Zauber. Schaden zählt, sobald der Spielleiter ihn auf der Karte abzieht.'));
       } else if (tab === 'titel') {
         if (!R.titles.length) body.appendChild(h('p', { class: 'muted' }, 'Noch keine Titel. Dafür muss etwas mehr passieren.'));
-        R.titles.forEach(function (t) { var p = R.players.filter(function (q) { return q.id === t.who[0]; })[0]; body.appendChild(h('div', { class: 'spl titel', style: '--c:' + p.color }, A.fig(p, 112), h('div', null, h('b', { class: 'nm' }, t.title), h('div', null, t.names), h('small', { class: 'muted' }, t.text)))); });
+        else body.appendChild(h('div', { id: 'sesTitleBy' }, A.seg([{ v: 'spieler', l: 'Nach Spieler' }, { v: 'titel', l: 'Nach Titel' }], titleBy, function (v) { titleBy = v; draw(); })));
+        if (R.titles.length && titleBy === 'spieler') R.players.slice().sort(function (a, b) { return mine(b).length - mine(a).length || a.name.localeCompare(b.name, 'de', { numeric: true }); }).forEach(function (p) {
+          var l = mine(p); body.appendChild(h('div', { class: 'spl titel tman', 'data-pl': p.name, style: '--c:' + p.color }, A.fig(p, 112), h('div', null, h('b', { class: 'nm' }, p.name), h('small', { class: 'muted' }, l.length === 1 ? '1 Titel' : l.length ? l.length + ' Titel' : 'Diesmal ohne Titel, aber ohne dich wäre es nur halb so schön gewesen.'),
+            l.length ? h('ul', { class: 'tlist' }, l.map(function (t) { return h('li', null, h('b', null, t.title), h('span', { class: 'muted' }, t.text + (t.who.length > 1 ? ' (geteilt)' : ''))); })) : null)));
+        });
+        else R.titles.forEach(function (t) { var p = R.players.filter(function (q) { return q.id === t.who[0]; })[0]; body.appendChild(h('div', { class: 'spl titel', style: '--c:' + p.color }, A.fig(p, 112), h('div', null, h('b', { class: 'nm' }, t.title), h('div', null, t.names), h('small', { class: 'muted' }, t.text)))); });
       } else {
         body.appendChild(h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'sesMoves', checked: moves, onchange: function (e) { moves = e.target.checked; draw(); } }), 'Auch Wege zeigen'));
         var l = R.log.filter(function (e) { return moves || (e.k !== 'move' && e.k !== 'ride'); });

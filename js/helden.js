@@ -11,7 +11,7 @@
   /* Alles, was vom Handy kommt, wird auf das Erwartete zurechtgestutzt */
   function clean(d) {
     d = d && typeof d === 'object' ? d : {}; var o = { n: txt(d.n, 40) || 'Unbenannt', kl: txt(d.kl, 60), hp: num(d.hp, 0, 999), max: num(d.max, 1, 999), tmp: num(d.tmp, 0, 999), ds: [num((d.ds || [])[0], 0, 3), num((d.ds || [])[1], 0, 3)],
-      ac: opt(d.ac, 0, 99), pw: opt(d.pw, 0, 99), init: opt(d.init, -20, 99), ini: opt(d.ini, -30, 99), spd: txt(d.spd, 20), dark: txt(d.dark, 20), dc: opt(d.dc, 0, 99), conc: txt(d.conc, 60), ex: num(d.ex, 0, 6), insp: !!d.insp, obs: !!d.obs, sv: {}, co: [], sl: [] };
+      ac: opt(d.ac, 0, 99), pw: opt(d.pw, 0, 99), init: opt(d.init, -20, 99), ini: opt(d.ini, -30, 99), spd: txt(d.spd, 20), dark: txt(d.dark, 20), dc: opt(d.dc, 0, 99), conc: txt(d.conc, 60), ex: num(d.ex, 0, 6), insp: !!d.insp, obs: !!d.obs, sv: {}, co: [], sl: [], tu: Array.isArray(d.tu) ? [0, 1, 2].map(function (i) { return txt(d.tu[i], 40); }) : null };
     AB.forEach(function (a) { if (d.sv && d.sv[a[0]] !== undefined) o.sv[a[0]] = num(d.sv[a[0]], -20, 40); });
     if (Array.isArray(d.co)) o.co = d.co.slice(0, 20).map(function (c) { return txt(c, 24); }).filter(Boolean);
     o.be = Array.isArray(d.be) ? d.be.slice(0, 6).map(function (b) { var m = num(b && b.max, 1, 999); return { n: txt(b && b.n, 40), hp: num(b && b.hp, 0, m), max: m, ac: num(b && b.ac, 0, 99), kd: txt(b && b.kd, 40) }; }).filter(function (b) { return b.n; }) : [];
@@ -44,7 +44,7 @@
     if (m.pick && t) Object.keys(list).forEach(function (o) { if (o !== k) { var q = tokenOf(list[o]); if (q && q.id === t.id) list[o].fig = null; } }); /* neu gewählt: Figur wechselt zu diesem Handy */
     if (!t && old && old.fig && !fig) e.took = [];
     sync(k);
-    if (old && old.d.n === d.n && t) { var df = d.hp + d.tmp - old.d.hp - old.d.tmp; if (df) A.flash(t, df); }
+    if (old && old.d.n === d.n && t) { var df = d.hp + d.tmp - old.d.hp - old.d.tmp; if (df) { A.flash(t, df); if (root.RFChronik && A.live()) root.RFChronik.fx({ k: 'tp', id: t.id, v: df }); } }
     if (old) { if (d.hp > 0 || (d.ds[1] >= 3 && old.d.ds[1] < 3)) delete e.skip.down; if (d.hp === 0 || !(t && t.dead)) delete e.skip.up; if (d.co.join() !== old.d.co.join() || d.ex !== old.d.ex) delete e.skip.cond; }
     store(); tell(!old || !!m.pick || JSON.stringify(old.fig) !== JSON.stringify(fig)); A.changed(); if (dlg) dlg();
   }
@@ -60,7 +60,7 @@
     if (t.init !== e.hv) { e.hv = t.init; e.want = t.init === e.ph ? undefined : t.init; e.sent = 0; store(); }
     /* so lange wiederholen, bis die Bestätigung da ist: Die Verbindung kann genau jetzt abgerissen sein */
     if (e.want !== undefined && conns[k] && Date.now() - (e.sent || 0) > 2000) { e.sent = Date.now(); send(conns[k], { t: 'ini', v: e.want }); }
-    syncCo(k, e, t); syncPets(k, e, t);
+    syncCo(k, e, t); syncPets(k, e, t); syncZug(k, t);
   }
   /* ---------- Begleiter ----------
      Das Handy schickt Namen und TP. Die Figur wird am Namen erkannt; TP gelten in beide Richtungen, wer zuletzt ändert, zählt.
@@ -85,6 +85,16 @@
     });
     if (ch) { store(); A.petChanged(); } var sig = JSON.stringify(st); if (conns[k] && conns[k].petSig !== sig) { conns[k].petSig = sig; send(conns[k], { t: 'begs', l: st }); }
   }
+  /* ---------- Zugleiste ----------
+     Das Handy erfährt Runde, wer dran ist, und die eigene Restbewegung. id wechselt mit jedem Zug, daran erkennt es einen neuen. Verborgene Gegner bleiben namenlos. */
+  var done = {};
+  function syncZug(k, t) {
+    var c = conns[k], s = A.scene(); if (!c || !A.live()) return; var f = root.RFModel.fightOf(s, t.id), m = { t: 'zug', r: 0 };
+    if (f) { var q = root.RFModel.tokenById(s, f.turnId), my = f.turnId === t.id; m = { t: 'zug', r: f.round, id: f.id + ':' + f.round, d: my, w: my ? t.name : q && root.RFModel.tokenVisible(s, q) ? q.name : 'Gegner', b: [t.moveLeft === null || t.moveLeft === undefined ? t.speed : t.moveLeft, t.speed] }; }
+    var sig = JSON.stringify(m); if (c.zugSig !== sig) { c.zugSig = sig; send(c, m); }
+  }
+  /* Was der Spieler in diesem Zug schon benutzt hat, für die Kampfleiste */
+  function turnInfo(t) { var q = of(t); return q && online(q.k) && q.e.d.tu ? q.e.d.tu : null; }
   function petSay(o, text) { var q = o && of(o); if (q && conns[q.k]) send(conns[q.k], { t: 'begt', s: text }); }
   /* Zustände, die der Spielleiter auf der Karte setzt oder entfernt, gehen aufs Handy. Umgekehrt meldet das Handy nur, der Spielleiter entscheidet (hints).
      mc = zuletzt gesehener Stand der Karte, wc = noch nicht bestätigt: Name -> [an, Versuche, zuletzt gesendet] */
@@ -123,6 +133,7 @@
       else if (m.t === 'ping' && k && list[k]) { var was = online(k); list[k].at = Date.now(); send(c, { t: 'pong' }); if (!was) A.changed(); }
       else if (m.t === 'ang' && k && list[k]) { var at = tokenOf(list[k]); var mine = at && of(at).k === k ? at : null, bg = mine && m.bg ? helper(String(m.bg), mine) : null, back = function (q) { if (conns[k]) send(conns[k], q); }; if (mine && m.bg && !bg) back({ t: 'erg', id: String(m.id || '').slice(0, 30), res: 'kein', why: 'figur' }); else root.RFZiel.ask(k, m, bg || mine, bg ? bg.name : list[k].d.n, back, mine && mine.id); }
       else if (m.t === 'beg' && k && list[k]) { var po = tokenOf(list[k]), pq = po && of(po).k === k && petTok(po, txt(m.n, 40)); if (pq && pq.fol && pq.fol.id === po.id) { root.RFBegleiter.order(pq, !!m.stay); sync(k); } }
+      else if (m.t === 'zugEnde' && k && list[k]) { var zt = tokenOf(list[k]), zf = zt && of(zt).k === k && root.RFModel.fightOf(A.scene(), zt.id); if (zf && zf.turnId === zt.id) { done[k] = zf.id + ':' + zf.round; A.changed(); } }
       else if (m.t === 'scha' && k) root.RFZiel.damage(k, { id: txt(m.id, 30), v: num(m.v, 0, 999), ty: txt(m.ty, 40), n: txt(m.n, 50) });
       else if (m.t === 'angWeg' && k) root.RFZiel.drop(k, txt(m.id, 30));
       else if (m.t === 'weg' && k) { delete list[k]; delete conns[k]; k = null; store(); tell(true); A.changed(); if (dlg) dlg(); }
@@ -139,6 +150,7 @@
     Object.keys(list).forEach(function (k) {
       var e = list[k], t = tokenOf(e), d = e.d; if (!t || of(t).k !== k || d.obs) return;
       d.be.forEach(function (b) { if (!e.skip['be:' + b.n] && !petTok(t, b.n)) out.push({ k: k, id: 'be:' + b.n, text: 'Begleiter ' + b.n + ' (' + d.n + ') steht noch nicht auf der Karte.', act: 'Daneben stellen', run: function () { A.addPet(t, b); } }); });
+      var zf = done[k] && A.live() ? root.RFModel.fightOf(A.scene(), t.id) : null; if (zf && zf.turnId === t.id && done[k] === zf.id + ':' + zf.round) out.unshift({ k: k, id: 'zug', tone: 'good', text: d.n + ' ist mit dem Zug fertig.', act: 'Nächster Zug', run: function () { delete done[k]; A.next(zf.id); } });
       if (d.hp === 0 && !t.dead && !e.skip.down) out.push({ k: k, id: 'down', tone: 'bad', text: d.n + (d.ds[1] >= 3 ? ' ist tot (3 Fehlschläge).' : ' ist bei 0 TP.'), act2: 'Tot', run2: function () { A.setDead(t, true); }, act: d.ds[1] >= 3 || A.has(t, 'Bewusstlos') ? null : 'Bewusstlos zeigen', run: function () { A.cond(t, 'Bewusstlos', true); known(e, 'Bewusstlos', d.co.indexOf('Bewusstlos') >= 0); if (e.took.indexOf('Bewusstlos') < 0) e.took.push('Bewusstlos'); e.skip.down = 1; } });
       if (d.hp > 0 && t.dead && !e.skip.up) out.push({ k: k, id: 'up', tone: 'good', text: d.n + ' hat wieder ' + d.hp + ' TP.', act: 'Aufstehen lassen', run: function () { A.setDead(t, false); } });
       if (t.dead || e.skip.cond || (d.hp === 0 && !e.skip.down)) return; var w = wanted(d), busy = function (c) { return c === EXH ? !!e.wx : !!(e.wc && e.wc[c]); }, name = function (c) { return c === EXH && d.ex ? EXH + ' (Stufe ' + d.ex + ')' : c; }, add = w.filter(function (c) { return (!A.has(t, c) || (c === EXH && A.ex(t) !== d.ex)) && !busy(c); }), end = e.took.filter(function (c) { return w.indexOf(c) < 0 && A.has(t, c) && !busy(c) && !(c === 'Bewusstlos' && d.hp === 0); });
@@ -151,11 +163,11 @@
     var h = A.h; box.innerHTML = ''; var l = hints();
     if (root.RFTp.list.length) root.RFTp.renderHints(box);
     l.slice(0, 3).forEach(function (q) {
-      box.appendChild(h('div', { class: 'hhint ' + (q.tone || ''), 'data-hint': q.id }, h('span', null, q.text), q.act ? h('button', { class: 'btn', type: 'button', onclick: function () { q.run(); done(); } }, q.act) : null, q.act2 ? h('button', { class: 'btn', type: 'button', onclick: function () { q.run2(); done(); } }, q.act2) : null,
-        h('button', { class: 'btn ghost icon-only', type: 'button', 'aria-label': 'Hinweis ausblenden', onclick: function () { list[q.k].skip[q.id] = 1; done(); } }, A.icon('close', 18))));
+      box.appendChild(h('div', { class: 'hhint ' + (q.tone || ''), 'data-hint': q.id }, h('span', null, q.text), q.act ? h('button', { class: 'btn', type: 'button', onclick: function () { q.run(); fin(); } }, q.act) : null, q.act2 ? h('button', { class: 'btn', type: 'button', onclick: function () { q.run2(); fin(); } }, q.act2) : null,
+        h('button', { class: 'btn ghost icon-only', type: 'button', 'aria-label': 'Hinweis ausblenden', onclick: function () { if (q.id === 'zug') delete done[q.k]; else list[q.k].skip[q.id] = 1; fin(); } }, A.icon('close', 18))));
     });
     if (l.length > 3) box.appendChild(h('div', { class: 'hhint more' }, 'und ' + (l.length - 3) + ' weitere'));
-    function done() { store(); A.changed(); }
+    function fin() { store(); A.changed(); }
   }
 
   /* ---------- Anzeige ---------- */
@@ -212,5 +224,5 @@
     A = a; restore(); var was = '';
     setInterval(function () { if (!host() || !A.scene()) return; tell(); Object.keys(list).forEach(sync); var s = Object.keys(list).map(function (k) { return k + online(k) + ago(list[k].at); }).join(); if (s !== was) { was = s; A.changed(); if (dlg) dlg(); } }, 1000);
   }
-  root.RFHelden = { petSay: petSay, life: life,  init: init, wire: wire, of: of, chip: chip, bar: bar, paint: paint, reply: function (k, m) { if (conns[k]) send(conns[k], m); }, details: details, section: section, renderHints: renderHints, hints: hints, urgent: urgent, get count() { return Object.keys(conns).length; }, get list() { return list; } };
+  root.RFHelden = { turnInfo: turnInfo, turned: function () { if (host()) Object.keys(list).forEach(sync); }, petSay: petSay, life: life,  init: init, wire: wire, of: of, chip: chip, bar: bar, paint: paint, reply: function (k, m) { if (conns[k]) send(conns[k], m); }, details: details, section: section, renderHints: renderHints, hints: hints, urgent: urgent, get count() { return Object.keys(conns).length; }, get list() { return list; } };
 })(window);

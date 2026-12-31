@@ -104,15 +104,22 @@
   }
   function analyse(sess, names) {
     var ev = sess.events, doc = null, log = [], who = {}, film = [], keys = [], at = 0, busy = null, patches = 0, lastHit = {}, land = {}, curId = null, ends = {}, endLv = {};
-    var g = { ms: sess.head.ms, fights: 0, rounds: 0, fightMs: 0, doors: 0, secrets: 0, area: 0, meters: 0, ride: 0, maps: 0, down: 0, kills: 0 }, fightAt = {}, foes = {};
+    var g = { ms: sess.head.ms, fights: 0, rounds: 0, fightMs: 0, doors: 0, secrets: 0, area: 0, meters: 0, ride: 0, maps: 0, down: 0, kills: 0 }, fightAt = {}, foes = {}, zug = {}, fell = {};
     function man(id) {
       var t = doc && doc.tokens[id]; if (!t) return who[id] || null;
-      var w = who[id] = who[id] || { id: id, kind: t.kind, meters: 0, ride: 0, atk: 0, hit: 0, spells: 0, best: 0, kills: 0, down: 0, taken: 0, dodged: 0 };
+      var w = who[id] = who[id] || { id: id, kind: t.kind, meters: 0, ride: 0, atk: 0, hit: 0, spells: 0, best: 0, kills: 0, down: 0, taken: 0, dodged: 0, melee: 0, ranged: 0, dmgM: 0, dmgR: 0, dmgS: 0, over: 0, lost: 0, crit: 0, fum: 0, up: 0, conds: 0, first: 0, rage: 0, turns: 0, turnMs: 0, hits: [], rk: {} };
       w.map = doc.id; w.name = t.name; w.color = t.color; w.fig = t.fig; w.race = t.race; return w;
     }
     function nm(id, h) { var t = doc && doc.tokens[id]; return !t ? 'Unbekannt' : t.kind !== 'player' && h && h.indexOf(id) >= 0 ? 'Verborgener Gegner' : t.name; }
     function say(e, kind, text) { log.push({ t: e.t, w: e.w, k: kind, text: text }); return text; }
     function add(e, i, dur, cap) { film.push({ i: i, at: at, dur: dur, cap: cap || null }); at += dur; }
+    /* Zugdauer: Zeit zwischen zwei Wechseln der Zugmarke. cut = nicht werten (Karte gewechselt, Pause) */
+    function clockTurn(t, cut) {
+      Object.keys(zug).forEach(function (f) { var q = zug[f], k = (doc.fights || {})[f]; if (cut || !k || k.turnId !== q.id) { var w = !cut && k ? man(q.id) : null; if (w && w.kind === 'player') { w.turns++; w.turnMs += t - q.t; } delete zug[f]; } });
+      Object.keys(doc.fights || {}).forEach(function (f) { if (!zug[f]) zug[f] = { id: doc.fights[f].turnId, t: t }; });
+    }
+    /* Kampf und Runde einer Figur, für „meiste Gegner in einer Runde“ */
+    function roundOf(id) { var r = ''; Object.keys(doc.fights || {}).forEach(function (f) { if ((doc.fights[f].ids || []).indexOf(id) >= 0) r = f + ':' + doc.fights[f].round; }); return r; }
     function hidden(e, id) { var t = doc && doc.tokens[id]; return !!t && t.kind !== 'player' && !!e.h && e.h.indexOf(id) >= 0; }
     function survey() { if (!doc) return; var n = 0; layers(doc).forEach(function (l) { n += open(l); }); var q = land[doc.id] = land[doc.id] || { from: n, to: n, m: doc.m || 1.5 }; q.to = Math.max(q.to, n); }
     /* Nach Pause oder Neustart auf derselben Karte zählt nur, was sich geändert hat */
@@ -122,12 +129,20 @@
         if (doc) ends[doc.id] = doc; endLv[e.doc.id] = e.lv | 0; survey(); var old = doc && doc.id === e.doc.id ? land[doc.id].to : null; doc = JSON.parse(JSON.stringify(e.doc)); survey(); if (old !== null) land[doc.id].from += land[doc.id].to - old; Object.keys(doc.tokens).forEach(function (id) { if (doc.tokens[id].kind === 'player') man(id); });
         Object.keys(doc.fights || {}).forEach(function (f) { if (!fightAt[f]) { fightAt[f] = e.t; g.fights++; } });
         var fresh = curId !== doc.id; curId = doc.id; if (fresh) g.maps++;
-        keys.push({ i: i, at: at, doc: JSON.stringify(doc), lv: e.lv | 0 }); patches = 0; busy = null;
+        clockTurn(e.t, true); keys.push({ i: i, at: at, doc: JSON.stringify(doc), lv: e.lv | 0 }); patches = 0; busy = null;
         add(e, i, fresh ? 1100 : 30, fresh ? say(e, 'map', 'Karte: ' + doc.name) : null); return;
       }
       if (!doc) return;
       if (e.k === 'fx') {
         var x = e.e, a, txt = null, dur = 0, real = 0, m = doc.m || 1.5;
+        /* Schaden, den der Spielleiter abgezogen hat; negative Werte nehmen eine zurückgenommene Buchung wieder heraus */
+        if (x.k === 'dmg') {
+          a = man(x.a); (x.l || []).forEach(function (q) {
+            var n = +q[1] || 0, z; if (!a || !n) return; a[x.st === 'spell' ? 'dmgS' : x.st === 'ranged' ? 'dmgR' : 'dmgM'] += n; a.over += +q[2] || 0;
+            if (n > 0) { a.hits.push(n); lastHit[q[0]] = x.a; say(e, 'atk', nm(x.a, e.h) + ' macht ' + n + ' Schaden an ' + nm(q[0], e.h)); } else if ((z = a.hits.indexOf(-n)) >= 0) a.hits.splice(z, 1);
+          }); add(e, i, 0, null); return;
+        }
+        if (x.k === 'tp') { a = man(x.id); if (a) { if (x.un) a.lost -= x.v; else if (x.v < 0) a.lost -= x.v; } add(e, i, 0, null); return; }
         if (x.k === 'move') {
           var d = steps(x.pts, doc.diag) * m, w = man(x.id); if (w) { w.meters += d; if (w.kind === 'player') g.meters += d; }
           real = Math.max(260, (x.pts.length - 1) * 150); if (!hidden(e, x.id)) { dur = Math.max(200, Math.min(900, (x.pts.length - 1) * 75)); txt = nm(x.id) + ' läuft ' + num(d) + ' m';
@@ -137,9 +152,9 @@
           real = Math.min(9000, Math.max(260, (x.pts.length - 1) * 150)); dur = Math.max(300, Math.min(1600, (x.pts.length - 1) * 60)); txt = say(e, 'ride', (x.riders || []).map(function (id) { return nm(id); }).join(', ') + ((x.riders || []).length > 1 ? ' fahren ' : ' fährt ') + num(v) + ' m');
         } else if (x.k === 'atk') {
           a = man(x.a); var b = man(x.t), mg = x.style === 'spell';
-          if (a) { if (mg) a.spells++; a.atk++; if (x.hit) a.hit++; } if (b) { if (x.hit) b.taken++; else b.dodged++; } if (x.hit) lastHit[x.t] = x.a;
+          if (a) { if (mg) a.spells++; else if (x.style === 'ranged') a.ranged++; else a.melee++; a.atk++; if (x.hit) a.hit++; if (x.cr === 1) a.crit++; if (x.cr === -1) a.fum++; } if (b) { if (x.hit) b.taken++; else b.dodged++; } if (x.hit) lastHit[x.t] = x.a;
           if (a && a.kind !== 'player' && b && b.kind === 'player' && x.hit && !hidden(e, x.a)) foes[x.a] = (foes[x.a] || 0) + 1;
-          txt = say(e, 'atk', nm(x.a, e.h) + (mg ? ' zaubert ' + ((names && names[x.fx]) || 'einen Zauber') + ' auf ' : x.style === 'ranged' ? ' schießt auf ' : ' greift ') + nm(x.t, e.h).replace('Verborgener', 'Verborgenen') + (mg || x.style === 'ranged' ? '' : ' an') + ': ' + (x.hit ? 'Treffer' : 'verfehlt')); real = 1300; if (!hidden(e, x.a) || !hidden(e, x.t)) dur = 800;
+          txt = say(e, 'atk', nm(x.a, e.h) + (mg ? ' zaubert ' + ((names && names[x.fx]) || 'einen Zauber') + ' auf ' : x.style === 'ranged' ? ' schießt auf ' : ' greift ') + nm(x.t, e.h).replace('Verborgener', 'Verborgenen') + (mg || x.style === 'ranged' ? '' : ' an') + ': ' + (x.hit ? x.cr === 1 ? 'kritischer Treffer' : 'Treffer' : x.cr === -1 ? 'natürliche 1' : 'verfehlt')); real = 1300; if (!hidden(e, x.a) || !hidden(e, x.t)) dur = 800;
         } else if (x.k === 'area') {
           a = man(x.a); var hits = x.hits || []; if (a) { a.spells++; a.best = Math.max(a.best, hits.length); } hits.forEach(function (id) { lastHit[id] = x.a; });
           var seen = hits.filter(function (id) { return !hidden(e, id); }).length;
@@ -161,20 +176,22 @@
         var hid = hidden(e, id);
         if (t.dead && !o.dead) {
           var w = man(id), k = lastHit[id] && lastHit[id] !== id ? man(lastHit[id]) : null; w.down++;
-          if (t.kind === 'player') { g.down++; cap = say(e, 'dead', t.name + ' geht zu Boden'); } else { g.kills++; if (k) k.kills++; cap = say(e, 'dead', nm(id, e.h) + ' ist besiegt' + (k && k.kind === 'player' ? ' (' + k.name + ')' : '')); }
+          if (t.kind === 'player') { g.down++; cap = say(e, 'dead', t.name + ' geht zu Boden'); } else { g.kills++; if (k) { k.kills++; var rk = roundOf(k.id); if (rk) k.rk[rk] = (k.rk[rk] || 0) + 1; fell[id] = { t: e.t, k: k, r: rk }; } else fell[id] = { t: e.t }; cap = say(e, 'dead', nm(id, e.h) + ' ist besiegt' + (k && k.kind === 'player' ? ' (' + k.name + ')' : '')); }
           delete lastHit[id]; wait = 450;
-        } else if (!t.dead && o.dead) { cap = say(e, 'heal', nm(id, e.h) + ' steht wieder auf'); wait = 350; }
+        } else if (!t.dead && o.dead) {
+          /* gleich wieder aufgestanden: Der Spielleiter hat sich vertan, der Sieg zählt nicht */
+          if (t.kind !== 'player' && fell[id] && e.t - fell[id].t < 15000) { var fz = fell[id]; g.kills--; man(id).down--; if (fz.k) { fz.k.kills--; if (fz.r) fz.k.rk[fz.r]--; } } delete fell[id]; if (t.kind === 'player') man(id).up++; cap = say(e, 'heal', nm(id, e.h) + ' steht wieder auf'); wait = 350; }
         if (!hid) { var c0 = (o.conds || []).map(function (c) { return c.k; }), c1 = (t.conds || []).map(function (c) { return c.k; });
-          c1.forEach(function (k) { if (c0.indexOf(k) < 0) { cap = say(e, 'cond', t.name + ': ' + k); wait = Math.max(wait, 200); } }); c0.forEach(function (k) { if (c1.indexOf(k) < 0) say(e, 'cond', t.name + ': ' + k + ' endet'); }); }
+          c1.forEach(function (k) { if (c0.indexOf(k) < 0) { if (t.kind === 'player') man(id).conds++; cap = say(e, 'cond', t.name + ': ' + k); wait = Math.max(wait, 200); } }); c0.forEach(function (k) { if (c1.indexOf(k) < 0) say(e, 'cond', t.name + ': ' + k + ' endet'); }); }
         if (t.kind === 'player' && (t.lv | 0) !== (o.lv | 0) && doc.levels && doc.levels[t.lv | 0]) { cap = say(e, 'map', t.name + ' geht nach „' + doc.levels[t.lv | 0].name + '“'); wait = Math.max(wait, 200); }
       });
       Object.keys(doc.fights || {}).forEach(function (f) {
         var c = doc.fights[f];
-        if (F0.indexOf(f) < 0) { g.fights++; fightAt[f] = e.t; g.rounds++; cap = say(e, 'fight', 'Ein Kampf beginnt'); wait = 500; }
+        if (F0.indexOf(f) < 0) { var w1 = man(c.turnId); if (w1 && w1.kind === 'player') w1.first++; g.fights++; fightAt[f] = e.t; g.rounds++; cap = say(e, 'fight', 'Ein Kampf beginnt'); wait = 500; }
         else if (c.round > R0[f]) { g.rounds += c.round - R0[f]; cap = say(e, 'fight', 'Runde ' + c.round); wait = Math.max(wait, 150); }
       });
       F0.forEach(function (f) { if (!(doc.fights || {})[f]) { cap = say(e, 'fight', 'Der Kampf ist vorbei'); g.fightMs += e.t - (fightAt[f] || e.t); delete fightAt[f]; wait = 400; } });
-      if (names && doc.weather + doc.time !== W0) { cap = say(e, 'sky', names.sky(doc.time, doc.weather)); wait = 300; }
+      clockTurn(e.t); if (names && doc.weather + doc.time !== W0) { cap = say(e, 'sky', names.sky(doc.time, doc.weather)); wait = 300; }
       if (busy && e.t <= busy.t + busy.real + 60 && busy.at + busy.dur === at && busy.dur) film.push({ i: i, at: busy.at + busy.dur * Math.min(1, (e.t - busy.t) / busy.real), dur: 0, cap: cap });
       else add(e, i, wait, cap);
       if (patches >= 60) { keys.push({ i: i, at: at, doc: JSON.stringify(doc), lv: null }); patches = 0; }
@@ -187,8 +204,9 @@
     /* dieselbe Spielerfigur auf mehreren Karten (gleicher Name) zusammenzählen */
     pl = pl.reduce(function (out, p) {
       var q = out.filter(function (o) { return o.name === p.name && o.maps.indexOf(p.map) < 0; })[0]; if (!q) { p.maps = [p.map]; out.push(p); return out; }
-      ['meters', 'ride', 'atk', 'hit', 'spells', 'kills', 'down', 'taken', 'dodged'].forEach(function (k) { q[k] += p[k]; }); q.best = Math.max(q.best, p.best); q.maps.push(p.map); return out;
+      ['meters', 'ride', 'atk', 'hit', 'spells', 'kills', 'down', 'taken', 'dodged', 'melee', 'ranged', 'dmgM', 'dmgR', 'dmgS', 'over', 'lost', 'crit', 'fum', 'up', 'conds', 'first', 'turns', 'turnMs'].forEach(function (k) { q[k] += p[k]; }); q.hits = q.hits.concat(p.hits); Object.assign(q.rk, p.rk); q.best = Math.max(q.best, p.best); q.maps.push(p.map); return out;
     }, []);
+    pl.forEach(function (p) { p.dmg = p.dmgM + p.dmgR + p.dmgS; p.big = Math.max.apply(null, [0].concat(p.hits)); p.rage = Math.max.apply(null, [0].concat(Object.keys(p.rk).map(function (k) { return p.rk[k]; }))); g.dmg = (g.dmg || 0) + p.dmg; });
     var worst = Object.keys(foes).sort(function (a, b) { return foes[b] - foes[a]; })[0]; if (worst && who[worst]) g.foe = { name: who[worst].name, n: foes[worst] };
     if (doc) ends[doc.id] = doc; /* zuletzt gesehener Stand jeder bespielten Karte, geöffnet auf der Ebene der meisten Spieler */
     ends = Object.keys(ends).map(function (k) { return { doc: ends[k], lv: crowd(ends[k], endLv[k]) }; });
@@ -197,13 +215,23 @@
   function crowd(doc, lv) { if (!doc.levels) return 0; var n = {}; Object.keys(doc.tokens).forEach(function (id) { var t = doc.tokens[id]; if (t.kind === 'player' && !t.dead) n[t.lv | 0] = (n[t.lv | 0] || 0) + 1; }); Object.keys(n).forEach(function (k) { if (n[k] > (n[lv] || 0)) lv = +k; }); return lv; }
   /* Titel: nur wer den Wert wirklich hat, bei Gleichstand teilen sich höchstens drei den Titel */
   function titles(pl) {
-    var out = [], one = function (n, a, b) { return n + ' ' + (n === 1 ? a : b); };
+    var out = [], slow = function (p) { return p.turns >= 3 ? Math.max(1, Math.round(p.turnMs / p.turns / 1000)) : null; }, sec = function (v) { return v < 90 ? v + ' Sekunden' : num(v / 60) + ' Minuten'; };
     function give(title, why, val, text, low) {
       var c = pl.filter(function (p) { return val(p) !== null && val(p) > 0; }); if (!c.length || (low && c.length < 2)) return;
       var best = c.reduce(function (m, p) { return low ? Math.min(m, val(p)) : Math.max(m, val(p)); }, low ? Infinity : 0), w = c.filter(function (p) { return val(p) === best; });
       if (w.length > 3 || (w.length === pl.length && pl.length > 1)) return; out.push({ title: title, who: w.map(function (p) { return p.id; }), names: w.map(function (p) { return p.name; }).join(' und '), text: why + ': ' + text(best) });
     }
     give('Schrecken der Schurken', 'Meiste besiegte Gegner', function (p) { return p.kills; }, String);
+    give('Blutrausch', 'Meiste Gegner in einer einzigen Runde besiegt', function (p) { return p.rage >= 2 ? p.rage : null; }, String);
+    give('Berserker', 'Meiste Nahkampfangriffe', function (p) { return p.melee; }, String);
+    give('Heckenschütze', 'Meiste Fernkampfangriffe', function (p) { return p.ranged; }, String);
+    give('Meister Nahkampfschaden', 'Am meisten Schaden im Nahkampf', function (p) { return p.dmgM; }, String);
+    give('Meister Fernkampfschaden', 'Am meisten Schaden mit Fernkampfwaffen', function (p) { return p.dmgR; }, String);
+    give('Meister Zauberschaden', 'Am meisten Schaden mit Zaubern', function (p) { return p.dmgS; }, String);
+    give('Das hat gesessen', 'Höchster einzelner Treffer', function (p) { return p.big; }, function (v) { return v + ' Schaden'; });
+    give('Doppelt hält besser', 'Am meisten Schaden an schon besiegten Gegnern verschwendet', function (p) { return p.over; }, String);
+    give('Liebling der Würfel', 'Meiste natürliche 20', function (p) { return p.crit; }, String);
+    give('Würfel aus der Hölle', 'Meiste natürliche 1', function (p) { return p.fum; }, String);
     give('Adlerauge', 'Beste Trefferquote ab 3 Angriffen', function (p) { return p.atk >= 3 ? Math.round(p.hit / p.atk * 100) : null; }, function (v) { return v + ' %'; });
     give('Meister der Luftlöcher', 'Meiste Fehlschläge', function (p) { return p.atk - p.hit; }, String);
     give('Wandelndes Feuerwerk', 'Meiste Zauber', function (p) { return p.spells; }, String);
@@ -211,8 +239,16 @@
     give('Goldene Wanderstiefel', 'Weitester Weg', function (p) { return Math.round(p.meters * 10) / 10; }, function (v) { return num(v) + ' m'; });
     give('Fels in der Brandung', 'Kürzester Weg', function (p) { return Math.round(p.meters * 10) / 10; }, function (v) { return num(v) + ' m'; }, true);
     give('Lebender Schutzschild', 'Meiste eingesteckte Treffer', function (p) { return p.taken; }, String);
+    give('Nadelkissen', 'Am meisten Schaden eingesteckt', function (p) { return p.lost; }, String);
     give('Nicht zu fassen', 'Am häufigsten verfehlt worden', function (p) { return p.dodged; }, String);
-    give('Bodenprüfung', 'Am häufigsten am Boden', function (p) { return p.down; }, function (v) { return one(v, 'Mal', 'Mal'); });
+    give('Bodenprüfung', 'Am häufigsten am Boden', function (p) { return p.down; }, function (v) { return v + ' Mal'; });
+    give('Stehaufmännchen', 'Am häufigsten wieder aufgestanden', function (p) { return p.up; }, function (v) { return v + ' Mal'; });
+    give('Wandelndes Lazarett', 'Meiste Zustände eingefangen', function (p) { return p.conds; }, String);
+    give('Schneller als der eigene Schatten', 'Am häufigsten als Erster am Zug', function (p) { return p.first; }, function (v) { return v + ' Mal'; });
+    give('Großer Denker', 'Längste Züge, im Schnitt ab 3 Zügen', slow, sec);
+    give('Erst schlagen, dann fragen', 'Kürzeste Züge, im Schnitt ab 3 Zügen', slow, sec, true);
+    give('Taxi, bitte!', 'Am weitesten gefahren', function (p) { return Math.round(p.ride * 10) / 10; }, function (v) { return num(v) + ' m'; });
+    give('Friedenstaube', 'Wenigste Angriffe', function (p) { return p.atk; }, String, true);
     return out;
   }
 
